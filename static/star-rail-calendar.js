@@ -35,10 +35,23 @@ const calendarDecoration = `<svg class="sr-calendar-orbit" viewBox="0 0 450 120"
     <g fill="#fff5fb" opacity=".86"><path d="${starPath}" transform="translate(207 16) scale(.48)"/><path d="${starPath}" transform="translate(407 66) scale(.48)"/></g>
     </svg>`;
 
+const compactOrbit = `<svg class="sr-calendar-orbit sr-calendar-orbit--compact" viewBox="0 0 160 48" aria-hidden="true" focusable="false">
+    <g fill="none" stroke="#f4c9f5" stroke-width="1" vector-effect="non-scaling-stroke">
+        <path opacity=".56" d="M4 47C47 43 99 22 92 10C89 4 75 1 55 0"/>
+        <path opacity=".46" d="M24 49C70 45 124 22 118 10C115 4 101 1 78 0"/>
+    </g>
+    <circle cx="82" cy="33" r="2.7" fill="#ebbbf1" opacity=".88"/>
+    <circle cx="118" cy="12" r="2.3" fill="#ffe098"/>
+    <path d="${starPath}" transform="translate(70 8) scale(.37)" fill="#ffda98"/>
+    <path d="${starPath}" transform="translate(138 27) scale(.29)" fill="#ffe4ac" opacity=".74"/>
+    <rect x="47" y="31" width="2" height="2" rx=".5" fill="#eeb8ef" opacity=".73"/>
+    </svg>`;
+
 export class StarRailCalendar {
-    constructor(root, onSelect) {
+    constructor(root, onSelect, compact) {
         this.root = root;
         this.onSelect = onSelect;
+        this.compact = compact;
         root.classList.add('sr-calendar');
         root.addEventListener('click', event => this.click(event));
         root.addEventListener('keydown', event => this.keydown(event));
@@ -59,17 +72,19 @@ export class StarRailCalendar {
         const focused = this.root.contains(document.activeElement) && document.activeElement.dataset;
         const [year, month] = this.month.split('-').map(Number);
         const date = this.selected && toUTC(this.selected);
-        this.root.innerHTML = `<div class="sr-calendar-frame">
-            <div class="sr-calendar-hero">${calendarDecoration}<span class="sr-calendar-checker" aria-hidden="true"></span>
-                <small>${date ? date.getUTCFullYear() : year}年</small>
-                <strong>${date ? `${date.getUTCMonth() + 1}月${date.getUTCDate()}日 ${weekdayFormat.format(date)}` : '选择日期'}</strong>
-            </div>
-            <div class="sr-calendar-body">
-                <div class="sr-calendar-nav">
+        const nav = `<div class="sr-calendar-nav">
                     ${StarRailButton('上一月', {ariaLabel: '上一月', content: '<span aria-hidden="true">‹</span>', data: {cal: 'prev'}, disabled: !addMonths(this.month, -1)})}
                     ${StarRailButton(`${year}年${month}月`, {pressed: this.jump, data: {cal: 'jump'}})}
                     ${StarRailButton('下一月', {ariaLabel: '下一月', content: '<span aria-hidden="true">›</span>', data: {cal: 'next'}, disabled: !addMonths(this.month, 1)})}
-                </div>
+                </div>`;
+        this.root.innerHTML = `<div class="sr-calendar-frame">
+            <div class="sr-calendar-hero">${this.compact ? compactOrbit : calendarDecoration}<span class="sr-calendar-checker" aria-hidden="true"></span>
+                ${this.compact ? nav + this.compact.header(this.month) :
+        `<small>${date ? date.getUTCFullYear() : year}年</small>
+                <strong>${date ? `${date.getUTCMonth() + 1}月${date.getUTCDate()}日 ${weekdayFormat.format(date)}` : '选择日期'}</strong>`}
+            </div>
+            <div class="sr-calendar-body">
+                ${this.compact ? '' : nav}
                 ${this.jump ? this.jumpPanel(year, month) : this.grid()}
                 ${citySilhouette('sr-calendar')}
             </div>
@@ -112,7 +127,8 @@ export class StarRailCalendar {
             data-outside="${!date.startsWith(this.month)}" aria-label="${esc(label)}" aria-pressed="${date === this.selected}"
             ${date === this.today ? 'aria-current="date"' : ''} tabindex="${date === this.focusDate ? 0 : -1}">
             <span class="sr-calendar-number">${Number(date.slice(8))}</span>
-            ${status ? `<span class="sr-calendar-dots" data-kind="${status.kind}" ${status.muted ? 'data-muted' : ''} aria-hidden="true">${'<i></i>'.repeat(status.dots)}</span>` : ''}
+            ${status?.text ? `<span class="sr-calendar-metric" title="${esc(status.label)}" aria-hidden="true">${esc(status.text)}</span>`
+        : status ? `<span class="sr-calendar-dots" data-kind="${status.kind}" ${status.muted ? 'data-muted' : ''} aria-hidden="true">${'<i></i>'.repeat(status.dots)}</span>` : ''}
         </button>`;
     }
 
@@ -139,10 +155,14 @@ export class StarRailCalendar {
             const year = this.root.querySelector('[data-cal-year]');
             if (year.reportValidity()) {
                 this.move(String(year.valueAsNumber).padStart(4, '0') + '-' + pad(this.root.querySelector('[data-cal-month]').value));
+                this.compact?.onBrowse(this.month);
             }
         } else if (cal === 'prev' || cal === 'next') {
             const month = addMonths(this.month, cal === 'prev' ? -1 : 1);
-            if (month) this.move(month);
+            if (month) {
+                this.move(month);
+                this.compact?.onBrowse(month);
+            }
         }
     }
 

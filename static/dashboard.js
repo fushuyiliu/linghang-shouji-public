@@ -1,15 +1,15 @@
 import {esc, starPath, StarRailBadge, StarRailBanner, StarRailButton, StarRailCard} from './star-rail.js?v=2.2.0';
 import {blockName, blockTypes, goalCountdown, habitMark, renderBlock, scheduleEntry,
-    sortedScheduleEvents} from './workbench-blocks.js?v=2.6.1';
+    sortedScheduleEvents} from './workbench-blocks.js?v=2.7.1';
 import {mondayOf, mountTimetableGrid, timetableDefaults, timetableManagement, weekdays} from './workbench-timetable.js?v=2.2.0';
 import {chargeStages, experienceFor, MiniLevelBadge, nextLevelText, PixelLevelCartridge,
     updateMiniLevelBadge, updatePixelLevelCartridge} from './workbench-level.js?v=2.3.0';
 import {ReflectionList, historyDayStatus, historyDayBody} from './workbench-history.js?v=2.6.1';
-import {StarRailCalendar, StarRailDatePicker, closeOnBackdrop, localDate as today} from './star-rail-calendar.js?v=2.5.0';
-import {defaultBudgetCents, defaultCategories, defaultColumns, expenseDateLabel, maxMoneyCents, money, monthTotal, parseExpense,
-    QuickExpenseForm, sortedRecords, splitNames, toCents} from './workbench-planning.js?v=2.6.1';
+import {StarRailCalendar, StarRailDatePicker, closeOnBackdrop, localDate as today} from './star-rail-calendar.js?v=2.7.1';
+import {defaultBudgetCents, defaultCategories, defaultColumns, expenseDateLabel, maxMoneyCents, money, monthTotal,
+    LedgerEntryForm, ledgerDate, ledgerForm, ledgerRecords, mountLedgerCalendar, readLedgerEntry, splitNames, toCents} from './workbench-planning.js?v=2.7.1';
 
-import {createWorkbenchStorage, newId as uid} from './workbench-storage.js?v=2.7.0';
+import {createWorkbenchStorage, newId as uid} from './workbench-storage.js?v=2.7.1';
 
 const $ = selector => document.querySelector(selector);
 const storage = createWorkbenchStorage($('meta[name="workbench-storage"]')?.content);
@@ -23,7 +23,9 @@ const viewKey = 'navigator-workbench-view';
 let current = sessionStorage.getItem(viewKey) || 'overview';
 const timetableViews = new Map();
 const financeViews = new Map();
-let quickTarget = '';
+let ledgerTarget = '';
+const emptyLedger = {id: '', records: [], categories: defaultCategories};
+const ledgerView = id => financeViews.get(id) ?? {date: activeDate};
 let pendingExpense, expenseToastTimer;
 let renderedView;
 function timetableView(id) {
@@ -119,7 +121,8 @@ function changed() {
     save();
 }
 function canRefresh() {
-    return data !== null && !booting && !saving && !dirty && !replacing && !$('#edit-dialog').open;
+    return data !== null && !booting && !saving && !dirty && !replacing
+        && !$('#edit-dialog').open && !$('.sr-date-dialog[open]');
 }
 function applySnapshot({dashboard, items}) {
     const updated = dashboard.version !== version;
@@ -257,16 +260,16 @@ function goalStack(goals) {
 
 function overviewExpense() {
     const ledgers = data.blocks.filter(b => b.type === 'finance');
-    const selected = ledgers.find(b => b.id === quickTarget) ?? ledgers[0];
-    quickTarget = quickTarget === selected?.id ? quickTarget : '';
+    const selected = ledgers.find(b => b.id === ledgerTarget) ?? ledgers[0] ?? emptyLedger;
     const controls = ledgers.length > 1 ? selectField('expense-target', '记入账本',
         ledgers.map(b => [b.id, blockName(b)]), selected.id) : '';
-    const link = selected ? StarRailButton('本月已花 ' + money(monthTotal(selected, activeDate.slice(0, 7))), {
-        data: {action: 'view-block', id: selected.id}, arrow: true,
-    }) : '';
-    return `<div class="wb-overview-expense">${StarRailCard({title: '快捷记账', compact: true,
-        children: `<div class="wb-overview-expense-row">${QuickExpenseForm({target: quickTarget, overview: true})}
-            ${controls || link ? `<div class="wb-expense-destination">${controls}${link}</div>` : ''}</div>`,
+    const totalLabel = '本月已花 ' + money(monthTotal(selected, activeDate.slice(0, 7)));
+    const total = selected.id
+        ? StarRailButton(totalLabel, {data: {action: 'view-block', id: selected.id}, arrow: true})
+        : StarRailBadge(totalLabel);
+    const {date} = ledgerView(selected.id);
+    return `<div class="wb-overview-expense">${StarRailCard({title: '记账', compact: true,
+        children: controls + ledgerForm(selected, date, total) + ledgerRecords(selected, date),
     })}</div>`;
 }
 function overview() {
@@ -370,7 +373,6 @@ function selectField(name, label, options, selected, required = true) {
 const lists = {progress: 'progress', note: 'notes', event: 'events', habit: 'habits', card: 'cards', expense: 'records'};
 function changeView(view, scroll = true) {
     if (view !== current && timetableViews.has(current)) delete timetableViews.get(current).preview;
-    if (view !== current) financeViews.delete(view);
     current = view;
     if (scroll) window.scrollTo({top: 0, behavior: 'instant'});
     render();
@@ -409,27 +411,49 @@ function render() {
     const b = block(current);
     const historyScroll = $('#content .wb-table-wrap')?.scrollLeft;
     const sameView = renderedView === current;
-    const oldQuick = sameView ? $('#content .wb-quick-form') : null;
-    const oldInput = oldQuick?.elements.expense;
-    const typing = oldInput && document.activeElement === oldInput;
+    const oldLedger = sameView ? $('.wb-ledger-browser') : null;
+    const ledgerScroll = oldLedger?.querySelector('.wb-ledger-rows')?.scrollTop;
+    const oldForm = sameView ? $('#content .wb-ledger-form') : null;
+    const focusedField = oldForm?.contains(document.activeElement) ? document.activeElement.name : '';
     const boardScroll = sameView ? $('#content .wb-kanban-scroll')?.scrollLeft : 0;
     const previousGrid = renderedView === current ? $('#content .tt-scroll') : null;
     const gridScroll = previousGrid?.clientWidth ? previousGrid.scrollLeft : undefined;
     $('#content').innerHTML = current === 'overview' ? overview()
         : current === 'admin' ? admin()
         : current.startsWith('manage:') ? manage(block(current.slice(7)))
-        : renderBlock(b, {activeDate, shift, diff}, b.type === 'timetable' ? timetableView(b.id) : financeViews.get(b.id));
-    if (oldInput) {
-        const nextForm = $('#content .wb-quick-form');
-        if (nextForm) {
-            nextForm.elements.expense.value = oldInput.value;
-            const hint = oldQuick.querySelector('.wb-quick-hint');
-            if (!hint.hidden) quickHint(nextForm, hint.textContent);
-            if (typing) {
-                nextForm.elements.expense.focus({preventScroll: true});
-                nextForm.elements.expense.setSelectionRange(oldInput.selectionStart, oldInput.selectionEnd);
-            }
+        : renderBlock(b, {activeDate, shift, diff}, b.type === 'timetable' ? timetableView(b.id) : ledgerView(b.id));
+    const nextForm = $('#content .wb-ledger-form');
+    if (oldForm && nextForm?.dataset.target === oldForm.dataset.target) {
+        for (const name of ['content', 'amount', 'category']) {
+            const value = oldForm.elements[name].value;
+            const field = nextForm.elements[name];
+            if (name !== 'category' || [...field.options].some(option => option.value === value)) field.value = value;
         }
+        if (nextForm.dataset.defaultDate === oldForm.dataset.defaultDate) {
+            nextForm.elements.date.value = oldForm.elements.date.value;
+        }
+        const hint = oldForm.querySelector('.wb-ledger-hint');
+        if (!hint.hidden) ledgerHint(nextForm, hint.textContent);
+        if (focusedField) nextForm.elements[focusedField]?.focus({preventScroll: true});
+    }
+    const ledger = $('.wb-ledger-browser');
+    if (ledger) {
+        const id = ledger.dataset.ledgerId;
+        const rows = ledger.querySelector('.wb-ledger-rows');
+        if (rows && ledgerScroll && oldLedger.dataset.ledgerId === id &&
+            oldLedger.dataset.ledgerDate === ledger.dataset.ledgerDate) rows.scrollTop = ledgerScroll;
+        const root = ledger.querySelector('.wb-ledger-calendar');
+        const choose = (date, focus) => {
+            financeViews.set(id, {...ledgerView(id), date});
+            render();
+            $(focus)?.focus({preventScroll: true});
+        };
+        mountLedgerCalendar(root, block(id) ?? emptyLedger, ledgerView(id), activeDate,
+            date => choose(date, '.wb-ledger-calendar [aria-pressed="true"][data-cal-date]'),
+            month => {
+                const control = root.querySelector(':focus')?.dataset.cal;
+                choose(ledgerDate(month, activeDate), `.wb-ledger-calendar [data-cal="${control}"]:enabled`);
+            });
     }
     if (boardScroll && $('#content .wb-kanban-scroll')) $('#content .wb-kanban-scroll').scrollLeft = boardScroll;
     if (historyScroll && $('#content .wb-table-wrap')) $('#content .wb-table-wrap').scrollLeft = historyScroll;
@@ -492,59 +516,59 @@ function planningValues(type, form) {
     if (budgetCents === null) throw Error('请填写有效的月预算，最多两位小数。');
     return {subtitle, budgetCents, categories: splitNames(String(form.get('categories')))};
 }
-function quickHint(form, message) {
-    const hint = form.querySelector('.wb-quick-hint');
+function ledgerHint(form, message) {
+    const hint = form.querySelector('.wb-ledger-hint');
     hint.textContent = message;
     hint.hidden = !message;
 }
-function expenseToast(record, showDate) {
+function expenseToast(record) {
     const toast = $('#expense-toast');
-    const prefix = showDate ? '已记入 ' + expenseDateLabel(record.date) : '已记一笔';
-    toast.textContent = `${prefix}：${record.content} ${money(record.amountCents)} · ${record.category}`;
+    toast.textContent = `已记入 ${expenseDateLabel(record.date, true)}：${record.content} ${money(record.amountCents)} · ${record.category}`;
     toast.hidden = false;
     clearTimeout(expenseToastTimer);
     expenseToastTimer = setTimeout(() => { toast.hidden = true; }, 4200);
 }
-async function submitExpense(event) {
-    const form = event.target.closest('.wb-quick-form');
-    if (!form) return;
-    event.preventDefault();
-    if (replacing) return;
-    if (dirty || saving) return quickHint(form, '请等其他工作台修改保存后再提交。');
-    const field = form.elements.expense;
-    const value = field.value.trim();
-    const expense = parseExpense(value);
-    if (!expense) return quickHint(form, '请输入内容和正数金额，例如「午饭 16」，金额最多两位小数。');
-    const target = form.dataset.quickExpense || null;
-    const date = form.dataset.expenseDate || today();
-    const showDate = Boolean(form.querySelector('.wb-quick-date'));
-    const requestKey = JSON.stringify([target, date, value]);
+async function appendLedgerEntry(target, fields, inline) {
+    if (dirty || saving || replacing) throw Error('请等其他工作台修改保存后再提交。');
+    const requestKey = JSON.stringify([target, fields]);
     if (pendingExpense?.key !== requestKey) {
-        pendingExpense = {key: requestKey, body: {target, record: {...expense, date, id: uid()}}};
+        pendingExpense = {key: requestKey, body: {target, record: {...fields, id: uid()}}};
     }
     const request = pendingExpense.body;
-    const focused = document.activeElement === field;
     const content = $('#content');
     replacing = content.inert = true;
     window.addEventListener('beforeunload', guardExit);
-    quickHint(form, '');
     status('正在保存');
     try {
         applySnapshot(await storage.appendExpense(request));
         pendingExpense = undefined;
-        field.value = '';
+        const id = target ?? data.blocks.find(b => b.type === 'finance')?.id;
+        financeViews.set(id, {...ledgerView(target ?? ''), date: fields.date});
+        if (inline) {
+            inline.elements.content.value = inline.elements.amount.value = '';
+            ledgerHint(inline, '');
+        }
         status('已保存');
         render();
-        expenseToast(request.record, showDate);
-    } catch (e) {
-        if (e.status === 400 || e.status === 409) pendingExpense = undefined;
-        quickHint(form, e.status ? e.message : '暂时无法确认保存。再次提交这笔账可继续核对。');
+        expenseToast(request.record);
+    } catch (error) {
+        if (error.status === 400 || error.status === 409) pendingExpense = undefined;
         status(local ? '未保存' : '待同步');
+        throw Error(error.status ? error.message : '暂时无法确认保存。再次提交这笔账可继续核对。');
     } finally {
         replacing = content.inert = false;
-        if (focused) content.querySelector('.wb-quick-form input')?.focus({preventScroll: true});
         window.removeEventListener('beforeunload', guardExit);
         refresh();
+    }
+}
+async function submitExpense(event) {
+    const form = event.target.closest('.wb-ledger-form');
+    if (!form) return;
+    event.preventDefault();
+    try {
+        await appendLedgerEntry(form.dataset.target || null, readLedgerEntry(new FormData(form)), form);
+    } catch (error) {
+        ledgerHint(form, error.message);
     }
 }
 function editDay(date = today()) {
@@ -584,7 +608,7 @@ function editDay(date = today()) {
 }
 
 const nativeFieldSizing = CSS.supports('field-sizing', 'content');
-const autosizeFields = '.wb-day-fields textarea, .wb-expense-content textarea';
+const autosizeFields = '.wb-day-fields textarea';
 function fitTextarea(field) {
     if (nativeFieldSizing) return;
     field.style.height = 'auto';
@@ -671,7 +695,8 @@ function manage(b) {
             + StarRailButton('查看板块', {data: {action: 'view-block', id: b.id}}),
     });
     if (b.type === 'timetable') return banner + timetableManagement(b, timetableView(b.id).editParity || 'odd');
-    if (b.type === 'kanban' || b.type === 'finance') return banner + managePlanning(b);
+    if (b.type === 'finance') return banner + manageLedger(b);
+    if (b.type === 'kanban') return banner + managePlanning(b);
     const actions = b.type === 'goal' ? [
         ['goal', '修改目标与日期'], ['add-progress', '添加进度'], ['add-note', '添加笔记'],
     ] : b.type === 'schedule' ? [['add-event', '添加日程']] : [['add-habit', '添加习惯']];
@@ -700,31 +725,38 @@ function manage(b) {
     })}</div>`;
 }
 
+function manageLedger(b) {
+    const settings = StarRailCard({
+        title: '板块设置', dense: true,
+        children: `<div class="wb-ledger-settings">
+            <div class="wb-ledger-budget">${StarRailBadge('月预算')} <strong>${b.budgetCents ? money(b.budgetCents) : '未设置'}</strong></div>
+            <div class="wb-ledger-categories"><span>消费类别</span><div class="wb-ledger-chips">
+                ${b.categories.map(category => StarRailBadge(category)).join('') || '未配置'}</div></div>
+            ${StarRailButton('编辑设置', {data: {action: 'planning-settings', id: b.id}})}
+        </div>`,
+    });
+    return `<div class="wb-stack wb-section-grid wb-finance">${settings}${StarRailCard({
+        title: '账目记录', dense: true, silhouetteVariant: 'right', children: ledgerRecords(b, ledgerView(b.id).date),
+    })}</div>`;
+}
+
 function managePlanning(b) {
-    const finance = b.type === 'finance';
-    const type = finance ? 'expense' : 'card';
-    const entries = finance ? sortedRecords(b.records) : b.cards;
     const settings = StarRailCard({
         title: '板块设置', dense: true,
         action: StarRailButton('编辑设置', {data: {action: 'planning-settings', id: b.id}}),
-        children: `<p>${finance
-            ? `月预算 ${b.budgetCents ? money(b.budgetCents) : '未设置'} · 消费类别 ${esc(b.categories.join('、') || '未配置')}`
-            : `状态列 ${esc(b.columns.join('、') || '未配置')}`}</p>`,
+        children: `<p>状态列 ${esc(b.columns.join('、') || '未配置')}</p>`,
     });
-    const rows = entries.map(item => {
-        const title = finance ? item.content : item.title;
-        const column = finance ? item.category : b.columns.includes(item.column) ? item.column : '未归类';
-        const meta = [column, item.date, finance ? money(item.amountCents) : item.subtitle].filter(Boolean).join(' · ');
-        const attrs = {id: b.id, type, entry: item.id};
-        return `<div class="wb-row wb-planning-admin-row"><div class="grow"><strong${finance ? ' class="wb-expense-text"' : ''}>${esc(title)}</strong><p>${esc(meta)}</p></div>
-            ${StarRailButton('编辑', {data: {action: 'edit-entry', ...attrs}, ariaLabel: '编辑 ' + title})}
-            ${StarRailButton('删除', {variant: 'ghost', danger: true, data: {action: 'delete-entry', ...attrs}, ariaLabel: '删除 ' + title})}</div>`;
+    const rows = b.cards.map(item => {
+        const column = b.columns.includes(item.column) ? item.column : '未归类';
+        const meta = [column, item.date, item.subtitle].filter(Boolean).join(' · ');
+        const attrs = {id: b.id, type: 'card', entry: item.id};
+        return `<div class="wb-row wb-planning-admin-row"><div class="grow"><strong>${esc(item.title)}</strong><p>${esc(meta)}</p></div>
+            ${StarRailButton('编辑', {data: {action: 'edit-entry', ...attrs}, ariaLabel: '编辑 ' + item.title})}
+            ${StarRailButton('删除', {variant: 'ghost', danger: true, data: {action: 'delete-entry', ...attrs}, ariaLabel: '删除 ' + item.title})}</div>`;
     }).join('');
     return `<div class="wb-stack wb-section-grid">${settings}${StarRailCard({
-        title: finance ? '账目记录' : '卡片管理', silhouetteVariant: 'right', dense: true,
-        action: StarRailButton(finance ? '＋ 添加账目' : '＋ 添加卡片', {
-            variant: 'primary', data: {action: 'add-' + type, id: b.id},
-        }),
+        title: '卡片管理', silhouetteVariant: 'right', dense: true,
+        action: StarRailButton('＋ 添加卡片', {variant: 'primary', data: {action: 'add-card', id: b.id}}),
         children: rows || '<div class="wb-empty">暂无内容。</div>',
     })}</div>`;
 }
@@ -742,16 +774,21 @@ function cardFields(b, item) {
         + StarRailDatePicker('date', '日期（可选）', item.date)
         + area('note', '备注', item.note, {rows: 2});
 }
-function expenseFields(b, item) {
-    const name = item.category ?? b.categories[0] ?? '日用';
-    const categories = [...new Set([...b.categories, name])].map(category => [category, category]);
-    return StarRailDatePicker('date', '日期', item.date || today(), {required: true})
-        + '<div class="wb-expense-content">' + area('content', '内容', item.content, {rows: 1, required: true}) + '</div>'
-        + selectField('category', '类别', categories, name)
-        + input('amount', '金额（元）', item.amountCents ? item.amountCents / 100 : '', 'number',
-            `required min="0.01" max="${maxMoneyCents / 100}" step="0.01"`);
+function editLedgerEntry(b, id) {
+    const existing = b.records.find(record => record.id === id);
+    if (id && !existing) return;
+    const fields = LedgerEntryForm(b.categories, existing ?? {date: ledgerView(b.id).date});
+    modal(existing ? '编辑账目' : '添加账目', fields, form => {
+        const values = readLedgerEntry(form, existing);
+        if (!existing) return appendLedgerEntry(b.id, values);
+        b.records = b.records.map(record => record.id === id ? {...record, ...values} : record);
+        financeViews.set(b.id, {...ledgerView(b.id), date: values.date});
+        changed();
+        render();
+    });
 }
 function entryEdit(b, type, id) {
+    if (type === 'expense') return editLedgerEntry(b, id);
     const key = lists[type];
     const entries = b[key] || [];
     const existing = entries.find(item => item.id === id);
@@ -765,20 +802,12 @@ function entryEdit(b, type, id) {
             + input('title', '事情', item.title, 'text', 'required') + input('kind', '类型', item.kind),
         habit: () => input('name', '习惯名称', item.name, 'text', 'required'),
         card: () => cardFields(b, item),
-        expense: () => expenseFields(b, item),
     };
     modal((existing ? '编辑' : '添加') + entryLabels[type], fields[type](), form => {
         const values = Object.fromEntries(Array.from(form, ([key, value]) => [key, value.trim()]));
         const requiredField = {progress: 'name', note: 'text', event: 'title', habit: 'name', card: 'title', expense: 'content'}[type];
         if (!values[requiredField]) throw Error('请填写' + entryLabels[type] + '内容');
         if (type === 'progress') values.percent = Number(values.percent);
-        if (type === 'expense') {
-            const content = String(form.get('content'));
-            values.content = existing?.content.replace(/\r\n?/g, '\n') === content ? existing.content : content;
-            values.amountCents = toCents(values.amount);
-            if (!values.amountCents) throw Error('请输入正数金额，最多两位小数。');
-            delete values.amount;
-        }
         const updated = {...item, ...values};
         if (type === 'habit') updated.checks ??= [];
         b[key] = existing ? entries.map(entry => entry === existing ? updated : entry) : [...entries, updated];
@@ -908,20 +937,11 @@ function editAction(action, id, el) {
                 changed();
                 render();
             });
-        case 'finance-month': {
-            const month = financeViews.get(id)?.month ?? activeDate.slice(0, 7);
-            const date = new Date(month + '-01T00:00:00Z');
-            date.setUTCMonth(date.getUTCMonth() + Number(el.dataset.step));
-            financeViews.set(id, {month: date.toISOString().slice(0, 7)});
+        case 'ledger-collapse': {
+            const view = ledgerView(id);
+            financeViews.set(id, {...view, collapsed: !view.collapsed});
             render();
-            $(`[data-action="finance-month"][data-step="${el.dataset.step}"]:not([disabled])`)?.focus({preventScroll: true});
-            return;
-        }
-        case 'finance-date': {
-            const view = financeViews.get(id);
-            view.useToday = !view.useToday;
-            render();
-            $('[data-action="finance-date"]')?.focus({preventScroll: true});
+            $('[data-action="ledger-collapse"]')?.focus({preventScroll: true});
             return;
         }
         case 'kanban-lane': {
@@ -949,8 +969,9 @@ function editAction(action, id, el) {
         case 'add-note':
         case 'add-event':
         case 'add-habit':
-        case 'add-card':
-        case 'add-expense': return entryEdit(b, action.slice(4));
+        case 'add-card': return entryEdit(b, action.slice(4));
+        case 'add-expense':
+            return b ? editLedgerEntry(b) : $('.wb-ledger-form [name="content"]')?.focus();
         case 'edit-entry': return entryEdit(b, el.dataset.type, el.dataset.entry);
         case 'delete-entry': {
             if (!confirm('确定删除这条' + entryLabels[el.dataset.type] + '？')) return;
@@ -1128,7 +1149,7 @@ document.addEventListener('change', event => {
         return;
     }
     if (field.name === 'expense-target') {
-        quickTarget = field.value;
+        ledgerTarget = field.value;
         render();
         $('[name="expense-target"]')?.focus({preventScroll: true});
         return;

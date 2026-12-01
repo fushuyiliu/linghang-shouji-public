@@ -1,6 +1,6 @@
 import {esc, StarRailBadge, StarRailBanner, StarRailButton, StarRailCard} from './star-rail.js?v=2.2.0';
 import {renderTimetable} from './workbench-timetable.js?v=2.2.0';
-import {financeCards, kanbanCards} from './workbench-planning.js?v=2.6.1';
+import {financeCards, kanbanCards} from './workbench-planning.js?v=2.7.1';
 
 export const blockTypes = {goal: '目标冲刺', schedule: '日程清单', habit: '习惯打卡', timetable: '课表', kanban: '看板', finance: '记账'};
 export const blockName = block => block.name.trim() || '未命名' + blockTypes[block.type];
@@ -114,17 +114,9 @@ export function renderBlock(block, calendar, view) {
     if (block.type === 'timetable') return renderTimetable(block, calendar, view);
     if (block.type === 'kanban' || block.type === 'finance') {
         const finance = block.type === 'finance';
-        const month = view?.month || calendar.activeDate.slice(0, 7);
-        const monthLabel = `${Number(month.slice(0, 4))}年${Number(month.slice(5))}月`;
-        const monthNav = finance ? `<div class="wb-finance-month" role="group" aria-label="记账月份">
-            ${StarRailButton('‹', {ariaLabel: '上个月', data: {action: 'finance-month', id: block.id, step: -1}, disabled: month === '0001-01'})}
-            <span aria-live="polite">${monthLabel}</span>
-            ${StarRailButton('›', {ariaLabel: '下个月', data: {action: 'finance-month', id: block.id, step: 1}, disabled: month === '9999-12'})}
-            </div>` : '';
         return StarRailBanner({title: blockName(block), description: block.subtitle,
-            aside: `<div class="wb-planning-banner-tools">${monthNav}
-                ${StarRailButton('编辑板块', {data: {action: 'manage', id: block.id}})}</div>`,
-        }) + (finance ? financeCards(block, calendar.activeDate, month, view?.useToday) : kanbanCards(block));
+            aside: `<div class="wb-planning-banner-tools">${StarRailButton('编辑板块', {data: {action: 'manage', id: block.id}})}</div>`,
+        }) + (finance ? financeCards(block, calendar.activeDate, view?.date) : kanbanCards(block));
     }
     const isGoal = block.type === 'goal';
     const banner = StarRailBanner({

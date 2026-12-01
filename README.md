@@ -11,9 +11,14 @@
 >
 > 🤖 **AI Agent 注意**。执行安装命令前，务必阅读 [AGENTS.md](AGENTS.md)，按 [交互式安装导航](docs/AGENT_INSTALL_NAVIGATOR.md) 完成三个问题并确认方案。
 
-写下每天的三件主线任务和心得，完成主线给像素卡带充能。星轨日历可以回看每日记录和补打卡。目标冲刺、日程、习惯、单双周课表、看板和账本可以按需添加、排序和管理。总览可以直接输入「午饭 16.50」快速记账。
+写下每天的三件主线任务和心得，完成主线给像素卡带充能。星轨日历可以回看每日记录和补打卡。目标冲刺、日程、习惯、单双周课表、看板和账本可以按需添加、排序和管理。总览和账本可填写日期、类别、内容与金额，再通过绯红星轨月历按日查看账目。
 
-**源码版本 2.7.0**。下方是当前源码生成的桌面和手机界面，使用虚构数据。
+**当前版本 2.7.1**。记账月历、四字段表单和按日流水已在桌面及手机上线。[记账改版说明](docs/workbench-ledger-calendar.md)
+
+<img src="docs/screenshots/ledger-desktop.png" alt="领航手记 2.7.1 桌面记账" width="640">
+<img src="docs/screenshots/ledger-mobile.png" alt="领航手记 2.7.1 手机记账" width="200">
+
+下方总览图为 2.7.0。所有截图均为合成资料。
 
 <img src="docs/screenshots/desktop.png" alt="领航手记 2.7.0 桌面总览" width="640">
 <img src="docs/screenshots/mobile.png" alt="领航手记 2.7.0 手机总览" width="200">

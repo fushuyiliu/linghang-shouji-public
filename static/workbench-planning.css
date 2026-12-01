@@ -8,7 +8,6 @@
   flex-wrap: wrap;
   align-self: center;
 }
-.wb-finance-month { display: inline-flex; align-items: center; gap: 8px; font-size: .9rem; white-space: nowrap }
 .wb-kanban-shortcuts { display: none }
 .sr-card .wb-kanban-summary { margin: 0 0 8px; color: var(--sr-muted); font-size: .88rem }
 .wb-kanban-scroll {
@@ -82,28 +81,11 @@
 .wb-finance-category { display: flex; justify-content: space-between; align-items: center; gap: 12px }
 .wb-finance-category > span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
 .wb-finance-category > strong { flex-shrink: 0; font-variant-numeric: tabular-nums }
-.wb-finance-table { width: 100%; border-collapse: collapse; text-align: left; table-layout: fixed }
-.wb-finance-table :is(th, td) { padding: 7px 6px; overflow-wrap: anywhere; vertical-align: middle }
-.wb-finance-table th { border-bottom: 1px solid #d1bcdf; color: #61526f; font-size: .85rem; font-weight: 600 }
-.wb-finance-table :is(th, td):last-child { text-align: right; font-variant-numeric: tabular-nums }
-.wb-finance-table tbody tr + tr { border-top: 1px dashed #d6c6e7 }
-.wb-finance-table .sr-badge { max-width: min(100%, 120px) }
-.wb-expense-text { white-space: pre-wrap; word-break: break-word }
 .wb-planning-admin-row .grow { min-width: 0; overflow-wrap: anywhere }
 .wb-planning-admin-row > .sr-button { flex: 0 0 auto }
 
 .wb-overview-expense { grid-column: 1 / -1; min-width: 0 }
 .wb-overview-expense .sr-card { padding-bottom: 22px }
-.wb-overview-expense-row { display: flex; align-items: flex-start; gap: 10px; flex-wrap: wrap }
-.wb-overview-expense-row > form { flex: 1 1 280px; min-width: 0 }
-.wb-expense-destination { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 8px }
-.wb-expense-destination .sr-field { margin-top: 0; font-size: .8rem; max-width: 240px }
-.wb-expense-destination .sr-field select { margin-top: 2px }
-.wb-quick-controls { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 8px }
-.wb-quick-controls .sr-field, .wb-quick-controls .sr-field input { margin: 0 }
-.wb-quick-date { display: flex; align-items: center; flex-wrap: wrap; gap: 0 8px; color: var(--sr-muted); font-size: .84rem }
-.sr-layout .wb-quick-date .sr-button { min-height: 32px; padding: 2px 5px; text-decoration: underline }
-.sr-card .wb-quick-hint { color: #8e2158; margin: 6px 0 0; font-size: .84rem }
 .wb-expense-toast {
   position: fixed;
   z-index: 90;
@@ -133,20 +115,97 @@
   .wb-kanban-scroll { grid-auto-columns: minmax(min(72vw, 218px), 1fr); scroll-snap-type: x proximity }
   .wb-kanban-lane { min-height: 270px; scroll-snap-align: start }
 }
-@media (min-width: 561px) {
-  .wb-finance-table th:first-child { width: 17% }
-  .wb-finance-table th:nth-child(3) { width: 22% }
-  .wb-finance-table th:last-child { width: 21% }
-}
 @media (max-width: 560px) {
   .wb-planning-banner-tools { justify-content: flex-start; margin-top: 10px; gap: 8px }
-  .wb-finance-table, .wb-finance-table tbody { display: block }
-  .wb-finance-table thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%) }
-  .wb-finance-table tbody tr { display: grid; grid-template-columns: minmax(0, 1fr) auto; padding-block: 7px }
-  .wb-finance-table tbody td { padding: 2px 4px }
-  .wb-finance-table tbody td:nth-child(2) { grid-column: 1; grid-row: 1; font-weight: 600 }
-  .wb-finance-table tbody td:nth-child(4) { grid-column: 2; grid-row: 1; white-space: nowrap }
-  .wb-finance-table tbody td:first-child { grid-column: 1; grid-row: 2; color: #61526f; font-size: .82rem }
-  .wb-finance-table tbody td:nth-child(3) { grid-column: 2; grid-row: 2; justify-self: end; max-width: 118px }
-  .wb-finance-table .sr-badge { max-width: min(100%, 110px) }
+}
+
+.wb-ledger-form { display: grid; gap: 10px; min-width: 0 }
+.wb-ledger-fields { display: grid; grid-template-columns: minmax(135px, 1.2fr) minmax(84px, .8fr) minmax(0, 1.4fr) minmax(92px, .8fr); gap: 8px }
+.wb-ledger-fields .sr-field { margin: 0; min-width: 0; font-size: .82rem }
+.wb-ledger-fields .sr-field :is(input, select) {
+  width: 100%; min-width: 0; margin-top: 4px; min-height: 38px;
+  background: #f3ecff; text-overflow: ellipsis;
+}
+.wb-ledger-fields .sr-date-field input[data-star-rail-date] { padding-inline: 9px 28px }
+.wb-ledger-form-actions { display: flex; flex-wrap: wrap; gap: 7px; justify-content: space-between; align-items: center }
+.wb-ledger-form-actions button[type=submit] { margin-inline-start: auto }
+.wb-ledger-hint { margin: 0; color: #841841; font-size: .85rem }
+.wb-overview-expense .wb-ledger-browser { border-top: 1px dashed #b69bda; padding-top: 14px; margin-top: 16px }
+
+.wb-ledger-settings { display: grid; grid-template-columns: auto minmax(0,1fr) auto; align-items: center; gap: 14px }
+.wb-ledger-budget { display: flex; align-items: center; flex-wrap: wrap; gap: 6px }
+.wb-ledger-budget strong { color: var(--sr-ink, #2e1a47); font: inherit; font-size: 1.23rem; font-weight: 800; font-variant-numeric: tabular-nums }
+.wb-ledger-categories { border-inline-start: 1px dashed rgba(124, 58, 237, .22); padding-inline-start: 14px; min-width: 0;
+  display: flex; flex-wrap: wrap; align-items: center; gap: 7px }
+.wb-ledger-chips { display: flex; flex-wrap: wrap; min-width: 0; gap: 6px }
+.wb-ledger-chips .sr-badge { max-width: min(100%, 18rem) }
+.wb-ledger-chips .sr-badge-label, .wb-ledger-copy :is(strong, .sr-badge-label) { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
+.wb-ledger-categories > span { font-size: .87rem; font-weight: 650 }
+
+.wb-ledger-browser { display: grid; grid-template-columns: minmax(0, 42fr) minmax(0, 58fr); gap: 15px; align-items: start }
+.wb-ledger-calendar { min-width: 0; margin: 0 0 3px }
+.wb-ledger-calendar .sr-calendar-hero {
+  display: flex; justify-content: space-between; align-items: center; min-height: 44px;
+  padding: 4px 7px; gap: 2px; background: linear-gradient(108deg,#2e1a47 10%,#9f1239 63%,#d9468f);
+}
+.wb-ledger-calendar .sr-calendar-nav { margin: 0; gap: 0; grid-template-columns: auto auto auto }
+.wb-ledger-calendar .sr-calendar-body { padding: 5px 6px 8px }
+.wb-ledger-calendar :is(.sr-calendar-checker, .sr-calendar-orbit) { pointer-events: none }
+.wb-ledger-calendar .sr-calendar-orbit--compact {
+  inset: 0 auto 0 25%; width: 56%; height: 100%; overflow: visible;
+}
+.wb-ledger-calendar button { scroll-margin-top: 72px }
+.wb-ledger-calendar .sr-calendar-cross, .wb-ledger-calendar .sr-calendar-star { display: none }
+.sr-layout .wb-ledger-calendar .sr-calendar-hero .sr-button { min-height: 32px; padding: 3px 4px;
+  width: auto; white-space: nowrap; background: #29133f52; color: #fff; border-color: transparent; font-size: .78rem }
+.sr-layout .wb-ledger-calendar .sr-calendar-hero .sr-button:disabled { opacity: .48 }
+.sr-layout .wb-ledger-calendar [data-action="ledger-collapse"] { display: none }
+.wb-ledger-month-total { min-width: 0; color: #fff; font-size: .78rem; font-weight: 750; white-space: nowrap;
+  overflow: hidden; text-overflow: ellipsis; font-variant-numeric: tabular-nums }
+.wb-ledger-calendar .sr-calendar-grid { gap: 2px }
+.wb-ledger-calendar .sr-calendar-day { min-height: 42px; background: #ede5fa; gap: 2px }
+.wb-ledger-calendar .sr-calendar-number { width: 23px; height: 23px }
+.wb-ledger-calendar .sr-calendar-day[aria-pressed="true"] .sr-calendar-number::after {
+  content: ''; position: absolute; inset: 3px -4px; border-bottom: 1px solid #fde047; border-radius: 50%; rotate: -29deg;
+}
+.wb-ledger-calendar .sr-calendar-metric { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  font-size: .66rem; font-weight: 750; color: #681733; background: #ffebbb; padding: 2px 3px; border-radius: 999px }
+.wb-ledger-day { min-width: 0; padding-inline-start: 14px; border-inline-start: 1px dashed #b69bda }
+.wb-ledger-day-head { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 7px; margin-bottom: 8px }
+.wb-ledger-day-head h3 { margin: 0; font-size: .96rem; font-variant-numeric: tabular-nums }
+.wb-ledger-day-head .sr-button { min-height: 34px; white-space: nowrap }
+.wb-ledger-rows { overflow-y: auto; max-height: 18rem; list-style: none; margin: 0; padding: 2px; scrollbar-gutter: stable }
+.wb-ledger-row { display: grid; grid-template-columns: minmax(0,1fr) auto auto; gap: 8px; padding: 7px 8px;
+  margin-bottom: 5px; border: 1px solid #dfd1ef; border-radius: 10px; background: #fcf9ff; }
+.wb-ledger-row:last-child { border-bottom: 1px solid #dfd1ef }
+.wb-ledger-copy { display: flex; align-items: center; gap: 6px; min-width: 0 }
+.wb-ledger-copy strong { min-width: 0 }
+.wb-ledger-copy .sr-badge { max-inline-size: min(45%, 8rem); overflow: hidden; flex-shrink: 0 }
+.wb-ledger-copy .sr-badge-label { display: block; max-inline-size: 100%; }
+.wb-ledger-value { white-space: nowrap; font-variant-numeric: tabular-nums }
+.wb-ledger-row-actions { display: flex; gap: 3px }
+.sr-layout .wb-ledger-row-actions .sr-button { min-height: 32px; padding: 3px 7px; font-size: .8rem; white-space: nowrap }
+.sr-layout :is(.wb-ledger-form-actions, .wb-ledger-day-head, .wb-ledger-settings, .wb-ledger-row-actions) .sr-button { border-radius: 999px }
+
+@media (min-width: 801px) {
+  .wb-finance .wb-finance-grid { grid-template-columns: minmax(0, 1.55fr) minmax(0, 1fr) }
+}
+@media (max-width: 1100px) {
+  .wb-finance-grid .wb-ledger-fields, #edit-fields .wb-ledger-fields { grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr) }
+}
+@media (max-width: 800px) {
+  .wb-ledger-calendar .sr-calendar-orbit--compact { inset-inline-start: 26%; width: 48% }
+  .wb-ledger-fields, #edit-fields .wb-ledger-fields { grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr) }
+  .wb-ledger-browser { grid-template-columns: minmax(0,1fr); gap: 12px }
+  .wb-ledger-day { padding: 10px 0 0; border-inline-start: 0; border-top: 1px dashed #b69bda }
+  .sr-layout .wb-ledger-calendar [data-action="ledger-collapse"] { display: inline-flex }
+  .wb-ledger-calendar[data-collapsed="true"]:not(:has([data-cal="jump"][aria-pressed="true"])) .sr-calendar-body { display: none }
+  .wb-ledger-settings { grid-template-columns: minmax(0,1fr) auto; gap: 9px }
+  .wb-ledger-categories { grid-column: 1 / -1; grid-row: 2; border-inline-start: 0; padding: 8px 0 0;
+    border-top: 1px dashed rgba(124, 58, 237, .22) }
+  .wb-ledger-copy { display: grid; justify-items: start; gap: 2px }
+  .wb-ledger-copy .sr-badge { max-inline-size: min(100%, 8rem) }
+  .wb-ledger-row { gap: 5px; padding: 5px }
+  .wb-ledger-value { font-size: .89rem }
+  .sr-layout .wb-ledger-row-actions .sr-button { padding-inline: 5px }
 }

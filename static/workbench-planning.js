@@ -1,4 +1,5 @@
 import {esc, StarRailBadge, StarRailButton, StarRailCard} from './star-rail.js?v=2.2.0';
+import {StarRailCalendar, StarRailDatePicker} from './star-rail-calendar.js?v=2.7.1';
 
 export const defaultColumns = ['想投', '已投递', '笔试', '面试', 'offer', '结束'];
 export const defaultCategories = ['吃饭', '学习', '交通', '娱乐', '人情', '日用'];
@@ -16,27 +17,6 @@ export function toCents(value) {
     return cents <= maxMoneyCents ? cents : null;
 }
 
-const categoryRules = [
-    [/饭|食堂|早餐|午餐|晚餐|外卖/, '吃饭'],
-    [/游戏|奶茶|电影/, '娱乐'],
-    [/车|地铁/, '交通'],
-    [/书|打印/, '学习'],
-];
-
-export function parseExpense(value) {
-    const input = value.normalize('NFKC').trim();
-    if (/(?:^|\s|[¥])[-−+]\s*¥?\s*\d/.test(input) || /\d[eE][+-]?\d+\s*元?$/.test(input)) return null;
-    const prefix = /^(?:¥\s*)?(\d+(?:\.\d{1,2})?)(?:\s*元\s*|\s+)(\S.*)$/.exec(input);
-    const suffix = /^(.*?)(?<![\d.,+−-])(?:¥\s*)?(\d+(?:\.\d{1,2})?)\s*元?$/.exec(input);
-    const amountCents = toCents(prefix?.[1] ?? suffix?.[2] ?? '');
-    const description = (prefix?.[2] ?? suffix?.[1] ?? '').trim();
-    if (!amountCents || /[¥+−-]$/.test(description)) return null;
-    const content = description || '支出';
-    const category = categoryRules.find(([words]) => words.test(content))?.[1] || '日用';
-    // Retain the inferred label even if it is absent from the configured categories.
-    return {content, category, amountCents};
-}
-
 export function sortedRecords(records) {
     return records.slice().reverse().sort((a, b) => b.date.localeCompare(a.date));
 }
@@ -51,14 +31,89 @@ export function expenseDateLabel(date, withYear = false) {
     return (withYear ? year + '年' : '') + month + '月' + day + '日';
 }
 
-export function QuickExpenseForm({target = '', overview = false, date = '', dateHint = ''} = {}) {
-    const placeholder = overview ? '记一笔：午饭 16，回车即记' : '记一笔：午饭 16';
-    return `<form class="wb-quick-form" data-quick-expense="${esc(target)}" data-expense-date="${esc(date)}" aria-label="快捷记账">
-        ${dateHint}
-        <div class="wb-quick-controls"><label class="sr-field"><input name="expense" aria-label="记账内容与金额"
-            placeholder="${placeholder}" maxlength="160" autocomplete="off" enterkeyhint="done" required></label>
-        <button type="submit" class="sr-button sr-button--primary">记</button></div>
-        <p class="wb-quick-hint" role="alert" hidden></p></form>`;
+export function ledgerDate(month, today) {
+    if (today.startsWith(month + '-')) return today;
+    const last = new Date(month + '-01T00:00:00Z');
+    last.setUTCMonth(last.getUTCMonth() + 1, 0);
+    return last.toISOString().slice(0, 10);
+}
+
+export function LedgerEntryForm(categories, entry) {
+    const options = [...new Set([...categories, ...(entry.category ? [entry.category] : [])])];
+    return `<div class="wb-ledger-fields">
+        ${StarRailDatePicker('date', '日期', entry.date, {required: true})}
+        <label class="sr-field">类别<select name="category" required>
+            ${options.length ? options.map(category => `<option value="${esc(category)}"${category === entry.category ? ' selected' : ''}>${esc(category)}</option>`).join('')
+        : '<option value="">请先设置类别</option>'}</select></label>
+        <label class="sr-field">内容<input name="content" value="${esc(entry.content)}" placeholder="午饭、地铁、书籍…" autocomplete="off" required></label>
+        <label class="sr-field">金额（元）<input name="amount" type="number" inputmode="decimal" min="0.01" max="${maxMoneyCents / 100}"
+            step="0.01" value="${entry.amountCents ? entry.amountCents / 100 : ''}" placeholder="0.00" required></label>
+        </div>`;
+}
+
+export function readLedgerEntry(form, previous) {
+    const entered = String(form.get('content'));
+    const content = previous?.content.replace(/[\r\n]/g, '') === entered ? previous.content : entered.trim();
+    const amountCents = toCents(String(form.get('amount')));
+    const category = String(form.get('category') ?? '');
+    if (!content.trim()) throw Error('请填写账目内容。');
+    if (!category) throw Error('请选择消费类别。');
+    if (!amountCents) throw Error('请输入正数金额，最多两位小数。');
+    return {date: String(form.get('date')), category, content, amountCents};
+}
+
+export function ledgerForm(block, date, aside = '') {
+    return `<form class="wb-ledger-form" data-target="${esc(block.id)}" data-default-date="${esc(date)}" aria-label="添加账目">
+        ${LedgerEntryForm(block.categories, {date})}
+        <div class="wb-ledger-form-actions">${aside}<button type="submit" class="sr-button sr-button--primary">记一笔</button></div>
+        <p class="wb-ledger-hint" role="alert" hidden></p></form>`;
+}
+
+const weekday = new Intl.DateTimeFormat('zh-CN', {weekday: 'short', timeZone: 'UTC'});
+const compactYuan = new Intl.NumberFormat('en', {notation: 'compact', maximumFractionDigits: 1});
+const microMoney = cents => money(cents).length <= 6 ? money(cents) : '¥' + compactYuan.format(cents / 100);
+
+export function ledgerRecords(block, date) {
+    const entries = block.records.filter(record => record.date === date).reverse();
+    const total = entries.reduce((sum, record) => sum + record.amountCents, 0);
+    const title = `${expenseDateLabel(date)} ${weekday.format(new Date(date + 'T00:00:00Z'))} · ${entries.length} 笔 · 共 ${money(total)}`;
+    const rows = entries.map(record => {
+        const attrs = {id: block.id, type: 'expense', entry: record.id};
+        return `<li class="wb-row wb-ledger-row">
+            <div class="wb-ledger-copy"><strong title="${esc(record.content)}">${esc(record.content)}</strong>${StarRailBadge(record.category)}</div>
+            <strong class="wb-ledger-value">${money(record.amountCents)}</strong>
+            <div class="wb-ledger-row-actions">
+                ${StarRailButton('编辑', {data: {action: 'edit-entry', ...attrs}, ariaLabel: '编辑 ' + record.content})}
+                ${StarRailButton('删除', {variant: 'ghost', danger: true, data: {action: 'delete-entry', ...attrs}, ariaLabel: '删除 ' + record.content})}
+            </div></li>`;
+    }).join('');
+    return `<div class="wb-ledger-browser" data-ledger-id="${esc(block.id)}" data-ledger-date="${esc(date)}">
+        <div class="wb-ledger-calendar"></div>
+        <section class="wb-ledger-day" aria-label="当日明细">
+            <header class="wb-ledger-day-head"><h3 aria-live="polite">${title}</h3>
+                ${StarRailButton('＋ 添加账目', {variant: 'primary', data: {action: 'add-expense', id: block.id}})}</header>
+            ${rows ? `<ul class="wb-ledger-rows" tabindex="0" aria-label="当日账目">${rows}</ul>`
+        : '<div class="wb-empty wb-empty--translucent">这一天还没有账目记录。</div>'}
+        </section></div>`;
+}
+
+export function mountLedgerCalendar(root, block, view, today, onSelect, onBrowse) {
+    const amounts = new Map();
+    for (const {date, amountCents} of block.records) amounts.set(date, (amounts.get(date) ?? 0) + amountCents);
+    const calendar = new StarRailCalendar(root, onSelect, {
+        onBrowse,
+        header: month => {
+            const total = monthTotal(block, month);
+            return `<span class="wb-ledger-month-total" title="本月 ${money(total)}">本月 ${money(total)}</span>
+                ${StarRailButton(view.collapsed ? '展开' : '收起', {data: {action: 'ledger-collapse', id: block.id},
+                ariaLabel: view.collapsed ? '展开月历' : '收起月历', pressed: !view.collapsed})}`;
+        },
+    });
+    root.dataset.collapsed = String(Boolean(view.collapsed));
+    calendar.update({selected: view.date, today, status: date => {
+        const amount = amounts.get(date);
+        return amount ? {label: `消费 ${money(amount)}`, text: microMoney(amount)} : undefined;
+    }});
 }
 
 export function kanbanCards(block) {
@@ -99,7 +154,8 @@ function budgetText(budget, total, month, today) {
     return `${summary}，本月还有 ${days} 天${difference < 0 ? '' : `，每天大约可花 ${money(Math.floor(difference / (100 * days)) * 100)}`}`;
 }
 
-export function financeCards(block, today, month, useToday = false) {
+export function financeCards(block, today, date = today) {
+    const month = date.slice(0, 7);
     const records = sortedRecords(block.records.filter(record => record.date.startsWith(month + '-')));
     const byCategory = new Map();
     let total = 0;
@@ -109,14 +165,6 @@ export function financeCards(block, today, month, useToday = false) {
     }
     const categories = Array.from(byCategory).sort((a, b) => b[1] - a[1]);
     const budget = block.budgetCents;
-    let date = '', dateHint = '';
-    if (month !== today.slice(0, 7)) {
-        const last = new Date(month + '-01T00:00:00Z');
-        last.setUTCMonth(last.getUTCMonth() + 1, 0);
-        date = useToday ? '' : last.toISOString().slice(0, 10);
-        dateHint = `<div class="wb-quick-date"><span aria-live="polite">${useToday ? '记入今天：' : '补记日期：'}${expenseDateLabel(date || today, true)}${useToday ? '' : '（该月最后一天）'}</span>
-            ${StarRailButton(useToday ? '改为记入该月' : '改为记入今天', {variant: 'ghost', data: {action: 'finance-date', id: block.id}})}</div>`;
-    }
     const amount = StarRailCard({
         title: `${Number(month.slice(5))}月已花`, compact: true,
         children: `<div class="wb-finance-amount">
@@ -125,7 +173,7 @@ export function financeCards(block, today, month, useToday = false) {
             ${budget ? `<progress class="wb-finance-meter${total > budget ? ' is-over' : ''}" aria-label="预算使用进度"
                 value="${Math.min(total, budget)}" max="${budget}"></progress>` : ''}
             <p class="wb-finance-note">${budgetText(budget, total, month, today)}</p>
-            ${QuickExpenseForm({target: block.id, date, dateHint})}</div>`,
+            ${ledgerForm(block, date)}</div>`,
     });
     const breakdown = StarRailCard({
         title: '钱花在哪了', compact: true, silhouetteVariant: 'right',
@@ -135,13 +183,7 @@ export function financeCards(block, today, month, useToday = false) {
             : '<div class="wb-empty wb-empty--translucent">本月暂无账目。</div>',
     });
     const ledger = StarRailCard({
-        title: '最近的记录', dense: true, silhouetteVariant: 'right',
-        children: records.length ? `<table class="wb-finance-table"><thead><tr>
-            <th scope="col">日期</th><th scope="col">内容</th><th scope="col">类别</th><th scope="col">金额</th></tr></thead>
-            <tbody>${records.map(record => {
-                return `<tr><td><time datetime="${esc(record.date)}">${expenseDateLabel(record.date)}</time></td><td class="wb-expense-text">${esc(record.content)}</td>
-                    <td>${StarRailBadge(record.category)}</td><td>${money(record.amountCents)}</td></tr>`;
-            }).join('')}</tbody></table>` : '<div class="wb-empty wb-empty--translucent">记下第一笔支出，流水就会出现在这里。</div>',
+        title: '账目记录', dense: true, silhouetteVariant: 'right', children: ledgerRecords(block, date),
     });
     return `<div class="wb-stack wb-section-grid wb-finance"><div class="wb-grid wb-finance-grid">${amount}${breakdown}</div>${ledger}</div>`;
 }
