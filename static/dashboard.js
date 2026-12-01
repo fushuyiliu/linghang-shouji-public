@@ -1,0 +1,1260 @@
+import {esc, starPath, StarRailBadge, StarRailBanner, StarRailButton, StarRailCard} from './star-rail.js?v=2.2.0';
+import {blockName, blockTypes, goalCountdown, habitMark, renderBlock, scheduleEntry,
+    sortedScheduleEvents} from './workbench-blocks.js?v=2.6.1';
+import {mondayOf, mountTimetableGrid, timetableDefaults, timetableManagement, weekdays} from './workbench-timetable.js?v=2.2.0';
+import {chargeStages, experienceFor, MiniLevelBadge, nextLevelText, PixelLevelCartridge,
+    updateMiniLevelBadge, updatePixelLevelCartridge} from './workbench-level.js?v=2.3.0';
+import {ReflectionList, historyDayStatus, historyDayBody} from './workbench-history.js?v=2.6.1';
+import {StarRailCalendar, StarRailDatePicker, closeOnBackdrop, localDate as today} from './star-rail-calendar.js?v=2.5.0';
+import {defaultBudgetCents, defaultCategories, defaultColumns, expenseDateLabel, maxMoneyCents, money, monthTotal, parseExpense,
+    QuickExpenseForm, sortedRecords, splitNames, toCents} from './workbench-planning.js?v=2.6.1';
+
+import {createWorkbenchStorage, newId as uid} from './workbench-storage.js?v=2.7.0';
+
+const $ = selector => document.querySelector(selector);
+const storage = createWorkbenchStorage($('meta[name="workbench-storage"]')?.content);
+const local = storage.mode === 'local';
+const shift=(date,n)=>{const [y,m,d]=date.split('-').map(Number),v=new Date(y,m-1,d+n);return `${v.getFullYear()}-${String(v.getMonth()+1).padStart(2,'0')}-${String(v.getDate()).padStart(2,'0')}`};
+const diff=(a,b)=>{const cv=x=>{let [y,m,d]=x.split('-').map(Number);return Date.UTC(y,m-1,d)};return Math.round((cv(a)-cv(b))/86400000)};
+let data = null, version = 0, legacy = [], legacyRevision = 0;
+let saving = false, dirty = false, conflicted = false, replacing = false;
+let booting = false, refreshing = false, refreshAgain = false, activeDate = today();
+const viewKey = 'navigator-workbench-view';
+let current = sessionStorage.getItem(viewKey) || 'overview';
+const timetableViews = new Map();
+const financeViews = new Map();
+let quickTarget = '';
+let pendingExpense, expenseToastTimer;
+let renderedView;
+function timetableView(id) {
+    if (!timetableViews.has(id)) timetableViews.set(id, {});
+    return timetableViews.get(id);
+}
+let token = local ? null : new URLSearchParams(location.hash.slice(1)).get('device');
+if(token!==null)history.replaceState(null,'',location.pathname+location.search);
+const reloadSavedLabel = local ? '载入本机已保存版本' : '载入云端版本';
+const readyLabel = local ? '已保存' : '已同步';
+const emptyDashboard = () => ({schema: 1, blocks: [], days: {}});
+function error(msg = '') {
+    const el = $('#workspace-error');
+    el.textContent = msg;
+    el.hidden = !msg;
+    const feedback = $('#history-error');
+    feedback.textContent = msg ? msg + ' 关闭每日记录可使用保存恢复操作。' : '';
+    feedback.hidden = !msg;
+}
+function notice(message) {
+    $('#workspace-notice').textContent = message;
+    $('#workspace-notice').hidden = !message;
+}
+function status(message) {
+    const element = $('#connection');
+    if (element.textContent !== message) element.textContent = message;
+}
+function download() {
+    const content = JSON.stringify({
+        format: 'navigator-university-workbench', schema: 1,
+        exportedAt: new Date().toISOString(), dashboard: data, legacyItems: legacy,
+    });
+    const filename = '个人工作台备份-' + today() + '.json';
+    if (navigator.userAgent.includes('NavigatorBackup/1')) {
+        if (window.prompt('navigator-workbench-backup', content) !== 'picker') {
+            error('无法打开系统保存窗口，请重试。');
+        }
+        return;
+    }
+    if (navigator.userAgent.includes('; wv)')) {
+        error('当前安卓客户端不支持保存备份文件。请更新领航手记，或在已绑定的浏览器中下载。');
+        return;
+    }
+    const file = new Blob([content], {type: 'application/json'});
+    const link = document.createElement('a');
+    link.href = URL.createObjectURL(file);
+    link.download = filename;
+    link.click();
+    setTimeout(() => URL.revokeObjectURL(link.href), 2000);
+}
+function guardExit(event) {
+    if (!saving && !dirty && !replacing) return;
+    event.preventDefault();
+    event.returnValue = '';
+}
+async function save() {
+    if (saving || !dirty || conflicted || replacing) return;
+    saving = true;
+    $('#retry-save').hidden = true;
+    status('正在保存');
+    try {
+        while (dirty) {
+            dirty = false;
+            const snapshot = structuredClone(data);
+            const result = await storage.save({version, data: snapshot});
+            version = result.version;
+            // A gap can include changes to the legacy list. Keep its observed revision until refresh.
+            if (legacyRevision === version - 1) legacyRevision = version;
+        }
+        error();
+        status('已保存');
+        $('#save-draft').hidden = true;
+        window.removeEventListener('beforeunload', guardExit);
+    } catch (e) {
+        dirty = true;
+        conflicted = e.status === 409;
+        error(conflicted
+            ? (local ? '此浏览器的另一个页面' : '另一台设备') + '已保存新内容。本页的修改尚未保存，请先下载备份，再使用「' + reloadSavedLabel + '」。'
+            : '保存失败，本页修改仍在。可以重试保存，也可以下载备份留存。');
+        $('#retry-save').hidden = conflicted;
+        $('#save-draft').hidden = false;
+        $('#load-cloud').hidden = !conflicted;
+        status('未保存');
+        $('#workspace-feedback').scrollIntoView({block: 'nearest'});
+    } finally {
+        saving = false;
+    }
+}
+function changed() {
+    dirty = true;
+    notice('');
+    window.addEventListener('beforeunload', guardExit);
+    save();
+}
+function canRefresh() {
+    return data !== null && !booting && !saving && !dirty && !replacing && !$('#edit-dialog').open;
+}
+function applySnapshot({dashboard, items}) {
+    const updated = dashboard.version !== version;
+    data = dashboard.data;
+    version = dashboard.version;
+    legacy = items.items;
+    legacyRevision = items.revision;
+    return updated;
+}
+async function refresh() {
+    if (!canRefresh()) return;
+    if (refreshing) {
+        refreshAgain = true;
+        return;
+    }
+    refreshing = true;
+    const startVersion = version, startLegacy = legacyRevision;
+    try {
+        const snapshot = await storage.read();
+        if (!canRefresh() || version !== startVersion || legacyRevision !== startLegacy) return;
+        if (applySnapshot(snapshot) || activeDate !== today()) render();
+        status(readyLabel);
+    } catch (e) {
+        if (canRefresh()) status(local ? '暂时无法读取本机数据' : (e.status === 401 ? '需要重新绑定' : '连接中断'));
+    } finally {
+        refreshing = false;
+        if (refreshAgain) {
+            refreshAgain = false;
+            refresh();
+        }
+    }
+}
+async function boot() {
+    if (booting) return;
+    booting = true;
+    const pairButton = $('#pair-form button[type=submit]');
+    pairButton.disabled = $('#pair-retry').disabled = true;
+    try {
+        const invite = token;
+        token = null;
+        await storage.start(invite);
+        applySnapshot(await storage.read());
+        if (!data) {
+            try {
+                const result = await storage.save({version, data: emptyDashboard()});
+                data = result.data;
+                version = result.version;
+                if (legacyRevision === version - 1) legacyRevision = version;
+            } catch (e) {
+                if (e.status !== 409) throw e;
+                applySnapshot(await storage.read());
+            }
+        }
+        $('#boot-screen').hidden = true;
+        $('#welcome').hidden = true;
+        $('#workspace').hidden = false;
+        status(readyLabel);
+        render();
+        storage.subscribe(refresh, () => {
+            if (activeDate !== today() && !$('#edit-dialog').open && !replacing) render();
+        });
+    } catch (e) {
+        $('#boot-screen').hidden = true;
+        $('#welcome').hidden = false;
+        $('#pair-form').hidden = local;
+        $('#pair-art').src = new URL('./startup-train-tea-revised.webp?v=2.1.1', import.meta.url);
+        $('#welcome-error').textContent = local
+            ? '暂时无法打开本机存储。请允许此站点保存数据后重试。'
+            : (e.status === 401 ? e.message + '。请使用有效的一次性设备链接。' : '暂时无法连接工作台，请重试。');
+        $('#pair-retry').hidden = !local && e.status === 401;
+    } finally {
+        booting = false;
+        pairButton.disabled = $('#pair-retry').disabled = false;
+    }
+}
+function day(){const k=activeDate;return data.days[k]||{tasks:['','',''],done:[false,false,false],note:''}}
+function dayEnsure(){return data.days[activeDate]??=(day())}
+function block(id){return data.blocks.find(b=>b.id===id)}
+function complete(date) {
+    const record = data.days[date];
+    return record?.tasks?.length === 3 && record.tasks.every((task, i) => task.trim() && record.done?.[i] === true);
+}
+
+function experience() {
+    const completedDays = Object.keys(data.days).filter(date => date <= activeDate && complete(date));
+    return experienceFor(completedDays.length, complete(activeDate));
+}
+
+function streak() {
+    let date = complete(activeDate) ? activeDate : shift(activeDate, -1);
+    let count = 0;
+    while (complete(date)) {
+        count++;
+        date = shift(date, -1);
+    }
+    return count;
+}
+
+function weekTrack() {
+    const weekday = new Date(activeDate + 'T12:00:00').getDay();
+    const monday = shift(activeDate, -((weekday + 6) % 7));
+    return Array.from('一二三四五六日', (label, index) => {
+        const date = shift(monday, index);
+        const done = date <= activeDate && complete(date);
+        return `<li class="wb-week-day${done ? ' is-complete' : ''}" ${date === activeDate ? 'aria-current="date"' : ''}>
+            <span aria-hidden="true">${label}</span>
+            <span class="wb-week-label">${date} 星期${label} · ${done ? '已打卡' : '未打卡'}</span>
+            <svg viewBox="0 0 16 16" aria-hidden="true" focusable="false">
+                ${done ? `<path d="${starPath}" fill="currentColor"/>` : '<circle cx="8" cy="8" r="2.5" fill="currentColor"/>'}
+            </svg>
+            </li>`;
+    }).join('');
+}
+
+let goalStackOpen = false;
+function goalStack(goals) {
+    const banner = goal => StarRailBanner({
+        title: goal?.title?.trim() || (goal ? '目标待填写' : '还没有目标板块'),
+        kicker: '当前目标 · ' + (goal ? blockName(goal) : '未设置'),
+        aside: goalCountdown(goal?.date, activeDate, diff),
+        subheading: true,
+    });
+    if (goals.length < 2) return `<section class="wb-goal-stack">${banner(goals[0])}</section>`;
+    const hint = goalStackOpen ? '收起目标' : `1 / ${goals.length} · 点击展开`;
+    return `<section class="wb-goal-stack wb-goal-stack--multi" data-goal-stack
+        data-expanded="${goalStackOpen}" data-depth="${Math.min(goals.length, 3)}">
+        <div class="wb-goal-deck">${banner(goals[0])}</div>
+        <div id="wb-goal-more" class="wb-goal-more" ${goalStackOpen ? '' : 'inert'}>
+            <div class="wb-goal-clip"><div class="wb-goal-cards">${goals.slice(1).map(banner).join('')}</div></div>
+        </div>
+        <button type="button" class="sr-button sr-button--secondary wb-goal-toggle" data-goal-toggle
+            aria-controls="wb-goal-more" aria-expanded="${goalStackOpen}">${hint}</button>
+    </section>`;
+}
+
+function overviewExpense() {
+    const ledgers = data.blocks.filter(b => b.type === 'finance');
+    const selected = ledgers.find(b => b.id === quickTarget) ?? ledgers[0];
+    quickTarget = quickTarget === selected?.id ? quickTarget : '';
+    const controls = ledgers.length > 1 ? selectField('expense-target', '记入账本',
+        ledgers.map(b => [b.id, blockName(b)]), selected.id) : '';
+    const link = selected ? StarRailButton('本月已花 ' + money(monthTotal(selected, activeDate.slice(0, 7))), {
+        data: {action: 'view-block', id: selected.id}, arrow: true,
+    }) : '';
+    return `<div class="wb-overview-expense">${StarRailCard({title: '快捷记账', compact: true,
+        children: `<div class="wb-overview-expense-row">${QuickExpenseForm({target: quickTarget, overview: true})}
+            ${controls || link ? `<div class="wb-expense-destination">${controls}${link}</div>` : ''}</div>`,
+    })}</div>`;
+}
+function overview() {
+    const goals = data.blocks.filter(b => b.type === 'goal');
+    const record = day();
+    const level = experience();
+    const schedules = data.blocks.filter(b => b.type === 'schedule');
+    const events = schedules.flatMap(b => (b.events || []).map(e => ({...e, source: blockName(b)})))
+        .filter(e => !e.done && e.date >= activeDate && e.date <= shift(activeDate, 6))
+        .sort((a, b) => a.date.localeCompare(b.date));
+    const tasks = record.tasks.map((task, i) => {
+        const filled = Boolean(task.trim());
+        const checked = filled && record.done[i] === true;
+        return `<li class="wb-row ${checked ? 'done' : ''}"><label class="wb-task-toggle">
+            <input type="checkbox" data-done="${i}" aria-label="完成 ${esc(task || '第' + (i + 1) + '件事')}"
+            ${checked ? 'checked' : ''} ${filled ? '' : 'disabled'}>
+            <span class="grow wb-task-text">${esc(task || '第' + (i + 1) + '件事 · 待填写')}</span></label></li>`;
+    }).join('');
+    return `<header class="wb-heading wb-overview-heading"><h1>今天，也向前一点。</h1>${MiniLevelBadge(level)}</header>${goalStack(goals)}
+        <div class="wb-grid wb-section-grid">
+          ${StarRailCard({
+            title: '今日主线任务',
+            children: `<p class="wb-muted">完成全部主线任务，获得 +10 经验值</p>
+              <ul class="wb-list">${tasks}</ul>
+              ${ReflectionList(record.note, '留给今天的心得')}
+              <div class="wb-actions">${StarRailButton('填写今日主线任务与心得', {variant: 'primary', data: {action: 'edit-day'}})}</div>`,
+          })}
+          ${StarRailCard({
+            title: '经验值',
+            intro: '<p class="wb-muted">每完成一次今日主线 +10 EXP，满 70 升级</p>',
+            action: StarRailButton('查看记录', {data: {action: 'history'}, arrow: true}),
+            silhouetteVariant: 'right',
+            children: `<div class="wb-checkin-summary">
+                <div class="wb-experience">
+                    <div class="wb-exp-copy" role="status">
+                        <div class="wb-exp-value"><strong>${level.exp}</strong><small>/ 70 EXP</small></div>
+                        <span class="wb-exp-next">${nextLevelText(level)}</span>
+                        <small class="wb-exp-streak">连签 ${streak()} 天</small>
+                    </div>
+                    ${PixelLevelCartridge(level, true)}
+                </div>
+                <ol id="week-track" class="wb-week-track" role="list" aria-label="本周打卡状态">${weekTrack()}</ol>
+              </div>`,
+          })}
+          ${overviewExpense()}
+          <div class="wb-overview-upcoming">${StarRailCard({
+            title: '未来 7 天', silhouetteVariant: 'right', compact: true,
+            children: events.length ? events.map(e => scheduleEntry(e, {source: schedules.length > 1 ? e.source : ''})).join('')
+                : '<div class="wb-empty">未来 7 天暂无待完成的日程。</div>',
+          })}</div>
+        </div>`;
+}
+
+function admin() {
+    const blocks = data.blocks.map((block, i) => {
+        const move = (action, desktop, mobile, disabled) => StarRailButton('', {
+            variant: 'ghost', disabled, data: {action, id: block.id},
+            content: `<span class="wb-desktop-label">${desktop}</span><span class="wb-mobile-label">${mobile}</span>`,
+        });
+        return `<div class="wb-row wb-block-row"><div class="grow wb-block-name">
+            <strong>${esc(blockName(block))}</strong> ${StarRailBadge(blockTypes[block.type])}</div>
+            <div class="wb-block-controls">
+                ${move('move-up', '上移', '左移', i === 0)}
+                ${move('move-down', '下移', '右移', i === data.blocks.length - 1)}
+                ${StarRailButton('填写', {data: {action: 'manage', id: block.id}})}
+                ${StarRailButton('删除', {variant: 'ghost', danger: true, data: {action: 'delete-block', id: block.id}})}
+            </div></div>`;
+    }).join('');
+    const main = StarRailCard({
+        title: '我的板块', dense: true,
+        children: `${blocks}<div class="wb-actions">
+            ${StarRailButton('＋ 添加板块', {variant: 'primary', data: {action: 'add-block'}})}
+            ${StarRailButton('填写今天的三件事', {data: {action: 'edit-day'}})}
+            </div>`,
+    });
+    const backup = StarRailCard({
+        title: '备份与恢复', dense: true, silhouetteVariant: 'right',
+        children: `<p>备份包含板块、每日记录和历史数据。</p>
+            <div class="wb-actions">
+                ${StarRailButton('下载备份', {data: {action: 'backup'}})}
+                ${StarRailButton('恢复备份', {data: {action: 'restore'}})}
+                ${StarRailButton('清空新版数据', {variant: 'ghost', danger: true, data: {action: 'clear'}})}
+            </div>
+            <input id="restore-file" type="file" accept="application/json,.json" hidden>
+            <p class="wb-muted">恢复会用备份替换其中包含的记录。清空新版数据会保留历史数据。</p>`,
+    });
+    return StarRailBanner({title: '后台管理', kicker: '工作台设置'})
+        + `<div class="wb-stack wb-section-grid">${main}${backup}</div>`;
+}
+
+function input(name,label,value='',type='text',extra=''){return `<label class="sr-field">${esc(label)}<input name="${name}" type="${type}" value="${esc(value)}" ${extra}></label>`}
+function area(name, label, value = '', {rows = 4, placeholder = '', readOnly = false, required = false} = {}) {
+    return `<label class="sr-field">${esc(label)}<textarea name="${name}" rows="${rows}"
+        ${readOnly ? 'readonly' : ''} ${required ? 'required' : ''} ${placeholder ? `placeholder="${esc(placeholder)}"` : ''}>\n${esc(value)}</textarea></label>`;
+}
+function selectField(name, label, options, selected, required = true) {
+    return `<label class="sr-field">${esc(label)}<select name="${name}" ${required ? 'required' : ''}>${options.map(([value, text]) =>
+        `<option value="${esc(value)}" ${String(value) === String(selected) ? 'selected' : ''}>${esc(text)}</option>`
+    ).join('')}</select></label>`;
+}
+const lists = {progress: 'progress', note: 'notes', event: 'events', habit: 'habits', card: 'cards', expense: 'records'};
+function changeView(view, scroll = true) {
+    if (view !== current && timetableViews.has(current)) delete timetableViews.get(current).preview;
+    if (view !== current) financeViews.delete(view);
+    current = view;
+    if (scroll) window.scrollTo({top: 0, behavior: 'instant'});
+    render();
+}
+function nav() {
+    const target = $('#navigation');
+    const scroll = target.scrollLeft;
+    const focused = document.activeElement?.closest('#navigation [data-nav]')?.dataset.nav;
+    const selected = current.startsWith('manage:') ? 'admin' : current;
+    const links = [
+        ['overview', '◈', '总览'],
+        ...data.blocks.map(b => [b.id, {goal: '✧', schedule: '▤', habit: '▦', timetable: '◈', kanban: '▥', finance: '¥'}[b.type], blockName(b)]),
+        ['admin', '☷', '后台管理'],
+    ];
+    target.innerHTML = links.map(([id, symbol, title]) =>
+        `<button data-nav="${esc(id)}" class="sr-button sr-button--ghost${selected === id ? ' active' : ''}"
+           ${selected === id ? 'aria-current="page"' : ''} title="${esc(title)}"><span aria-hidden="true">${symbol}</span><span class="wb-nav-label">${esc(title)}</span></button>`
+    ).join('');
+    target.scrollLeft = scroll;
+    if (focused) target.querySelector(`[data-nav="${CSS.escape(focused)}"]`)?.focus({preventScroll: true});
+    const active = target.querySelector('[aria-current="page"]');
+    if (active && target.scrollWidth > target.clientWidth) {
+        const navRect = target.getBoundingClientRect();
+        const buttonRect = active.getBoundingClientRect();
+        if (buttonRect.left < navRect.left + 12 || buttonRect.right > navRect.right - 12) {
+            target.scrollLeft += buttonRect.left - navRect.left - (navRect.width - buttonRect.width) / 2;
+        }
+    }
+}
+function render() {
+    if (!data) return;
+    activeDate = today();
+    if (current.startsWith('manage:') && !block(current.slice(7))) current = 'admin';
+    if (!['overview', 'admin'].includes(current) && !current.startsWith('manage:') && !block(current)) current = 'overview';
+    sessionStorage.setItem(viewKey, current);
+    const b = block(current);
+    const historyScroll = $('#content .wb-table-wrap')?.scrollLeft;
+    const sameView = renderedView === current;
+    const oldQuick = sameView ? $('#content .wb-quick-form') : null;
+    const oldInput = oldQuick?.elements.expense;
+    const typing = oldInput && document.activeElement === oldInput;
+    const boardScroll = sameView ? $('#content .wb-kanban-scroll')?.scrollLeft : 0;
+    const previousGrid = renderedView === current ? $('#content .tt-scroll') : null;
+    const gridScroll = previousGrid?.clientWidth ? previousGrid.scrollLeft : undefined;
+    $('#content').innerHTML = current === 'overview' ? overview()
+        : current === 'admin' ? admin()
+        : current.startsWith('manage:') ? manage(block(current.slice(7)))
+        : renderBlock(b, {activeDate, shift, diff}, b.type === 'timetable' ? timetableView(b.id) : financeViews.get(b.id));
+    if (oldInput) {
+        const nextForm = $('#content .wb-quick-form');
+        if (nextForm) {
+            nextForm.elements.expense.value = oldInput.value;
+            const hint = oldQuick.querySelector('.wb-quick-hint');
+            if (!hint.hidden) quickHint(nextForm, hint.textContent);
+            if (typing) {
+                nextForm.elements.expense.focus({preventScroll: true});
+                nextForm.elements.expense.setSelectionRange(oldInput.selectionStart, oldInput.selectionEnd);
+            }
+        }
+    }
+    if (boardScroll && $('#content .wb-kanban-scroll')) $('#content .wb-kanban-scroll').scrollLeft = boardScroll;
+    if (historyScroll && $('#content .wb-table-wrap')) $('#content .wb-table-wrap').scrollLeft = historyScroll;
+    const timetableGrid = $('#content .tt-scroll');
+    mountTimetableGrid(timetableGrid, timetableGrid?.dataset.today === previousGrid?.dataset.today ? gridScroll : undefined);
+    renderedView = current;
+    nav();
+    if ($('#level-dialog').open) updateLevelDetails(experience());
+    if ($('#history-dialog').open) renderHistory();
+}
+function modal(title, fields, submit) {
+    const dialog = $('#edit-dialog');
+    const form = $('#edit-form');
+    const submitButton = $('#edit-actions button');
+    $('#edit-title').textContent = title;
+    $('#edit-fields').innerHTML = fields;
+    $('#edit-error').textContent = '';
+    $('#edit-actions').hidden = !submit;
+    form.onsubmit = async event => {
+        event.preventDefault();
+        if (!submit || submitButton.disabled) return;
+        submitButton.disabled = $('#edit-close').disabled = true;
+        try {
+            await submit(new FormData(form));
+            dialog.close();
+        } catch (error) {
+            $('#edit-error').textContent = error.message;
+        } finally {
+            submitButton.disabled = $('#edit-close').disabled = false;
+        }
+    };
+    if (!dialog.open) dialog.showModal();
+    else ($('#edit-fields input, #edit-fields textarea, #edit-fields button') || $('#edit-close')).focus();
+    dialog.querySelectorAll(autosizeFields).forEach(fitTextarea);
+}
+function textField(form, name, errorMessage) {
+    const value = String(form.get(name)).trim();
+    if (!value) throw Error(errorMessage);
+    return value;
+}
+function planningFields(type, b) {
+    if (type !== 'kanban' && type !== 'finance') return '';
+    const subtitle = input('subtitle', '副标题', b?.subtitle);
+    if (type === 'kanban') {
+        const example = defaultColumns.join('、');
+        return subtitle + input('columns', '状态列（用顿号分隔）', b ? b.columns.join('、') : example,
+            'text', `placeholder="${example}"`);
+    }
+    const example = defaultCategories.join('、');
+    return subtitle
+        + input('budget', '月预算（元）', b ? b.budgetCents / 100 || '' : defaultBudgetCents / 100, 'number',
+            `min="0" max="${maxMoneyCents / 100}" step="0.01" placeholder="未设置"`)
+        + input('categories', '消费类别（用顿号分隔）', b ? b.categories.join('、') : example,
+            'text', `placeholder="${example}"`);
+}
+function planningValues(type, form) {
+    const subtitle = String(form.get('subtitle')).trim();
+    if (type === 'kanban') return {subtitle, columns: splitNames(String(form.get('columns')))};
+    const budgetCents = toCents(String(form.get('budget') || '0'));
+    if (budgetCents === null) throw Error('请填写有效的月预算，最多两位小数。');
+    return {subtitle, budgetCents, categories: splitNames(String(form.get('categories')))};
+}
+function quickHint(form, message) {
+    const hint = form.querySelector('.wb-quick-hint');
+    hint.textContent = message;
+    hint.hidden = !message;
+}
+function expenseToast(record, showDate) {
+    const toast = $('#expense-toast');
+    const prefix = showDate ? '已记入 ' + expenseDateLabel(record.date) : '已记一笔';
+    toast.textContent = `${prefix}：${record.content} ${money(record.amountCents)} · ${record.category}`;
+    toast.hidden = false;
+    clearTimeout(expenseToastTimer);
+    expenseToastTimer = setTimeout(() => { toast.hidden = true; }, 4200);
+}
+async function submitExpense(event) {
+    const form = event.target.closest('.wb-quick-form');
+    if (!form) return;
+    event.preventDefault();
+    if (replacing) return;
+    if (dirty || saving) return quickHint(form, '请等其他工作台修改保存后再提交。');
+    const field = form.elements.expense;
+    const value = field.value.trim();
+    const expense = parseExpense(value);
+    if (!expense) return quickHint(form, '请输入内容和正数金额，例如「午饭 16」，金额最多两位小数。');
+    const target = form.dataset.quickExpense || null;
+    const date = form.dataset.expenseDate || today();
+    const showDate = Boolean(form.querySelector('.wb-quick-date'));
+    const requestKey = JSON.stringify([target, date, value]);
+    if (pendingExpense?.key !== requestKey) {
+        pendingExpense = {key: requestKey, body: {target, record: {...expense, date, id: uid()}}};
+    }
+    const request = pendingExpense.body;
+    const focused = document.activeElement === field;
+    const content = $('#content');
+    replacing = content.inert = true;
+    window.addEventListener('beforeunload', guardExit);
+    quickHint(form, '');
+    status('正在保存');
+    try {
+        applySnapshot(await storage.appendExpense(request));
+        pendingExpense = undefined;
+        field.value = '';
+        status('已保存');
+        render();
+        expenseToast(request.record, showDate);
+    } catch (e) {
+        if (e.status === 400 || e.status === 409) pendingExpense = undefined;
+        quickHint(form, e.status ? e.message : '暂时无法确认保存。再次提交这笔账可继续核对。');
+        status(local ? '未保存' : '待同步');
+    } finally {
+        replacing = content.inert = false;
+        if (focused) content.querySelector('.wb-quick-form input')?.focus({preventScroll: true});
+        window.removeEventListener('beforeunload', guardExit);
+        refresh();
+    }
+}
+function editDay(date = today()) {
+    const record = data.days[date] || {tasks: ['', '', ''], done: [false, false, false], note: ''};
+    const locked = i => date < today() && record.done[i] && Boolean(record.tasks[i].trim());
+    const fields = `<div class="wb-day-fields">${record.tasks.map((task, i) => {
+        const readOnly = locked(i);
+        const label = '第 ' + (i + 1) + ' 件事' + (readOnly ? '（已准时）' : '');
+        return area('t' + i, label, task, {rows: 2, readOnly});
+    }).join('')}
+        ${area('note', '留给今天的心得（可选）', record.note, {
+            rows: 2, placeholder: '可以分几段写下今天的想法、收获，或想留给自己的提醒。每段另起一行。',
+        })}</div>`;
+    modal(date === today() ? '今日主线任务' : date + ' 的三件事', fields, form => {
+        const read = (name, original) => {
+            const value = form.get(name);
+            // Textarea values normalize line endings. Keep the original bytes for unedited fields.
+            if (value === original.replace(/\r\n?/g, '\n')) return original;
+            return value.trim() ? value : '';
+        };
+        const tasks = record.tasks.map((task, i) => locked(i) ? task : read('t' + i, task));
+        const note = read('note', record.note);
+        if (note === record.note && tasks.every((task, i) => task === record.tasks[i])) return;
+        if (tasks.some(task => task.trim()) || note.trim()) {
+            const retained = tasks.map((task, i) => task === record.tasks[i]);
+            const updated = {...record, tasks, note, done: retained.map((same, i) => same && record.done[i])};
+            if (record.makeupDone) updated.makeupDone = retained.map((same, i) => same && record.makeupDone[i]);
+            data.days[date] = updated;
+        } else if (date in data.days) {
+            delete data.days[date];
+        } else {
+            return;
+        }
+        changed();
+        render();
+    });
+}
+
+const nativeFieldSizing = CSS.supports('field-sizing', 'content');
+const autosizeFields = '.wb-day-fields textarea, .wb-expense-content textarea';
+function fitTextarea(field) {
+    if (nativeFieldSizing) return;
+    field.style.height = 'auto';
+    field.style.height = (field.scrollHeight + field.offsetHeight - field.clientHeight) + 'px';
+}
+
+let historyDate, highlightPending = false;
+let historyEditDate;
+const recentHistoryDate = () => Object.keys(data.days).sort().at(-1) || activeDate;
+const statusForDay = date => historyDayStatus(date, data.days[date], activeDate, complete(date));
+function renderHistoryDetail(reset = false) {
+    const detail = $('#history-detail');
+    const scroll = reset ? 0 : detail.scrollTop;
+    const focused = document.activeElement;
+    const focusTask = detail.contains(focused) ? focused.dataset.historyTask : undefined;
+    const status = statusForDay(historyDate);
+    detail.dataset.historyDate = historyDate;
+    detail.innerHTML = historyDayBody(historyDate, data.days[historyDate], activeDate, status);
+    if (focusTask !== undefined) detail.querySelector(`[data-history-task="${focusTask}"]:enabled`)?.focus({preventScroll: true});
+    detail.scrollTop = scroll;
+}
+
+function renderHistory(reset = false) {
+    historyCalendar.update({
+        selected: historyDate, today: activeDate, reset,
+        status: date => {
+            const status = statusForDay(date);
+            return status && {...status, muted: highlightPending && !status.pending};
+        },
+    });
+    renderHistoryDetail(reset);
+}
+
+function showHistory() {
+    historyDate = data.days[activeDate] ? activeDate : recentHistoryDate();
+    highlightPending = false;
+    $('#history-pending').setAttribute('aria-pressed', 'false');
+    renderHistory(true);
+    historyDialog.showModal();
+    $('#history-list').scrollTop = 0;
+}
+
+function setHistoryTask(field) {
+    const date = field.closest('[data-history-date]').dataset.historyDate;
+    if (activeDate !== today()) return render();
+    const record = data.days[date];
+    const index = Number(field.dataset.historyTask);
+    if (!record?.tasks[index]?.trim()) return;
+    if (date === activeDate) return setTodayTask(index, field.checked);
+    if (date >= activeDate || record.done[index]) return;
+    record.makeupDone ??= [false, false, false];
+    record.makeupDone[index] = field.checked;
+    changed();
+    renderHistory();
+}
+
+function updateLevelDetails(state) {
+    $('#level-total').textContent = `${state.total} EXP`;
+    $('#level-next').textContent = nextLevelText(state);
+}
+
+function renderLevelPreview() {
+    const level = Number($('#preview-level').value);
+    const exp = Number($('#preview-charge').value);
+    $('#level-preview').innerHTML = PixelLevelCartridge({level, exp, holographic: exp === 70, max: level === 999 && exp === 70});
+}
+
+function showLevelDetails() {
+    const state = experience();
+    const levels = [...new Set([1, 12, 888, 999, state.level])].sort((a, b) => a - b);
+    $('#preview-level').innerHTML = levels.map(level => `<option value="${level}">LV.${level}</option>`).join('');
+    $('#preview-charge').innerHTML = chargeStages.map(exp => `<option value="${exp}">${exp}/70 EXP${exp === 70 ? ' · 全息' : ''}</option>`).join('');
+    $('#preview-level').value = state.level;
+    $('#preview-charge').value = state.holographic ? 70 : state.exp;
+    updateLevelDetails(state);
+    renderLevelPreview();
+    $('#level-dialog').showModal();
+}
+
+function manage(b) {
+    const banner = StarRailBanner({
+        title: '填写 · ' + blockName(b), kicker: '后台管理',
+        action: StarRailButton('返回后台', {data: {action: 'back-admin'}})
+            + StarRailButton('查看板块', {data: {action: 'view-block', id: b.id}}),
+    });
+    if (b.type === 'timetable') return banner + timetableManagement(b, timetableView(b.id).editParity || 'odd');
+    if (b.type === 'kanban' || b.type === 'finance') return banner + managePlanning(b);
+    const actions = b.type === 'goal' ? [
+        ['goal', '修改目标与日期'], ['add-progress', '添加进度'], ['add-note', '添加笔记'],
+    ] : b.type === 'schedule' ? [['add-event', '添加日程']] : [['add-habit', '添加习惯']];
+    const list = b.type === 'goal' ? [
+        ...(b.progress || []).map(x => ({...x, kind: 'progress'})),
+        ...(b.notes || []).map(x => ({...x, kind: 'note'})),
+    ] : b.type === 'schedule' ? sortedScheduleEvents(b.events).map(x => ({...x, typeLabel: x.kind, kind: 'event'}))
+        : (b.habits || []).map(x => ({...x, kind: 'habit'}));
+    const settings = StarRailCard({
+        title: '板块设置', dense: true,
+        children: `<div class="wb-actions">
+            ${[['rename', '修改名称'], ...actions].map(([action, label]) =>
+                StarRailButton(label, {data: {action, id: b.id}})).join('')}
+            </div>`,
+    });
+    const rows = list.map(item => {
+        const attrs = {id: b.id, type: item.kind, entry: item.id};
+        return `<div class="wb-row"><div class="grow"><strong>${esc(item.name || item.title || item.text)}</strong>
+            <p>${esc(item.kind === 'progress' ? item.percent + '%' : [item.date, item.typeLabel].filter(Boolean).join(' · '))}</p></div>
+            ${StarRailButton('编辑', {data: {action: 'edit-entry', ...attrs}})}
+            ${StarRailButton('删除', {variant: 'ghost', danger: true, data: {action: 'delete-entry', ...attrs}})}
+            </div>`;
+    }).join('');
+    return banner + `<div class="wb-stack wb-section-grid">${settings}${StarRailCard({
+        title: '内容', dense: true, silhouetteVariant: 'right', children: rows || '<div class="wb-empty">暂无内容。</div>',
+    })}</div>`;
+}
+
+function managePlanning(b) {
+    const finance = b.type === 'finance';
+    const type = finance ? 'expense' : 'card';
+    const entries = finance ? sortedRecords(b.records) : b.cards;
+    const settings = StarRailCard({
+        title: '板块设置', dense: true,
+        action: StarRailButton('编辑设置', {data: {action: 'planning-settings', id: b.id}}),
+        children: `<p>${finance
+            ? `月预算 ${b.budgetCents ? money(b.budgetCents) : '未设置'} · 消费类别 ${esc(b.categories.join('、') || '未配置')}`
+            : `状态列 ${esc(b.columns.join('、') || '未配置')}`}</p>`,
+    });
+    const rows = entries.map(item => {
+        const title = finance ? item.content : item.title;
+        const column = finance ? item.category : b.columns.includes(item.column) ? item.column : '未归类';
+        const meta = [column, item.date, finance ? money(item.amountCents) : item.subtitle].filter(Boolean).join(' · ');
+        const attrs = {id: b.id, type, entry: item.id};
+        return `<div class="wb-row wb-planning-admin-row"><div class="grow"><strong${finance ? ' class="wb-expense-text"' : ''}>${esc(title)}</strong><p>${esc(meta)}</p></div>
+            ${StarRailButton('编辑', {data: {action: 'edit-entry', ...attrs}, ariaLabel: '编辑 ' + title})}
+            ${StarRailButton('删除', {variant: 'ghost', danger: true, data: {action: 'delete-entry', ...attrs}, ariaLabel: '删除 ' + title})}</div>`;
+    }).join('');
+    return `<div class="wb-stack wb-section-grid">${settings}${StarRailCard({
+        title: finance ? '账目记录' : '卡片管理', silhouetteVariant: 'right', dense: true,
+        action: StarRailButton(finance ? '＋ 添加账目' : '＋ 添加卡片', {
+            variant: 'primary', data: {action: 'add-' + type, id: b.id},
+        }),
+        children: rows || '<div class="wb-empty">暂无内容。</div>',
+    })}</div>`;
+}
+
+const entryLabels = {progress: '进度', note: '笔记', event: '日程', habit: '习惯', card: '卡片', expense: '账目'};
+function cardFields(b, item) {
+    const columns = b.columns.map(name => [name, name]);
+    if (item.id && item.column !== undefined && !b.columns.includes(item.column)) {
+        columns.unshift([item.column, item.column ? '未归类（原列：' + item.column + '）' : '未归类']);
+    }
+    if (!columns.length) columns.push(['', '未归类']);
+    return input('title', '标题', item.title, 'text', 'required')
+        + input('subtitle', '副标题', item.subtitle)
+        + selectField('column', '所在列', columns, item.column ?? columns[0][0], false)
+        + StarRailDatePicker('date', '日期（可选）', item.date)
+        + area('note', '备注', item.note, {rows: 2});
+}
+function expenseFields(b, item) {
+    const name = item.category ?? b.categories[0] ?? '日用';
+    const categories = [...new Set([...b.categories, name])].map(category => [category, category]);
+    return StarRailDatePicker('date', '日期', item.date || today(), {required: true})
+        + '<div class="wb-expense-content">' + area('content', '内容', item.content, {rows: 1, required: true}) + '</div>'
+        + selectField('category', '类别', categories, name)
+        + input('amount', '金额（元）', item.amountCents ? item.amountCents / 100 : '', 'number',
+            `required min="0.01" max="${maxMoneyCents / 100}" step="0.01"`);
+}
+function entryEdit(b, type, id) {
+    const key = lists[type];
+    const entries = b[key] || [];
+    const existing = entries.find(item => item.id === id);
+    const item = existing || {id: uid()};
+    const fields = {
+        progress: () => input('name', '进度名称', item.name, 'text', 'required')
+            + input('percent', '百分比（0—100）', item.percent, 'number', 'min="0" max="100" required')
+            + input('description', '一句说明', item.description),
+        note: () => StarRailDatePicker('date', '日期', item.date || today(), {required: true}) + area('text', '笔记内容', item.text),
+        event: () => StarRailDatePicker('date', '日期（可留空，表示待定）', item.date)
+            + input('title', '事情', item.title, 'text', 'required') + input('kind', '类型', item.kind),
+        habit: () => input('name', '习惯名称', item.name, 'text', 'required'),
+        card: () => cardFields(b, item),
+        expense: () => expenseFields(b, item),
+    };
+    modal((existing ? '编辑' : '添加') + entryLabels[type], fields[type](), form => {
+        const values = Object.fromEntries(Array.from(form, ([key, value]) => [key, value.trim()]));
+        const requiredField = {progress: 'name', note: 'text', event: 'title', habit: 'name', card: 'title', expense: 'content'}[type];
+        if (!values[requiredField]) throw Error('请填写' + entryLabels[type] + '内容');
+        if (type === 'progress') values.percent = Number(values.percent);
+        if (type === 'expense') {
+            const content = String(form.get('content'));
+            values.content = existing?.content.replace(/\r\n?/g, '\n') === content ? existing.content : content;
+            values.amountCents = toCents(values.amount);
+            if (!values.amountCents) throw Error('请输入正数金额，最多两位小数。');
+            delete values.amount;
+        }
+        const updated = {...item, ...values};
+        if (type === 'habit') updated.checks ??= [];
+        b[key] = existing ? entries.map(entry => entry === existing ? updated : entry) : [...entries, updated];
+        changed();
+        render();
+    });
+}
+
+function commitTimetable() {
+    changed();
+    render();
+}
+
+function editPeriod(b, id) {
+    const existing = b.periods.find(period => period.id === id);
+    const fields = input('name', '时段名称', existing?.name, 'text', 'required')
+        + input('start', '开始时间', existing?.start, 'time', 'required')
+        + input('end', '结束时间', existing?.end, 'time', 'required');
+    modal(existing ? '修改时段' : '添加时段', fields, form => {
+        const name = textField(form, 'name', '请填写时段名称。');
+        const start = String(form.get('start')), end = String(form.get('end'));
+        if (start >= end) throw Error('结束时间须晚于开始时间。');
+        const period = {id: existing?.id || uid(), name, start, end};
+        b.periods = existing ? b.periods.map(item => item.id === id ? period : item) : [...b.periods, period];
+        commitTimetable();
+    });
+}
+
+function editCourse(b, parity, id) {
+    const courses = b.courses[parity];
+    const existing = courses.find(course => course.id === id);
+    const fields = selectField('day', '星期', weekdays.map((label, day) => [day, label]), existing?.day ?? 0)
+        + selectField('period', '时段', b.periods.slice().sort((a, b) => a.start.localeCompare(b.start))
+            .map(period => [period.id, period.name + ' · ' + period.start + '–' + period.end]), existing?.period)
+        + input('name', '课程名称', existing?.name, 'text', 'required')
+        + input('teacher', '授课教师', existing?.teacher) + input('location', '上课地点', existing?.location);
+    modal(existing ? '编辑课程' : '添加课程', fields, form => {
+        const course = {id: existing?.id || uid(), day: Number(form.get('day')), period: String(form.get('period')),
+            name: textField(form, 'name', '请填写课程名称。'), teacher: String(form.get('teacher')).trim(),
+            location: String(form.get('location')).trim()};
+        b.courses[parity] = existing ? courses.map(item => item.id === id ? course : item) : [...courses, course];
+        commitTimetable();
+    });
+}
+
+function calibrateWeek(b) {
+    const monday = mondayOf(activeDate, shift);
+    const week = b.anchor ? b.anchor.week + diff(monday, b.anchor.monday) / 7 : '';
+    const fields = input('week', '参照日期所在教学周', week > 0 ? week : '', 'number', 'required min="1" max="9999" step="1"')
+        + StarRailDatePicker('date', '参照日期', activeDate, {required: true})
+        + '<p class="wb-muted">可选择下周的任意一天并输入下周周次。周次从所选日期所在周的周一推算。</p>';
+    modal('校准周次', fields, form => {
+        b.anchor = {monday: mondayOf(String(form.get('date')), shift), week: Number(form.get('week'))};
+        delete timetableView(b.id).preview;
+        commitTimetable();
+    });
+}
+
+const timetableViewActions = {'tt-preview': 'preview', 'tt-mode': 'mode', 'tt-day': 'day', 'tt-edit-parity': 'editParity'};
+
+function timetableAction(action, b, {entry, parity, value}) {
+    const view = timetableView(b?.id || current.replace(/^manage:/, ''));
+    const viewKey = timetableViewActions[action];
+    if (viewKey) {
+        if (action === 'tt-preview' && value === 'auto') delete view.preview;
+        else view[viewKey] = action === 'tt-day' ? Number(value) : value;
+        render();
+        $(`#content [data-action="${action}"][data-value="${CSS.escape(value)}"]`)?.focus({preventScroll: true});
+        return;
+    }
+    switch (action) {
+        case 'tt-anchor': return calibrateWeek(b);
+        case 'tt-edit-period': return editPeriod(b, entry);
+        case 'tt-edit-course': return editCourse(b, parity, entry);
+        case 'tt-copy':
+            if (b.courses.even.length && !confirm('用单周课程替换双周课程？')) return;
+            b.courses.even = b.courses.odd.map(course => ({...course, id: uid()}));
+            view.editParity = 'even';
+            break;
+        case 'tt-delete-period':
+            if (Object.values(b.courses).some(courses => courses.some(course => course.period === entry))) {
+                error('此时段仍有课程。请先把课程改到其他时段或移除。');
+                $('#workspace-feedback').scrollIntoView({block: 'nearest'});
+                return;
+            }
+            if (!confirm('删除此作息时段？')) return;
+            b.periods = b.periods.filter(period => period.id !== entry);
+            break;
+        case 'tt-delete-course':
+            if (!confirm('删除此课程？')) return;
+            b.courses[parity] = b.courses[parity].filter(course => course.id !== entry);
+            break;
+        default: return;
+    }
+    commitTimetable();
+}
+
+function editAction(action, id, el) {
+    const b = block(id);
+    switch (action) {
+        case 'edit-history':
+            historyEditDate = el.dataset.date;
+            return editDay(historyEditDate);
+        case 'edit-day': return editDay();
+        case 'history': return showHistory();
+        case 'level-details': return showLevelDetails();
+        case 'add-block':
+            return modal('添加板块', input('name', '板块名称', '', 'text', 'required')
+                + selectField('type', '板块类型', Object.entries(blockTypes), 'goal')
+                + '<div id="new-planning-fields"></div>', form => {
+                const type = form.get('type');
+                const name = textField(form, 'name', '请填写板块名称');
+                const defaults = {goal: {title: '', date: '', progress: [], notes: []}, schedule: {events: []},
+                    habit: {habits: []}, timetable: timetableDefaults(), kanban: {cards: []}, finance: {records: []}};
+                const configuration = type === 'kanban' || type === 'finance' ? planningValues(type, form) : {};
+                data.blocks.push({id: uid(), type, name, ...defaults[type], ...configuration});
+                changed();
+                render();
+            });
+        case 'manage': return changeView('manage:' + id);
+        case 'back-admin': return changeView('admin');
+        case 'view-block': return changeView(id);
+        case 'planning-settings':
+            return modal('编辑板块设置', input('name', '板块名称', b.name, 'text', 'required') + planningFields(b.type, b), form => {
+                const name = textField(form, 'name', '请填写板块名称。');
+                Object.assign(b, planningValues(b.type, form), {name});
+                changed();
+                render();
+            });
+        case 'finance-month': {
+            const month = financeViews.get(id)?.month ?? activeDate.slice(0, 7);
+            const date = new Date(month + '-01T00:00:00Z');
+            date.setUTCMonth(date.getUTCMonth() + Number(el.dataset.step));
+            financeViews.set(id, {month: date.toISOString().slice(0, 7)});
+            render();
+            $(`[data-action="finance-month"][data-step="${el.dataset.step}"]:not([disabled])`)?.focus({preventScroll: true});
+            return;
+        }
+        case 'finance-date': {
+            const view = financeViews.get(id);
+            view.useToday = !view.useToday;
+            render();
+            $('[data-action="finance-date"]')?.focus({preventScroll: true});
+            return;
+        }
+        case 'kanban-lane': {
+            const scroller = $('#content .wb-kanban-scroll');
+            const lane = scroller.children[Number(el.dataset.index)];
+            const left = scroller.scrollLeft + lane.getBoundingClientRect().left - scroller.getBoundingClientRect().left;
+            scroller.scrollTo({left, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth'});
+            return;
+        }
+        case 'rename':
+            return modal('修改板块名称', input('name', '名称', b.name, 'text', 'required'), form => {
+                b.name = textField(form, 'name', '请填写板块名称');
+                changed();
+                render();
+            });
+        case 'goal':
+            return modal('修改目标', input('title', '目标名称', b.title, 'text', 'required')
+                + StarRailDatePicker('date', '目标日期', b.date), form => {
+                b.title = textField(form, 'title', '请填写目标名称');
+                b.date = String(form.get('date'));
+                changed();
+                render();
+            });
+        case 'add-progress':
+        case 'add-note':
+        case 'add-event':
+        case 'add-habit':
+        case 'add-card':
+        case 'add-expense': return entryEdit(b, action.slice(4));
+        case 'edit-entry': return entryEdit(b, el.dataset.type, el.dataset.entry);
+        case 'delete-entry': {
+            if (!confirm('确定删除这条' + entryLabels[el.dataset.type] + '？')) return;
+            const key = lists[el.dataset.type];
+            b[key] = b[key].filter(x => x.id !== el.dataset.entry);
+            break;
+        }
+        case 'delete-block':
+            if (!confirm('删除「' + blockName(b) + '」及其中的全部内容？')) return;
+            data.blocks = data.blocks.filter(x => x.id !== id);
+            timetableViews.delete(id);
+            financeViews.delete(id);
+            break;
+        case 'move-up':
+        case 'move-down': {
+            const i = data.blocks.indexOf(b), j = i + (action === 'move-up' ? -1 : 1);
+            if (j < 0 || j >= data.blocks.length) return;
+            [data.blocks[i], data.blocks[j]] = [data.blocks[j], data.blocks[i]];
+            break;
+        }
+        case 'backup': return download();
+        case 'restore': return $('#restore-file').click();
+        case 'clear':
+            if (confirm('清空目前的所有板块和每日记录？历史数据会保留。')
+                && confirm('再次确认清空？请确认已备份需要留存的内容。')) {
+                return replaceDashboard({schema: 1, blocks: [], days: {}}, '新版数据已清空');
+            }
+            return;
+        default:
+            if (action.startsWith('tt-')) return timetableAction(action, b, el.dataset);
+            return;
+    }
+    changed();
+    render();
+}
+async function replaceDashboard(replacement, message, legacyItems) {
+    if (saving || dirty || replacing) {
+        error('本页有修改尚未保存。处理保存状态后再恢复或清空。');
+        $('#workspace-feedback').scrollIntoView({block: 'nearest'});
+        return;
+    }
+    replacing = true;
+    $('#content').inert = true;
+    window.addEventListener('beforeunload', guardExit);
+    notice('');
+    status('正在更新');
+    try {
+        const includeLegacy = legacyItems !== undefined;
+        const result = await storage.save({
+            version, data: replacement, ...(includeLegacy ? {legacyItems, legacyRevision} : {}),
+        });
+        if (includeLegacy) {
+            applySnapshot(result);
+        } else {
+            version = result.version;
+            data = result.data;
+            if (legacyRevision === version - 1) legacyRevision = version;
+        }
+        error();
+        notice(message);
+        status('已保存');
+        render();
+    } catch (e) {
+        const messages = {400: '恢复失败。' + e.message, 409: e.message};
+        error(messages[e.status] || '无法确认操作完成：' + e.message + (local ? '。正在核对本机内容。' : '。正在核对云端内容。'));
+        status('待核对');
+    } finally {
+        replacing = false;
+        $('#content').inert = false;
+        window.removeEventListener('beforeunload', guardExit);
+        $('#workspace-feedback').scrollIntoView({block: 'nearest'});
+        refresh();
+    }
+}
+async function restoreFile(input) {
+    const file = input.files[0];
+    input.value = '';
+    if (!file) return;
+    try {
+        const backup = JSON.parse(await file.text());
+        if (backup?.format !== 'navigator-university-workbench' || backup.schema !== 1 || backup.dashboard?.schema !== 1) {
+            throw Error('备份格式或版本不受支持');
+        }
+        const includeLegacy = Object.hasOwn(backup, 'legacyItems');
+        if (includeLegacy && !Array.isArray(backup.legacyItems)) throw Error('历史数据格式不受支持');
+        const scope = includeLegacy ? '板块、每日记录和历史数据' : '板块和每日记录';
+        if (confirm('恢复将用备份替换目前的' + scope + '。确定恢复？')) {
+            await replaceDashboard(backup.dashboard, '备份已恢复', backup.legacyItems);
+        }
+    } catch (e) {
+        error('读取备份失败：' + e.message);
+        $('#workspace-feedback').scrollIntoView({block: 'nearest'});
+    }
+}
+async function loadSaved() {
+    if (!confirm(reloadSavedLabel + '会丢弃本页未保存的修改。确定继续？')) return;
+    const button = $('#load-cloud');
+    button.disabled = true;
+    $('#content').inert = true;
+    try {
+        applySnapshot(await storage.read());
+        dirty = conflicted = false;
+        button.hidden = $('#save-draft').hidden = true;
+        window.removeEventListener('beforeunload', guardExit);
+        error();
+        status(readyLabel);
+        render();
+    } catch {
+        error('无法' + reloadSavedLabel + '，本页修改仍保留。');
+    } finally {
+        button.disabled = false;
+        $('#content').inert = false;
+    }
+}
+document.addEventListener('click', event => {
+    if (replacing) return;
+    const stack = event.target.closest('[data-goal-stack]');
+    const control = event.target.closest('a, button, input, select, textarea');
+    if (stack && (!control || control.matches('[data-goal-toggle]'))) {
+        goalStackOpen = !goalStackOpen;
+        stack.dataset.expanded = String(goalStackOpen);
+        stack.querySelector('.wb-goal-more').inert = !goalStackOpen;
+        const button = stack.querySelector('[data-goal-toggle]');
+        button.setAttribute('aria-expanded', String(goalStackOpen));
+        button.textContent = goalStackOpen ? '收起目标' : `1 / ${stack.querySelectorAll('.sr-banner').length} · 点击展开`;
+        return;
+    }
+    const navButton = event.target.closest('[data-nav]');
+    if (navButton) {
+        changeView(navButton.dataset.nav);
+        $('#navigation [aria-current="page"]')?.focus({preventScroll: true});
+        return;
+    }
+    const habit = event.target.closest('[data-habit]');
+    if (habit) {
+        if (activeDate !== today()) return render();
+        const item = block(habit.dataset.block).habits.find(x => x.id === habit.dataset.habit);
+        item.checks ??= [];
+        const date = today();
+        const done = !item.checks.includes(date);
+        item.checks = done ? [...item.checks, date] : item.checks.filter(d => d !== date);
+        habit.setAttribute('aria-pressed', String(done));
+        habit.textContent = done ? '已打卡 ✓' : '打卡';
+        const cell = $(`[data-habit-today="${CSS.escape(item.id)}"]`);
+        cell.innerHTML = habitMark(done);
+        changed();
+        return;
+    }
+    const action = event.target.closest('[data-action]');
+    if (action) editAction(action.dataset.action, action.dataset.id, action);
+});
+function setTodayTask(index, checked) {
+    if (activeDate !== today()) return render();
+    if (!day().tasks[index]?.trim()) return;
+    const previous = experience();
+    dayEnsure().done[index] = checked;
+    const field = $(`[data-done="${index}"]`);
+    field.checked = checked;
+    field.closest('.wb-row').classList.toggle('done', checked);
+    const state = experience();
+    $('.wb-exp-value strong').textContent = state.exp;
+    $('.wb-exp-next').textContent = nextLevelText(state);
+    $('.wb-exp-streak').textContent = `连签 ${streak()} 天`;
+    updateMiniLevelBadge($('.wb-mini-level'), state);
+    updatePixelLevelCartridge($('.wb-cartridge-button'), state, state.level > previous.level);
+    $('#week-track').innerHTML = weekTrack();
+    changed();
+    if ($('#history-dialog').open) renderHistory();
+}
+document.addEventListener('change', event => {
+    const field = event.target;
+    if (field.id === 'restore-file') return restoreFile(field);
+    if (field.name === 'type' && $('#new-planning-fields') && field.closest('#edit-form')) {
+        $('#new-planning-fields').innerHTML = planningFields(field.value);
+        return;
+    }
+    if (field.name === 'expense-target') {
+        quickTarget = field.value;
+        render();
+        $('[name="expense-target"]')?.focus({preventScroll: true});
+        return;
+    }
+    if (field.matches('[data-history-task]')) return setHistoryTask(field);
+    if (field.matches('[data-done]')) return setTodayTask(Number(field.dataset.done), field.checked);
+    if (field.matches('[data-event]')) {
+        const event = block(field.dataset.block).events.find(item => item.id === field.dataset.event);
+        event.done = field.checked;
+        field.closest('.wb-row').classList.toggle('done', field.checked);
+        changed();
+    }
+});
+document.addEventListener('submit', submitExpense);
+const historyDialog = $('#history-dialog');
+const historyCalendar = new StarRailCalendar($('#history-calendar'), date => {
+    historyDate = date;
+    renderHistoryDetail(true);
+});
+$('#history-pending').addEventListener('click', event => {
+    highlightPending = !highlightPending;
+    event.currentTarget.setAttribute('aria-pressed', String(highlightPending));
+    renderHistory();
+});
+$('#history-recent').addEventListener('click', () => {
+    historyDate = recentHistoryDate();
+    renderHistory(true);
+});
+closeOnBackdrop(historyDialog);
+historyDialog.addEventListener('close', () => $('[data-action="history"]')?.focus({preventScroll: true}));
+$('#preview-level').addEventListener('change', event => {
+    if (event.target.value === '999') $('#preview-charge').value = 70;
+    renderLevelPreview();
+});
+$('#preview-charge').addEventListener('change', renderLevelPreview);
+$('#edit-form').addEventListener('input', event => {
+    if (event.target.matches(autosizeFields)) fitTextarea(event.target);
+});
+$('#edit-form').addEventListener('keydown', event => {
+    if (event.key !== 'Enter' || (!event.ctrlKey && !event.metaKey) || event.isComposing ||
+        !event.target.matches('.wb-day-fields textarea')) return;
+    event.preventDefault();
+    if (!event.repeat) event.currentTarget.requestSubmit();
+});
+function fitDayDialog() {
+    const dialog = $('#edit-dialog');
+    if (!dialog.open || !$('.wb-day-fields')) return;
+    const viewport = window.visualViewport;
+    const compact = viewport && viewport.height < window.innerHeight - 80;
+    dialog.classList.toggle('wb-day-keyboard', Boolean(compact));
+    if (compact) {
+        dialog.style.setProperty('--wb-keyboard-top', viewport.offsetTop + 'px');
+        dialog.style.setProperty('--wb-keyboard-height', viewport.height + 'px');
+    }
+}
+window.visualViewport?.addEventListener('resize', fitDayDialog);
+window.visualViewport?.addEventListener('scroll', fitDayDialog);
+window.addEventListener('resize', () => {
+    document.querySelectorAll(autosizeFields).forEach(fitTextarea);
+    fitDayDialog();
+});
+$('#edit-dialog').addEventListener('close', () => {
+    if (!$('#edit-dialog').open) {
+        $('#edit-dialog').classList.remove('wb-day-keyboard');
+        if (historyDialog.open && historyEditDate) {
+            const entry = $('#history-detail [data-action="edit-history"]');
+            (entry || $('#history-recent')).focus({preventScroll: true});
+        }
+        historyEditDate = undefined;
+        refresh();
+    }
+});
+$('#edit-dialog').addEventListener('cancel', event => {
+    if ($('#edit-close').disabled) event.preventDefault();
+});
+$('#edit-close').addEventListener('click', () => $('#edit-dialog').close());
+$('#pair-retry').addEventListener('click', boot);
+$('#retry-save').addEventListener('click', save);
+$('#save-draft').addEventListener('click', download);
+$('#load-cloud').addEventListener('click', loadSaved);
+
+$('#pair-form').addEventListener('submit',async e=>{e.preventDefault();try{const u=new URL(e.currentTarget.elements.link.value.trim());token=new URLSearchParams(u.hash.slice(1)).get('device');if(!token)throw Error('请输入完整的设备链接');await boot()}catch(err){$('#welcome-error').textContent=err.message}});
+if (local) {
+    $('#devices').textContent = '本机模式';
+    $('#devices').classList.add('wb-local-mode');
+    $('#connection').classList.add('wb-local-status');
+    $('#load-cloud').textContent = reloadSavedLabel;
+    $('#boot-message').textContent = '正在打开本机工作台…';
+    $('#pair-retry').textContent = '重试打开';
+}
+$('#devices').addEventListener('click', () => $(local ? '#local-mode-dialog' : '#device-dialog').showModal());
+document.querySelectorAll('[data-close]').forEach(b=>b.addEventListener('click',()=>$('#'+b.dataset.close).close()));
+$('#local-mode-backup').addEventListener('click', () => {
+    $('#local-mode-dialog').close();
+    changeView('admin');
+});
+$('#create-invite').addEventListener('click', async () => {
+    try {
+        const {token} = await storage.invite();
+        const origin = $('meta[name="workbench-device-origin"]')?.content || location.origin;
+        $('#invite-url').value = origin + '/#device=' + token;
+        $('#invite-field').hidden = $('#copy-invite').hidden = false;
+        $('#device-message').textContent = '链接已生成，15 分钟内使用一次。';
+    } catch (e) {
+        $('#device-message').textContent = e.message;
+    }
+});
+$('#copy-invite').addEventListener('click',async()=>{try{await navigator.clipboard.writeText($('#invite-url').value);$('#device-message').textContent='已复制链接。'}catch{$('#invite-url').select();$('#device-message').textContent='请手动复制选中的链接。'}});
+$('#logout').addEventListener('click', async () => {
+    if (dirty || saving || replacing) {
+        $('#device-message').textContent = '请先处理工作台的保存状态，再解除绑定。';
+        return;
+    }
+    if (!confirm('解除绑定后需要新的设备链接，继续？')) return;
+    $('#logout').disabled = true;
+    try {
+        await storage.logout();
+        sessionStorage.removeItem(viewKey);
+        location.reload();
+    } catch (e) {
+        $('#device-message').textContent = '解除绑定失败。' + e.message;
+        $('#logout').disabled = false;
+    }
+});
+window.addEventListener('online', refresh);
+document.addEventListener('visibilitychange', () => {
+    if (!document.hidden) refresh();
+});
+boot();

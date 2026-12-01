@@ -1,0 +1,424 @@
+import assert from 'node:assert/strict';
+import {spawn, execFileSync} from 'node:child_process';
+import {createServer} from 'node:http';
+import {mkdtemp, mkdir, readFile, rm} from 'node:fs/promises';
+import {relative, resolve, extname, join} from 'node:path';
+import {fileURLToPath} from 'node:url';
+import {chromium} from 'playwright';
+
+const root = fileURLToPath(new URL('../', import.meta.url));
+const tempRoot = resolve(process.env.WORKBENCH_TEST_ROOT || join(root, '.tmp'));
+await mkdir(tempRoot, {recursive: true});
+const scratch = await mkdtemp(join(tempRoot, 'workbench-test-'));
+Object.assign(process.env, {TMPDIR: scratch, TMP: scratch, TEMP: scratch});
+const artifact = join(scratch, 'site');
+const desktop = {width: 1440, height: 900};
+const mobile = {width: 390, height: 844};
+const today = '2026-12-01';
+const yesterday = '2026-11-30';
+const oldNotes = [{id: '5e0c33c8-b504-4780-89e7-66ab7b61fa44', kind: 'note', title: '旧版记录验收',
+    detail: '旧 SQLite 记录迁移样例', due: '', done: 0, version: 7}];
+const mime = new Map(Object.entries({'.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css',
+    '.png': 'image/png', '.ico': 'image/x-icon', '.webp': 'image/webp', '.ttf': 'font/ttf',
+    '.webmanifest': 'application/manifest+json'}));
+
+async function listen(server) {
+    await new Promise((done, fail) => {
+        server.once('error', fail);
+        server.listen(0, '127.0.0.1', done);
+    });
+    return server;
+}
+
+async function staticHost() {
+    execFileSync(process.execPath, [join(root, 'ops/build-workbench-static.mjs'), artifact]);
+    const server = await listen(createServer(async (req, res) => {
+        const {pathname} = new URL(req.url, 'http://localhost');
+        const path = pathname === '/site/' ? '/site/index.html' : pathname;
+        if (!path.startsWith('/site/') || path.includes('..')) return res.writeHead(404).end();
+        const asset = join(artifact, path.slice('/site/'.length));
+        try {
+            const body = await readFile(asset);
+            res.writeHead(200, {'Content-Type': mime.get(extname(asset)) || 'application/octet-stream'});
+            res.end(body);
+        } catch {
+            res.writeHead(404).end();
+        }
+    }));
+    return {server, url: `http://127.0.0.1:${server.address().port}/site/`};
+}
+
+async function launchServer() {
+    // Hold the requested port so that the real local launcher must choose the next available one.
+    const collision = await listen(createServer());
+    const requested = collision.address().port;
+    const ownPython = process.platform === 'win32' ? '.venv/Scripts/python.exe' : '.venv/bin/python';
+    const child = spawn(process.env.WORKBENCH_PYTHON || join(root, ownPython),
+        [join(root, 'ops/start-workbench.py'), '--serve'], {
+            cwd: root, env: {...process.env, PYTHONUTF8: '1', PYTHONUNBUFFERED: '1', PYTHONDONTWRITEBYTECODE: '1',
+                WORKBENCH_HOST: '0.0.0.0', WORKBENCH_PORT: String(requested), WORKBENCH_DATA: join(scratch, 'db')},
+            stdio: ['ignore', 'pipe', 'pipe'],
+        });
+    child.exitPromise = new Promise(done => child.once('close', done));
+    try {
+        const result = await new Promise((done, fail) => {
+            let output = '', errors = '';
+            const timer = setTimeout(() => fail(Error('Waitress failed to start')), 15000);
+            child.once('error', fail);
+            child.once('exit', code => {
+                clearTimeout(timer);
+                fail(Error(`Waitress exited (${code}) ${errors}`));
+            });
+            child.stderr.on('data', chunk => { errors += chunk; });
+            child.stdout.on('data', chunk => {
+                output += chunk;
+                const invite = output.match(/http:\/\/127\.0\.0\.1:(\d+)\/#device=[\w-]{43}/);
+                const phone = output.match(/同一 Wi-Fi 下手机打开：(http:\/\/[\d.]+:\d+)/);
+                if (invite) {
+                    clearTimeout(timer);
+                    done({invite: invite[0], port: Number(invite[1]), phone: phone?.[1]});
+                }
+            });
+        });
+        assert.notEqual(result.port, requested);
+        const origin = 'http://127.0.0.1:' + result.port;
+        const health = await fetch(origin + '/api/health').then(response => response.json());
+        assert.equal(health.version, '2.7.0');
+        assert.equal(health.workbench_ready, true);
+        assert.equal((await fetch(origin + '/api/workbench/dashboard')).status, 401);
+        return {...result, child, origin};
+    } catch (error) {
+        child.kill();
+        await child.exitPromise;
+        throw error;
+    } finally {
+        collision.close();
+    }
+}
+
+async function newPage(browser, viewport, local) {
+    const phone = viewport === mobile;
+    const context = await browser.newContext({viewport, isMobile: phone, hasTouch: phone, timezoneId: 'Asia/Shanghai'});
+    const problems = [], backend = [];
+    const page = await context.newPage();
+    page.setDefaultTimeout(8000);
+    await page.clock.setFixedTime(new Date(today + 'T04:00:00Z'));
+    page.on('pageerror', error => problems.push(error.message));
+    page.on('console', message => { if (message.type() === 'error') problems.push(message.text()); });
+    context.on('request', req => { if (new URL(req.url()).pathname.startsWith('/api/')) backend.push(req.url()); });
+    page.on('response', response => { if (response.status() >= 400) problems.push(response.status() + ' ' + response.url()); });
+    page.on('requestfailed', req => {
+        const text = req.failure()?.errorText;
+        if (text !== 'net::ERR_ABORTED' && !req.url().includes('/events')) problems.push(text + ' ' + req.url());
+    });
+    return {
+        page, context, backend,
+        verify() {
+            assert.deepEqual(problems, []);
+            if (local) assert.deepEqual(backend, []);
+        },
+    };
+}
+
+const action = (page, value) => page.locator(`[data-action="${value}"]`);
+const nav = (page, value) => page.locator(`[data-nav="${value}"]`).click();
+const field = (page, name) => page.locator(`#edit-fields [name="${name}"]`);
+const visible = locator => locator.waitFor({state: 'visible'});
+const saved = page => page.waitForFunction(() => ['已同步', '已保存'].includes(document.querySelector('#connection').textContent));
+const accept = dialog => dialog.accept();
+
+async function submit(page) {
+    await page.locator('#edit-actions button').click();
+    await page.locator('#edit-dialog').waitFor({state: 'hidden'});
+    await saved(page);
+}
+
+async function open(page, url) {
+    await page.goto(url, {waitUntil: 'domcontentloaded'});
+    await visible(page.locator('#workspace'));
+    await saved(page);
+    assert(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth));
+}
+
+async function addBlock(page, type, name) {
+    await nav(page, 'admin');
+    await action(page, 'add-block').click();
+    await field(page, 'name').fill(name);
+    await field(page, 'type').selectOption(type);
+    await submit(page);
+    const row = page.locator('.wb-block-row').filter({hasText: name});
+    const id = await action(row, 'manage').getAttribute('data-id');
+    await action(row, 'manage').click();
+    return id;
+}
+
+async function editor(page, operation, fields) {
+    await action(page, operation).and(page.locator(':not([data-entry])')).click();
+    for (const [name, value] of Object.entries(fields)) await field(page, name).fill(value);
+    await submit(page);
+}
+
+async function datePicker(page, date) {
+    await field(page, 'date').click();
+    const picker = page.locator('.sr-date-dialog');
+    await picker.locator(`[data-cal-date="${date}"]`).click();
+    await picker.locator('[data-date-action="confirm"]').click();
+}
+
+async function download(page) {
+    await nav(page, 'admin');
+    const promise = page.waitForEvent('download');
+    await action(page, 'backup').click();
+    const stream = await (await promise).createReadStream();
+    const bytes = [];
+    for await (const chunk of stream) bytes.push(chunk);
+    return JSON.parse(Buffer.concat(bytes).toString('utf8'));
+}
+
+async function restore(page, backup) {
+    await nav(page, 'admin');
+    page.once('dialog', accept);
+    await page.locator('#restore-file').setInputFiles({name: 'synthetic-backup.json', mimeType: 'application/json',
+        buffer: Buffer.from(JSON.stringify(backup))});
+}
+
+async function roundTrip(page, backup) {
+    await nav(page, 'admin');
+    page.on('dialog', accept);
+    await action(page, 'clear').click();
+    page.off('dialog', accept);
+    await visible(page.getByText('新版数据已清空', {exact: true}));
+    assert.deepEqual((await download(page)).dashboard, {schema: 1, blocks: [], days: {}});
+    await restore(page, backup);
+    await visible(page.getByText('备份已恢复', {exact: true}));
+    const restored = await download(page);
+    assert.deepEqual(restored.dashboard, backup.dashboard);
+    assert.deepEqual(restored.legacyItems.map(({version, ...item}) => item), backup.legacyItems.map(({version, ...item}) => item));
+    return restored;
+}
+
+async function sampleWorkflow(page, fullCrud = false) {
+    assert.deepEqual((await download(page)).dashboard, {schema: 1, blocks: [], days: {}});
+    await nav(page, 'overview');
+    await editor(page, 'edit-day', {t0: '阅读\n第二行', t1: '写测试', t2: '复盘', note: '心得第一段\n\n心得第二段\n心得第三段'});
+    for (const i of [0, 1, 2]) {
+        await page.locator(`[data-done="${i}"]`).check();
+        await saved(page);
+    }
+    await visible(page.locator('.wb-cartridge-button[data-charge="10"]'));
+    await visible(page.getByText('心得第二段', {exact: true}));
+    await action(page, 'level-details').click();
+    assert.match(await page.locator('#level-total').textContent(), /10/);
+    await page.locator('[data-close="level-dialog"]').click();
+    await action(page, 'history').click();
+    await page.locator(`#history-dialog [data-cal-date="${yesterday}"]`).click();
+    await editor(page, 'edit-history', {t0: '补做昨天的练习', note: '补记心得'});
+    await page.locator('#history-dialog [data-history-task="0"]').check();
+    await saved(page);
+    await page.locator('[data-close="history-dialog"]').click();
+    await visible(page.locator('.wb-cartridge-button[data-charge="10"]'));
+
+    await addBlock(page, 'goal', '验收目标甲');
+    await editor(page, 'goal', {title: '阶段目标一'});
+    await editor(page, 'add-progress', {name: '任务完成度', percent: '42'});
+    await editor(page, 'add-note', {text: '推进记录'});
+    await addBlock(page, 'goal', '验收目标乙');
+    await editor(page, 'goal', {title: '阶段目标二'});
+    await nav(page, 'overview');
+    await page.locator('[data-goal-toggle]').click();
+    await visible(page.getByText('阶段目标二', {exact: true}));
+    await page.locator('[data-goal-toggle]').click();
+
+    const schedule = await addBlock(page, 'schedule', '验收日程');
+    await action(page, 'add-event').click();
+    await field(page, 'title').fill('整理课件');
+    await field(page, 'kind').fill('学习');
+    await datePicker(page, today);
+    await submit(page);
+    const habit = await addBlock(page, 'habit', '验收习惯');
+    await editor(page, 'add-habit', {name: '十分钟阅读'});
+    await nav(page, habit);
+    await page.locator('[data-habit]').click();
+    await saved(page);
+    const timetable = await addBlock(page, 'timetable', '验收课程表');
+    await editor(page, 'tt-edit-course', {name: '星轨课程', location: '公共教室'});
+    const board = await addBlock(page, 'kanban', '验收看板');
+    await action(page, 'add-card').click();
+    await field(page, 'title').fill('准备发布材料');
+    await field(page, 'note').fill('注意日期和金额');
+    await datePicker(page, today);
+    await submit(page);
+    await nav(page, board);
+    await visible(page.getByText('准备发布材料', {exact: true}));
+    await nav(page, 'overview');
+    await visible(page.getByText('整理课件', {exact: true}));
+    await page.locator('.wb-quick-form input[name="expense"]').fill('午饭 16.50');
+    await page.locator('.wb-quick-form input[name="expense"]').press('Enter');
+    await visible(page.locator('#expense-toast'));
+    await saved(page);
+
+    if (fullCrud) {
+        for (const [name, add, fields, text] of [
+            ['验收目标乙', 'add-progress', {name: '临时进度', percent: '10'}, '临时进度'],
+            ['验收日程', 'add-event', {title: '临时日程'}, '临时日程'],
+            ['验收习惯', 'add-habit', {name: '临时习惯'}, '临时习惯'],
+            ['验收看板', 'add-card', {title: '临时卡片'}, '临时卡片'],
+            ['日常记账', 'add-expense', {content: '临时账目', amount: '9.90'}, '临时账目'],
+            ['验收课程表', 'tt-edit-course', {name: '临时课程'}, '临时课程'],
+        ]) {
+            await nav(page, 'admin');
+            await action(page.locator('.wb-block-row').filter({hasText: name}), 'manage').click();
+            await editor(page, add, fields);
+            const row = page.locator('.wb-row').filter({hasText: text}).filter({has: page.getByRole('button', {name: /删除/})});
+            const edit = row.getByRole('button', {name: /编辑/});
+            await edit.click();
+            const primary = Object.keys(fields)[0];
+            await field(page, primary).fill(text + '已编辑');
+            await submit(page);
+            const edited = page.locator('.wb-row').filter({hasText: text + '已编辑'});
+            await visible(edited);
+            page.once('dialog', accept);
+            await edited.getByRole('button', {name: /删除/}).click();
+            await saved(page);
+            await edited.waitFor({state: 'hidden'});
+        }
+        await nav(page, schedule);
+        await page.locator('[data-event]').check();
+        await saved(page);
+        await page.locator('[data-event]').uncheck();
+        await saved(page);
+        await nav(page, timetable);
+        await visible(page.getByText('星轨课程', {exact: true}).first());
+    }
+
+    const backup = await download(page);
+    assert.equal(backup.format, 'navigator-university-workbench');
+    assert.equal(backup.schema, 1);
+    assert.equal(backup.dashboard.days[today].note, '心得第一段\n\n心得第二段\n心得第三段');
+    assert.deepEqual(backup.dashboard.days[today].done, [true, true, true]);
+    assert.deepEqual(backup.dashboard.days[yesterday].makeupDone, [true, false, false]);
+    assert.equal(backup.dashboard.blocks.filter(b => b.type === 'goal').length, 2);
+    assert.equal(backup.dashboard.blocks.find(b => b.type === 'finance').records[0].amountCents, 1650);
+    assert.equal(backup.dashboard.blocks.find(b => b.type === 'kanban').cards[0].title, '准备发布材料');
+    assert.deepEqual(backup.dashboard.blocks.find(b => b.type === 'habit').habits[0].checks, [today]);
+    assert.equal(backup.dashboard.blocks.find(b => b.type === 'timetable').courses.odd[0].name, '星轨课程');
+    await page.reload({waitUntil: 'domcontentloaded'});
+    await visible(page.locator('#workspace'));
+    assert.deepEqual((await download(page)).dashboard, backup.dashboard);
+    if (!fullCrud) {
+        const malformed = structuredClone(backup);
+        malformed.dashboard.blocks.push(malformed.dashboard.blocks[0]);
+        await restore(page, malformed);
+        await visible(page.getByText(/恢复失败/).first());
+        assert.deepEqual((await download(page)).dashboard, backup.dashboard);
+    }
+    return roundTrip(page, {...backup, legacyItems: oldNotes});
+}
+
+async function verifyPwa(browser, url, viewport) {
+    const client = await newPage(browser, viewport, true);
+    const {page, context} = client;
+    await open(page, url);
+    await page.locator('#devices').getByText('本机模式').click();
+    await visible(page.getByText(/当前数据仅保存在本设备/));
+    await page.locator('#local-mode-backup').click();
+    await visible(action(page, 'restore'));
+    const backup = await sampleWorkflow(page);
+    const screenshotDir = process.env.WORKBENCH_SCREENSHOT_DIR;
+    if (screenshotDir) {
+        await mkdir(screenshotDir, {recursive: true});
+        await nav(page, 'overview');
+        await page.reload({waitUntil: 'domcontentloaded'});
+        await visible(page.locator('.wb-cartridge-button[data-charge="10"]'));
+        await page.screenshot({path: join(screenshotDir, (viewport === mobile ? 'mobile' : 'desktop') + '.png'), fullPage: true, animations: 'disabled'});
+    }
+    await page.waitForFunction(() => Boolean(navigator.serviceWorker.controller));
+    const session = await context.newCDPSession(page);
+    const {installabilityErrors} = await session.send('Page.getInstallabilityErrors');
+    assert.deepEqual(installabilityErrors.filter(error => error.errorId !== 'in-incognito'), []);
+    await session.detach();
+    client.verify();
+    // Work through an offline reload and write without a backend or an active network.
+    await context.setOffline(true);
+    await page.reload({waitUntil: 'domcontentloaded'});
+    await visible(page.locator('#workspace'));
+    assert.deepEqual((await download(page)).dashboard, backup.dashboard);
+    await nav(page, 'overview');
+    await editor(page, 'edit-day', {note: '离线保存验收'});
+    await page.reload({waitUntil: 'domcontentloaded'});
+    await visible(page.getByText('离线保存验收', {exact: true}));
+    await context.setOffline(false);
+    await restore(page, backup);
+    await visible(page.getByText('备份已恢复', {exact: true}));
+    client.verify();
+    console.log(`Local ${viewport.width}×${viewport.height}: IndexedDB, offline PWA, restore, no backend requests or console errors`);
+    return {...client, backup};
+}
+
+let browser, host, lan;
+const chromeOptions = {executablePath: process.env.WORKBENCH_CHROMIUM || undefined, downloadsPath: scratch,
+    args: ['--no-proxy-server']};
+try {
+    browser = await chromium.launch(chromeOptions);
+    host = await staticHost();
+    const localDesktop = await verifyPwa(browser, host.url, desktop);
+    const localMobile = await verifyPwa(browser, host.url, mobile);
+    await localMobile.context.close();
+    const installedProfile = await chromium.launchPersistentContext(join(scratch, 'pwa-profile'), chromeOptions);
+    try {
+        const page = installedProfile.pages()[0];
+        await open(page, host.url);
+        await page.waitForFunction(() => Boolean(navigator.serviceWorker.controller));
+        const devtools = await installedProfile.newCDPSession(page);
+        assert.deepEqual((await devtools.send('Page.getInstallabilityErrors')).installabilityErrors, []);
+    } finally {
+        await installedProfile.close();
+    }
+    lan = await launchServer();
+    const serverDesktop = await newPage(browser, desktop, false);
+    await open(serverDesktop.page, lan.invite);
+    assert.equal(await serverDesktop.page.locator('#devices').textContent(), '绑定设备');
+    const serverBackup = await sampleWorkflow(serverDesktop.page, true);
+    await restore(serverDesktop.page, localDesktop.backup);
+    await visible(serverDesktop.page.getByText('备份已恢复', {exact: true}));
+    assert.deepEqual((await download(serverDesktop.page)).dashboard, localDesktop.backup.dashboard);
+    await restore(localDesktop.page, serverBackup);
+    await visible(localDesktop.page.getByText('备份已恢复', {exact: true}));
+    const transferred = await download(localDesktop.page);
+    assert.deepEqual(transferred.dashboard, serverBackup.dashboard);
+    assert.deepEqual(transferred.legacyItems.map(({version, ...item}) => item), oldNotes.map(({version, ...item}) => item));
+    localDesktop.verify();
+
+    const pc = serverDesktop.page;
+    await pc.locator('#devices').click();
+    await pc.locator('#create-invite').click();
+    await visible(pc.locator('#invite-url'));
+    const phoneLink = new URL(await pc.locator('#invite-url').inputValue());
+    assert.equal(phoneLink.origin, lan.phone || lan.origin);
+    const serverMobile = await newPage(browser, mobile, false);
+    await open(serverMobile.page, phoneLink.href);
+    await pc.locator('[data-close="device-dialog"]').click();
+    await nav(pc, 'overview');
+    await nav(serverMobile.page, 'overview');
+    await editor(pc, 'edit-day', {note: '电脑同步到手机'});
+    await visible(serverMobile.page.getByText('电脑同步到手机', {exact: true}));
+    await editor(serverMobile.page, 'edit-day', {note: '手机同步回电脑'});
+    await visible(pc.getByText('手机同步回电脑', {exact: true}));
+    await addBlock(serverMobile.page, 'habit', '手机添加的板块');
+    await visible(pc.getByRole('button', {name: '手机添加的板块'}));
+    assert(serverMobile.backend.some(url => url.endsWith('/events')));
+    serverDesktop.verify();
+    serverMobile.verify();
+    console.log(`Server desktop + mobile: CRUD, SSE, two-way sync by ${lan.phone ? 'LAN IPv4' : 'loopback'}, two-way JSON migration, no console errors`);
+} finally {
+    await browser?.close();
+    host?.server.close();
+    if (lan) {
+        lan.child.kill();
+        await lan.child.exitPromise;
+    }
+    const folder = relative(tempRoot, scratch);
+    if (/^workbench-test-[^\\/]+$/.test(folder)) {
+        await rm(scratch, {recursive: true, force: true, maxRetries: 5, retryDelay: 100});
+    }
+}

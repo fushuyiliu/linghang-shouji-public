@@ -1,0 +1,139 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#f3f5f0">
+  <meta name="workbench-storage" content="server">
+  <!-- workbench-device-origin -->
+  <title>领航手记 · 个人工作台</title>
+  <link rel="manifest" href="/manifest.webmanifest">
+  <link rel="icon" href="/static/navigator.ico?v=1.0.10">
+  <link rel="apple-touch-icon" href="/static/icon-192.png?v=himeko-d-orbit-1.0.10">
+  <link rel="stylesheet" href="/static/style.css?v=1.0.10">
+  <link rel="stylesheet" href="/static/experience.css?v=1.0.17">
+  <link rel="stylesheet" href="/static/login-b.css?v=1.0.19">
+  <link rel="stylesheet" href="/static/workbench.css?v=2.0.0">
+  <script src="/static/theme-init.js?v=1.0.10"></script>
+  <link rel="stylesheet" href="/static/star-rail.css?v=2.4.1">
+  <link rel="stylesheet" href="/static/dashboard.css?v=2.7.0">
+  <link rel="stylesheet" href="/static/workbench-history.css?v=2.6.1">
+  <link rel="stylesheet" href="/static/star-rail-calendar.css?v=2.5.0">
+  <link rel="stylesheet" href="/static/workbench-level.css?v=2.3.2">
+  <link rel="stylesheet" href="/static/workbench-timetable.css?v=2.2.0">
+  <link rel="stylesheet" href="/static/workbench-planning.css?v=2.6.1">
+  <script type="module" src="/static/dashboard.js?v=2.7.0"></script>
+</head>
+<body>
+  <div id="boot-screen" class="boot-screen b-boot" role="status">
+    <img id="boot-art" class="b-art" src="/static/startup-train-tea-revised.webp?v=2.1.1" alt="">
+    <div class="boot-status">
+      <div class="boot-orbit" aria-hidden="true"></div>
+      <p id="boot-message">正在连接你的领航手记…</p>
+    </div>
+  </div>
+
+  <div id="welcome" class="login-wrap b-login" hidden>
+    <div class="login-visual" aria-hidden="true"><img id="pair-art" class="b-art" alt=""></div>
+    <div class="login-card">
+      <img class="brand-mark" src="/static/icon-192.png?v=himeko-d-orbit-1.0.10" alt="">
+      <h1>领航手记</h1>
+      <p class="muted">个人工作台</p>
+      <form id="pair-form" hidden>
+        <label class="sr-field">一次性设备链接<input name="link" type="url" autocomplete="off" required></label>
+        <button class="sr-button sr-button--primary" type="submit">绑定并进入 <span aria-hidden="true">→</span></button>
+        <small>在已绑定的设备上打开「绑定设备」，生成链接后粘贴到这里。</small>
+      </form>
+      <p id="welcome-error" class="error" role="alert"></p>
+      <button id="pair-retry" class="sr-button sr-button--secondary" type="button" hidden>重新连接</button>
+    </div>
+    <!-- workbench-filing -->
+  </div>
+
+  <div id="workspace" class="wb-shell sr-layout" hidden>
+    <aside class="wb-side">
+      <div class="wb-brand">
+        <img class="wb-brand-icon" src="/static/icon-192.png?v=himeko-d-orbit-1.0.10" width="39" height="39" alt="">
+        <strong>领航手记</strong>
+      </div>
+      <p>我的航程</p><nav id="navigation" aria-label="工作台导航"></nav><div class="wb-side-foot">每一步都算数<br><small>把时间留给真正重要的事。</small></div>
+    </aside>
+    <main class="wb-main">
+      <header class="wb-top"><span class="wb-workspace-name">我的个人工作台</span><div><span id="connection" role="status">正在连接</span><button id="devices" class="sr-button sr-button--secondary" type="button">绑定设备</button></div></header>
+      <div id="workspace-feedback">
+        <p id="workspace-error" class="wb-error" role="alert" hidden></p>
+        <p id="workspace-notice" class="wb-notice" role="status" hidden></p>
+        <div class="wb-actions wb-recovery">
+          <button id="retry-save" class="sr-button sr-button--primary" type="button" hidden>重试保存</button>
+          <button id="save-draft" class="sr-button sr-button--secondary" type="button" hidden>下载本页备份</button>
+          <button id="load-cloud" class="sr-button sr-button--secondary" type="button" hidden>载入云端版本</button>
+        </div>
+      </div>
+      <div id="content"></div>
+      <footer class="wb-orbit-footer">
+        <svg viewBox="0 0 380 44" preserveAspectRatio="xMaxYMid slice" aria-hidden="true" focusable="false">
+          <path d="M3 57C106 8 245-4 379 15M72 61C170 19 304 5 392 24M188 60C254 36 342 27 392 32"
+            fill="none" stroke="currentColor"/>
+        </svg>
+        <span><span aria-hidden="true">✦</span> 领航手记 · 把想做的事放在眼前，把走过的路留在身后</span>
+      </footer>
+    </main>
+  </div>
+  <div id="expense-toast" class="wb-expense-toast" role="status" hidden></div>
+  <dialog id="history-dialog" class="sr-dialog" aria-labelledby="history-title">
+    <header class="wb-history-bar">
+      <div class="dialog-head">
+        <h2 id="history-title">每日记录</h2>
+        <button type="button" class="sr-button sr-button--secondary" data-close="history-dialog" autofocus>关闭</button>
+      </div>
+      <div class="wb-history-filters" role="group" aria-label="筛选每日记录">
+        <button type="button" class="sr-button sr-button--secondary" id="history-pending" aria-pressed="false">仅高亮待补</button>
+        <button type="button" class="sr-button sr-button--secondary" id="history-recent">最近记录</button>
+      </div>
+      <p id="history-error" class="wb-error" role="alert" hidden></p>
+    </header>
+    <div id="history-list" class="wb-history-list">
+      <div id="history-calendar"></div>
+      <section id="history-detail" class="wb-history-detail" aria-label="所选日期的任务与心得" tabindex="0"></section>
+    </div>
+  </dialog>
+
+  <dialog id="edit-dialog" class="sr-dialog" aria-labelledby="edit-title">
+    <form id="edit-form">
+      <div class="dialog-head"><h2 id="edit-title"></h2><button type="button" id="edit-close" class="sr-button sr-button--ghost">关闭</button></div>
+      <div id="edit-fields"></div>
+      <p id="edit-error" role="alert"></p>
+      <div id="edit-actions" class="wb-actions"><button type="submit" class="sr-button sr-button--primary">保存</button></div>
+    </form>
+  </dialog>
+
+  <dialog id="level-dialog" class="sr-dialog" aria-labelledby="level-title">
+    <div class="dialog-head"><h2 id="level-title">经验值详情</h2><button type="button" class="sr-button sr-button--ghost" data-close="level-dialog">关闭</button></div>
+    <div class="wb-level-details"><span>累计经验 <strong id="level-total"></strong></span><span id="level-next"></span></div>
+    <fieldset class="wb-level-preview">
+      <legend>卡带外观预览</legend>
+      <div id="level-preview"></div>
+      <label class="sr-field"><span id="preview-level-label">等级</span><select id="preview-level" aria-labelledby="preview-level-label"></select></label>
+      <label class="sr-field"><span id="preview-charge-label">充能阶段</span><select id="preview-charge" aria-labelledby="preview-charge-label"></select></label>
+    </fieldset>
+  </dialog>
+
+  <dialog id="device-dialog" class="sr-dialog" aria-labelledby="device-title">
+    <div class="dialog-head"><h2 id="device-title">绑定设备</h2><button type="button" class="sr-button sr-button--ghost" data-close="device-dialog">关闭</button></div>
+    <p>把链接发到自己的另一台设备。可在浏览器打开，也可粘贴到领航手记的进入页面。链接 15 分钟内有效，可用一次。</p>
+    <label id="invite-field" class="sr-field" hidden>一次性链接<input id="invite-url" readonly></label>
+    <p id="device-message" role="status"></p>
+    <div class="wb-actions">
+      <button id="logout" class="sr-button sr-button--ghost sr-button--danger" type="button">解除本机绑定</button>
+      <button id="copy-invite" class="sr-button sr-button--secondary" type="button" hidden>复制链接</button>
+      <button id="create-invite" class="sr-button sr-button--primary" type="button">生成链接</button>
+    </div>
+  </dialog>
+  <dialog id="local-mode-dialog" class="sr-dialog" aria-labelledby="local-mode-title">
+    <div class="dialog-head"><h2 id="local-mode-title">本机模式</h2><button type="button" class="sr-button sr-button--ghost" data-close="local-mode-dialog" autofocus>关闭</button></div>
+    <p>当前数据仅保存在本设备的这个浏览器中。请定期导出备份，并在清理浏览器站点数据前再保存一份。</p>
+    <p>换设备或迁移到自建服务器时，可以用「导出备份」和「恢复备份」继续使用。</p>
+    <div class="wb-actions"><button type="button" id="local-mode-backup" class="sr-button sr-button--primary">前往备份和恢复</button></div>
+  </dialog>
+</body>
+</html>

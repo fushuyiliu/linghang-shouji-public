@@ -1,0 +1,139 @@
+.workspace {
+  --campus-bg: #f2f4ec;
+  --campus-ink: #273932;
+  --campus-muted: #566962;
+  --campus-line: #dce2d5;
+  --campus-surface: #fffefa;
+  --campus-accent: #285747;
+  --campus-wash: #e9efe3;
+  min-height: 100svh;
+  color: var(--campus-ink);
+  background: var(--campus-bg);
+}
+
+.campus-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 74px;
+  padding: 12px max(5vw, env(safe-area-inset-right), env(safe-area-inset-left));
+  background: var(--campus-surface);
+  border-bottom: 1px solid var(--campus-line);
+}
+
+.campus-brand, .campus-tools {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.campus-brand img { width: 42px; height: 42px; border-radius: 11px; }
+.campus-brand small { display: block; color: var(--campus-muted); }
+.campus-tools button { white-space: nowrap; }
+.connection { color: var(--campus-muted); font-size: 12px; white-space: nowrap; }
+.connection.is-live::before {
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  margin-right: 6px;
+  border-radius: 50%;
+  background: #4f9b72;
+  content: '';
+}
+
+.workspace .campus-main {
+  width: min(1200px, 100%);
+  margin: 0 auto;
+  padding: 0 clamp(16px, 5vw, 55px);
+}
+
+.campus-intro { padding: clamp(26px, 5vw, 53px) 0 26px; }
+.campus-intro h1 { font-size: clamp(30px, 5vw, 46px); }
+.campus-intro p { color: var(--campus-muted); font-size: 13px; margin-bottom: 5px; }
+.campus-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr);
+  align-items: start;
+  gap: 18px;
+}
+.campus-notes { grid-column: 1 / -1; }
+.campus-panel {
+  padding: clamp(16px, 3vw, 25px);
+  background: var(--campus-surface);
+  border: 1px solid var(--campus-line);
+  border-radius: 18px;
+  box-shadow: 0 5px 18px #24372c08;
+}
+.campus-panel > header { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+.campus-panel h2 { font-size: 21px; }
+.campus-panel header p { font-size: 12px; color: var(--campus-muted); }
+.campus-panel header button, .campus-tools button {
+  color: var(--campus-accent);
+  background: var(--campus-wash);
+  border-color: transparent;
+  font-size: 13px;
+  min-height: 42px;
+}
+
+.campus-empty {
+  margin-top: 16px;
+  padding: 20px 14px;
+  background: var(--campus-bg);
+  border-radius: 11px;
+  color: var(--campus-muted);
+  font-size: 13px;
+}
+.campus-list { margin: 12px 0 0; padding: 0; list-style: none; }
+.campus-list:empty { display: none; }
+.campus-list li { display: flex; gap: 8px; align-items: flex-start; border-top: 1px solid var(--campus-line); }
+.campus-list input[type=checkbox] { flex: 0 0 auto; margin: 13px 0 0; accent-color: var(--campus-accent); }
+.campus-item {
+  flex: 1;
+  min-width: 0;
+  min-height: 44px;
+  text-align: left;
+  padding: 9px 7px;
+  border: 0;
+  background: transparent;
+  color: inherit;
+}
+.campus-item:hover { background: var(--campus-wash); }
+.campus-item strong { display: block; overflow-wrap: anywhere; }
+.is-done .campus-item strong { text-decoration: line-through; color: var(--campus-muted); }
+.campus-item span {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  color: var(--campus-muted);
+  overflow-wrap: anywhere;
+  white-space: pre-line;
+  font-size: 13px;
+}
+.campus-error { padding: 10px 12px; margin-bottom: 12px; border-radius: 9px; color: #873a34; background: #fbebe5; }
+#item-form textarea { display: block; width: 100%; margin: 7px 0 14px; resize: vertical; }
+.campus-dialog-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; margin-top: 13px; }
+.campus-danger { margin-right: auto; color: #873a34; }
+#invite-field { margin-top: 14px; }
+#device-message { font-size: 13px; margin-top: 6px; }
+#welcome .login-card { display: block; }
+
+html[data-theme=dark] .workspace {
+  --campus-bg: #1a2420;
+  --campus-ink: #eaf0e8;
+  --campus-muted: #b1c1b7;
+  --campus-line: #35473e;
+  --campus-surface: #232f29;
+  --campus-accent: #a8d4bb;
+  --campus-wash: #304238;
+}
+
+@media (max-width: 700px) {
+  .campus-grid { grid-template-columns: minmax(0, 1fr); gap: 12px; }
+  .campus-bar { padding: 10px max(13px, env(safe-area-inset-right), env(safe-area-inset-left)); }
+  .campus-brand, .campus-tools { gap: 7px; }
+  .campus-brand img { width: 34px; height: 34px; }
+  #welcome .login-card h1 { display: block; font-size: 20px; }
+  #welcome .login-card .muted { display: block; font-size: 13px; }
+}

@@ -1,0 +1,16 @@
+[Unit]
+Description=Linghang Shouji Workbench
+After=network.target
+
+[Service]
+User=workbench
+WorkingDirectory=/opt/linghang-shouji
+EnvironmentFile=-/opt/linghang-shouji/.env
+ExecStart=/opt/linghang-shouji/.venv/bin/python app.py --data /var/lib/linghang-shouji --port 8790 --secure-cookie
+Restart=on-failure
+NoNewPrivileges=true
+PrivateTmp=true
+UMask=0077
+
+[Install]
+WantedBy=multi-user.target

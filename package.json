@@ -1,0 +1,13 @@
+{
+  "name": "linghang-shouji-ui",
+  "version": "2.7.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build:static": "node ops/build-workbench-static.mjs",
+    "test:workbench": "node ops/test-workbench-browser.mjs"
+  },
+  "devDependencies": {
+    "playwright": "^1.65.1"
+  }
+}

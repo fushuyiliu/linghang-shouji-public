@@ -1,0 +1,152 @@
+.wb-planning-banner-tools {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 14px;
+  flex-wrap: wrap;
+  align-self: center;
+}
+.wb-finance-month { display: inline-flex; align-items: center; gap: 8px; font-size: .9rem; white-space: nowrap }
+.wb-kanban-shortcuts { display: none }
+.sr-card .wb-kanban-summary { margin: 0 0 8px; color: var(--sr-muted); font-size: .88rem }
+.wb-kanban-scroll {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(156px, 1fr);
+  gap: 10px;
+  min-width: 0;
+  overflow-x: auto;
+  overscroll-behavior-inline: contain;
+  padding: 3px 1px 10px;
+  scrollbar-width: thin;
+  scrollbar-color: #aa81c8 #eee2fa;
+}
+.wb-kanban-scroll:focus-visible { outline: 2px solid #7b48bd; outline-offset: 4px }
+.wb-kanban-lane {
+  min-height: 338px;
+  min-width: 0;
+  padding: 9px;
+  border-radius: 12px;
+  border: 1px solid #d9c8ef;
+  background: #f5f0ffcc;
+  overflow-wrap: anywhere;
+}
+.wb-kanban-lane > header { display: flex; align-items: center; justify-content: space-between; gap: 5px; margin-bottom: 8px }
+.wb-kanban-lane h3, .wb-kanban-item h4 { margin: 0; color: #40216a; font-size: .95rem }
+.wb-kanban-lane .sr-badge { min-width: 26px; justify-content: center; font-variant-numeric: tabular-nums }
+.wb-kanban-item {
+  padding: 9px;
+  border: 1px solid #d6c2e9;
+  border-radius: 9px;
+  background: #fff;
+  box-shadow: 0 4px 9px -5px #6f49a2a0;
+}
+.wb-kanban-item + .wb-kanban-item { margin-top: 8px }
+.wb-kanban-item p { margin: 3px 0 0; font-size: .89rem }
+.wb-kanban-item .wb-kanban-meta { color: #645474; font-size: .8rem; white-space: pre-line }
+
+.wb-finance .wb-finance-grid { grid-template-columns: repeat(2, minmax(0, 1fr)) }
+.wb-finance-amount { min-width: 0 }
+.sr-card .wb-finance-budget { margin: 0 0 1px; text-align: right; font-size: .88rem }
+.wb-finance-total {
+  display: block;
+  margin-bottom: 7px;
+  color: #281848;
+  font-size: clamp(2.1rem, 5vw, 3rem);
+  line-height: 1.08;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+.sr-card .wb-finance-note { margin: 7px 0 10px; font-size: .88rem }
+.wb-finance progress {
+  display: block;
+  width: 100%;
+  height: 8px;
+  overflow: hidden;
+  appearance: none;
+  border: 0;
+  border-radius: 999px;
+  background: #e9e0ee;
+}
+.wb-finance progress::-webkit-progress-bar { background: #e9e0ee; border-radius: 999px }
+.wb-finance progress::-webkit-progress-value { background: linear-gradient(90deg, #3a226e, #a167bb); border-radius: 999px }
+.wb-finance progress::-moz-progress-bar { background: linear-gradient(90deg, #3a226e, #a167bb); border-radius: 999px }
+.wb-finance .wb-finance-meter::-webkit-progress-value { background: linear-gradient(90deg, #412079, #b2599d 57%, #e5b555) }
+.wb-finance .wb-finance-meter::-moz-progress-bar { background: linear-gradient(90deg, #412079, #b2599d 57%, #e5b555) }
+.wb-finance .wb-finance-meter.is-over::-webkit-progress-value { background: linear-gradient(90deg, #991c59, #e45277) }
+.wb-finance .wb-finance-meter.is-over::-moz-progress-bar { background: linear-gradient(90deg, #991c59, #e45277) }
+.wb-finance-categories { display: grid; gap: 7px; padding: 0; margin: 7px 0 0; list-style: none }
+.wb-finance-categories li { display: grid; grid-template-columns: minmax(0, 1fr); gap: 4px; font-size: .89rem }
+.wb-finance-category { display: flex; justify-content: space-between; align-items: center; gap: 12px }
+.wb-finance-category > span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
+.wb-finance-category > strong { flex-shrink: 0; font-variant-numeric: tabular-nums }
+.wb-finance-table { width: 100%; border-collapse: collapse; text-align: left; table-layout: fixed }
+.wb-finance-table :is(th, td) { padding: 7px 6px; overflow-wrap: anywhere; vertical-align: middle }
+.wb-finance-table th { border-bottom: 1px solid #d1bcdf; color: #61526f; font-size: .85rem; font-weight: 600 }
+.wb-finance-table :is(th, td):last-child { text-align: right; font-variant-numeric: tabular-nums }
+.wb-finance-table tbody tr + tr { border-top: 1px dashed #d6c6e7 }
+.wb-finance-table .sr-badge { max-width: min(100%, 120px) }
+.wb-expense-text { white-space: pre-wrap; word-break: break-word }
+.wb-planning-admin-row .grow { min-width: 0; overflow-wrap: anywhere }
+.wb-planning-admin-row > .sr-button { flex: 0 0 auto }
+
+.wb-overview-expense { grid-column: 1 / -1; min-width: 0 }
+.wb-overview-expense .sr-card { padding-bottom: 22px }
+.wb-overview-expense-row { display: flex; align-items: flex-start; gap: 10px; flex-wrap: wrap }
+.wb-overview-expense-row > form { flex: 1 1 280px; min-width: 0 }
+.wb-expense-destination { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 8px }
+.wb-expense-destination .sr-field { margin-top: 0; font-size: .8rem; max-width: 240px }
+.wb-expense-destination .sr-field select { margin-top: 2px }
+.wb-quick-controls { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 8px }
+.wb-quick-controls .sr-field, .wb-quick-controls .sr-field input { margin: 0 }
+.wb-quick-date { display: flex; align-items: center; flex-wrap: wrap; gap: 0 8px; color: var(--sr-muted); font-size: .84rem }
+.sr-layout .wb-quick-date .sr-button { min-height: 32px; padding: 2px 5px; text-decoration: underline }
+.sr-card .wb-quick-hint { color: #8e2158; margin: 6px 0 0; font-size: .84rem }
+.wb-expense-toast {
+  position: fixed;
+  z-index: 90;
+  inset: auto max(16px, env(safe-area-inset-right)) max(16px, env(safe-area-inset-bottom)) auto;
+  max-width: min(400px, calc(100% - 32px));
+  padding: 10px 16px;
+  border: 1px solid #d2b5ec;
+  border-radius: 12px;
+  background: #f7efff;
+  color: #4e287c;
+  box-shadow: 0 5px 16px #4c318633;
+  overflow-wrap: anywhere;
+  pointer-events: none;
+}
+@media (max-width: 800px) {
+  .wb-kanban-shortcuts {
+    display: flex;
+    gap: 6px;
+    overflow-x: auto;
+    overscroll-behavior-inline: contain;
+    padding: 3px;
+    margin-bottom: 5px;
+    scrollbar-width: thin;
+  }
+  .wb-kanban-shortcuts .sr-button { flex: none; max-width: 75%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
+  .wb-finance .wb-finance-grid { grid-template-columns: minmax(0, 1fr) }
+  .wb-kanban-scroll { grid-auto-columns: minmax(min(72vw, 218px), 1fr); scroll-snap-type: x proximity }
+  .wb-kanban-lane { min-height: 270px; scroll-snap-align: start }
+}
+@media (min-width: 561px) {
+  .wb-finance-table th:first-child { width: 17% }
+  .wb-finance-table th:nth-child(3) { width: 22% }
+  .wb-finance-table th:last-child { width: 21% }
+}
+@media (max-width: 560px) {
+  .wb-planning-banner-tools { justify-content: flex-start; margin-top: 10px; gap: 8px }
+  .wb-finance-table, .wb-finance-table tbody { display: block }
+  .wb-finance-table thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%) }
+  .wb-finance-table tbody tr { display: grid; grid-template-columns: minmax(0, 1fr) auto; padding-block: 7px }
+  .wb-finance-table tbody td { padding: 2px 4px }
+  .wb-finance-table tbody td:nth-child(2) { grid-column: 1; grid-row: 1; font-weight: 600 }
+  .wb-finance-table tbody td:nth-child(4) { grid-column: 2; grid-row: 1; white-space: nowrap }
+  .wb-finance-table tbody td:first-child { grid-column: 1; grid-row: 2; color: #61526f; font-size: .82rem }
+  .wb-finance-table tbody td:nth-child(3) { grid-column: 2; grid-row: 2; justify-self: end; max-width: 118px }
+  .wb-finance-table .sr-badge { max-width: min(100%, 110px) }
+}

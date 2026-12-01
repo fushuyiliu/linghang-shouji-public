@@ -1,0 +1,116 @@
+import {defaultBudgetCents, defaultCategories} from './workbench-planning.js?v=2.6.0';
+import {validateDashboard, validateExpense, validateLegacyItems} from './workbench-backup.js?v=2.7.0';
+
+export function openLocalStorage(newId) {
+    // Distinguish projects hosted under sibling paths on the same Pages origin.
+    const scope = new URL('.', location.href).pathname;
+    const name = 'navigator-workbench:' + scope;
+    const storeName = 'state';
+    const key = 'snapshot';
+    let opened, channel;
+
+    function start() {
+        if (!opened) {
+            opened = new Promise((resolve, reject) => {
+                const request = indexedDB.open(name, 1);
+                request.onupgradeneeded = () => request.result.createObjectStore(storeName);
+                request.onsuccess = () => {
+                    const db = request.result;
+                    db.onversionchange = () => { db.close(); opened = undefined; };
+                    resolve(db);
+                };
+                request.onerror = () => reject(request.error);
+            }).catch(error => { opened = undefined; throw error; });
+        }
+        return opened;
+    }
+
+    async function transact(update) {
+        const db = await start();
+        return new Promise((resolve, reject) => {
+            const transaction = db.transaction(storeName, update ? 'readwrite' : 'readonly');
+            const records = transaction.objectStore(storeName);
+            const request = records.get(key);
+            let result, failure, changed = false;
+            request.onsuccess = () => {
+                const snapshot = request.result ?? {
+                    dashboard: {data: null, version: 0},
+                    items: {items: [], revision: 0},
+                };
+                try {
+                    result = update ? update(snapshot) : snapshot;
+                    if (update && result !== snapshot) {
+                        records.put(result, key);
+                        changed = true;
+                    }
+                } catch (error) {
+                    failure = error;
+                    transaction.abort();
+                }
+            };
+            transaction.oncomplete = () => {
+                if (changed) channel?.postMessage('changed');
+                resolve(result);
+            };
+            transaction.onabort = () => reject(failure ?? transaction.error ?? new Error('本机存储事务已中止'));
+        });
+    }
+
+    function conflict(message) {
+        throw Object.assign(new Error(message), {status: 409});
+    }
+
+    async function save(payload) {
+        const {data, version, legacyItems, legacyRevision} = payload;
+        validateDashboard(data);
+        const restore = legacyItems !== undefined;
+        const records = restore ? validateLegacyItems(payload) : undefined;
+        const result = await transact(snapshot => {
+            if (snapshot.dashboard.version !== version) {
+                conflict('此浏览器的另一个页面已更新数据，请先备份当前内容，再载入已保存版本');
+            }
+            if (restore && legacyRevision !== snapshot.items.revision) {
+                conflict('历史数据已更新，请查看最新内容后重试');
+            }
+            const firstVersion = snapshot.items.revision + 1;
+            const revision = firstVersion + (restore ? records.length : 0);
+            const items = restore
+                ? records.map((record, index) => ({...record, version: revision - 1 - index}))
+                : snapshot.items.items;
+            return {dashboard: {data, version: revision}, items: {items, revision}};
+        });
+        return restore ? result : result.dashboard;
+    }
+
+    async function appendExpense({target, record}) {
+        validateExpense(record, target);
+        return transact(snapshot => {
+            if (!snapshot.dashboard.data) conflict('请重新打开工作台后记账');
+            const data = structuredClone(snapshot.dashboard.data);
+            const ledgers = data.blocks.filter(block => block.type === 'finance');
+            if (ledgers.some(ledger => ledger.records.some(item => item.id === record.id))) return snapshot;
+            let ledger = target == null ? ledgers[0] : ledgers.find(block => block.id === target);
+            if (!ledger && target != null) conflict('所选记账板块已移除，请选择其他板块后重试');
+            if (!ledger) {
+                ledger = {id: newId(), type: 'finance', name: '日常记账', subtitle: '生活费每一笔都有去处',
+                    budgetCents: defaultBudgetCents, categories: [...defaultCategories], records: []};
+                data.blocks.push(ledger);
+            }
+            const {id, date, content, category, amountCents} = record;
+            ledger.records.push({id, date, content, category, amountCents});
+            validateDashboard(data);
+            const revision = snapshot.items.revision + 1;
+            return {dashboard: {data, version: revision}, items: {items: snapshot.items.items, revision}};
+        });
+    }
+
+    return {
+        mode: 'local', start, read: () => transact(), save, appendExpense,
+        subscribe(refresh) {
+            if ('BroadcastChannel' in globalThis) {
+                channel = new BroadcastChannel(name);
+                channel.onmessage = refresh;
+            }
+        },
+    };
+}
