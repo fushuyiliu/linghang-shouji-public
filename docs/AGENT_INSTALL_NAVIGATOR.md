@@ -29,7 +29,7 @@
 
 ### 方案一 · 纯本地单端版
 
-1. 优先检查维护者提供的公开静态地址，或用户已有的 Pages 部署。仓库有 [Pages 工作流](../.github/workflows/deploy-pages.yml)，工作流存在不代表已有站点。只有页面能打开、显示「本机模式」并可进入工作台时才交付实际地址。维护者的云服务器入口使用服务器模式。
+1. 优先检查 [公开浏览器版](https://fushuyiliu.github.io/linghang-shouji-public/) 或用户已有的 Pages 部署。只有页面能打开、显示「本机模式」并可进入工作台时才交付实际地址。仓库的 [Pages 工作流](../.github/workflows/deploy-pages.yml) 也可用于自行托管。
 2. 若暂无可用网址，且用户只想打开网页，把缺少托管地址的情况说清楚。先确认是否愿意使用自己的静态托管，再启动构建或发布。有电脑并希望打包时，确认 Node.js 22+ 和 npm 可用，从仓库根目录运行 `npm run build:static`，默认产物为 `dist/`，构建无需 `npm ci`。用 GitHub Pages 时在 Settings → Pages 选择 GitHub Actions，手动运行「Deploy browser-only workbench to Pages」，或用仓库变量 `WORKBENCH_PAGES=true` 开启 `main` 的自动发布。Cloudflare Pages / Vercel 的构建命令为 `npm run build:static`，输出目录为 `dist`。公开发布前确认目标仓库或项目以及用户授权。
 3. 验证 `dist/index.html` 和 `dist/manifest.webmanifest`。电脑已有 Python 时，可从根目录运行 `python -m http.server 8080 --directory dist`（解释器叫 `python3` 时替换），在 `http://localhost:8080/` 预览。静态版以页面能打开、显示「本机模式」、测试记录刷新后仍在作为健康检查，无需请求 `/api/health`。用独立的测试浏览器配置。公开站点用实际 HTTPS 地址重复验证。
 
