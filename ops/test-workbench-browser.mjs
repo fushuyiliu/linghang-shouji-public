@@ -83,7 +83,7 @@ async function launchServer() {
         assert.notEqual(result.port, requested);
         const origin = 'http://127.0.0.1:' + result.port;
         const health = await fetch(origin + '/api/health').then(response => response.json());
-        assert.equal(health.version, '2.7.1');
+        assert.equal(health.version, '2.7.2');
         assert.equal(health.workbench_ready, true);
         assert.equal((await fetch(origin + '/api/workbench/dashboard')).status, 401);
         return {...result, child, origin};
@@ -238,6 +238,15 @@ async function verifyLedgerCalendar(page, screenshots = '') {
     await date('2026-12-01').click();
     await visible(day.getByText('午饭', {exact: true}));
     assert.equal(await day.getByText(longEntry, {exact: true}).count(), 0);
+    await calendar.getByRole('button', {name: '上一月'}).click();
+    await date('2026-11-29').click();
+    await nav(page, 'overview');
+    const quick = page.locator('.wb-overview-expense');
+    await visible(quick.getByRole('heading', {name: '快速记账'}));
+    assert.equal(await quick.locator('.wb-ledger-browser').count(), 0);
+    assert.equal(await quick.locator('[name=date]').inputValue(), today);
+    await quick.getByRole('button', {name: /本月已花/}).click();
+    await visible(date(today).and(calendar.locator('[aria-pressed=true]')));
     await calendar.getByRole('button', {name: '上一月'}).click();
     await date('2026-11-29').click();
     if (screenshots) {

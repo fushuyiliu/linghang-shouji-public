@@ -265,11 +265,10 @@ function overviewExpense() {
         ledgers.map(b => [b.id, blockName(b)]), selected.id) : '';
     const totalLabel = '本月已花 ' + money(monthTotal(selected, activeDate.slice(0, 7)));
     const total = selected.id
-        ? StarRailButton(totalLabel, {data: {action: 'view-block', id: selected.id}, arrow: true})
+        ? StarRailButton(totalLabel, {data: {action: 'ledger-current-month', id: selected.id}, arrow: true})
         : StarRailBadge(totalLabel);
-    const {date} = ledgerView(selected.id);
-    return `<div class="wb-overview-expense">${StarRailCard({title: '记账', compact: true,
-        children: controls + ledgerForm(selected, date, total) + ledgerRecords(selected, date),
+    return `<div class="wb-overview-expense">${StarRailCard({title: '快速记账', compact: true,
+        children: controls + ledgerForm(selected, activeDate, total),
     })}</div>`;
 }
 function overview() {
@@ -930,6 +929,9 @@ function editAction(action, id, el) {
         case 'manage': return changeView('manage:' + id);
         case 'back-admin': return changeView('admin');
         case 'view-block': return changeView(id);
+        case 'ledger-current-month':
+            financeViews.set(id, {...ledgerView(id), date: today()});
+            return changeView(id);
         case 'planning-settings':
             return modal('编辑板块设置', input('name', '板块名称', b.name, 'text', 'required') + planningFields(b.type, b), form => {
                 const name = textField(form, 'name', '请填写板块名称。');

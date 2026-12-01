@@ -130,7 +130,6 @@
 .wb-ledger-form-actions { display: flex; flex-wrap: wrap; gap: 7px; justify-content: space-between; align-items: center }
 .wb-ledger-form-actions button[type=submit] { margin-inline-start: auto }
 .wb-ledger-hint { margin: 0; color: #841841; font-size: .85rem }
-.wb-overview-expense .wb-ledger-browser { border-top: 1px dashed #b69bda; padding-top: 14px; margin-top: 16px }
 
 .wb-ledger-settings { display: grid; grid-template-columns: auto minmax(0,1fr) auto; align-items: center; gap: 14px }
 .wb-ledger-budget { display: flex; align-items: center; flex-wrap: wrap; gap: 6px }
