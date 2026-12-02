@@ -409,7 +409,7 @@ dialog.sr-dialog[aria-labelledby] {
 .wb-footer-period { display: none }
 
 @media (max-width: 800px) {
-  .wb-shell .wb-orbit-footer { justify-content: center; padding-block: 8px; text-align: center }
+  .wb-shell .wb-orbit-footer { justify-content: flex-start; padding-block: 8px; text-align: left }
   .wb-footer-copy { display: grid; gap: 2px }
   .wb-footer-brand { font-weight: 700 }
   .wb-footer-divider { display: none }

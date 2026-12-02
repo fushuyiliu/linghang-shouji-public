@@ -542,7 +542,8 @@ async function verifyStickyNavInsets(browser, url) {
                     const brand = footer.querySelector('.wb-footer-brand').getBoundingClientRect();
                     const motto = footer.querySelector('.wb-footer-motto');
                     const line = motto.getBoundingClientRect();
-                    return brand.bottom <= line.top && motto.scrollWidth <= motto.clientWidth
+                    return getComputedStyle(motto).textAlign === 'left' && brand.left === line.left
+                        && brand.bottom <= line.top && motto.scrollWidth <= motto.clientWidth
                         && line.left >= footer.getBoundingClientRect().left
                         && line.right <= footer.getBoundingClientRect().right
                         && line.height === parseFloat(getComputedStyle(motto).lineHeight);
