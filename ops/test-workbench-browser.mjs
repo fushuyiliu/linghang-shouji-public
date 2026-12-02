@@ -538,6 +538,15 @@ async function verifyStickyNavInsets(browser, url) {
                 assert.equal(geometry.padding, native ? 0 : inset);
                 assert(geometry.touchHeight >= 42);
                 assert(geometry.coversPage);
+                assert(await page.locator('.wb-orbit-footer').evaluate(footer => {
+                    const brand = footer.querySelector('.wb-footer-brand').getBoundingClientRect();
+                    const motto = footer.querySelector('.wb-footer-motto');
+                    const line = motto.getBoundingClientRect();
+                    return brand.bottom <= line.top && motto.scrollWidth <= motto.clientWidth
+                        && line.left >= footer.getBoundingClientRect().left
+                        && line.right <= footer.getBoundingClientRect().right
+                        && line.height === parseFloat(getComputedStyle(motto).lineHeight);
+                }), `Mobile footer must fit in two lines at ${width}px`);
             }
             verify();
         } finally {

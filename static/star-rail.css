@@ -406,6 +406,16 @@ dialog.sr-dialog[aria-labelledby] {
   pointer-events: none;
 }
 .wb-orbit-footer span[aria-hidden] { color: var(--wb-subtle-ink, var(--star-subtle-ink-05)) }
+.wb-footer-period { display: none }
+
+@media (max-width: 800px) {
+  .wb-shell .wb-orbit-footer { justify-content: center; padding-block: 8px; text-align: center }
+  .wb-footer-copy { display: grid; gap: 2px }
+  .wb-footer-brand { font-weight: 700 }
+  .wb-footer-divider { display: none }
+  .wb-footer-motto { font-size: clamp(10px, 3.15vw, 12px); white-space: nowrap }
+  .wb-footer-period { display: inline }
+}
 
 @media (min-width: 801px) {
   .wb-shell .wb-main { min-height: 100svh }
