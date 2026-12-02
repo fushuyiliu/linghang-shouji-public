@@ -38,22 +38,25 @@ export function ledgerDate(month, today) {
     return last.toISOString().slice(0, 10);
 }
 
-export function LedgerEntryForm(categories, entry) {
+export function LedgerEntryForm(categories, entry, {multiline = false} = {}) {
     const options = [...new Set([...categories, ...(entry.category ? [entry.category] : [])])];
+    const content = multiline
+        ? `<textarea name="content" rows="1" placeholder="午饭、地铁、书籍…" required>\n${esc(entry.content)}</textarea>`
+        : `<input name="content" value="${esc(entry.content)}" placeholder="午饭、地铁、书籍…" autocomplete="off" required>`;
     return `<div class="wb-ledger-fields">
         ${StarRailDatePicker('date', '日期', entry.date, {required: true})}
         <label class="sr-field">类别<select name="category" required>
             ${options.length ? options.map(category => `<option value="${esc(category)}"${category === entry.category ? ' selected' : ''}>${esc(category)}</option>`).join('')
         : '<option value="">请先设置类别</option>'}</select></label>
-        <label class="sr-field">内容<input name="content" value="${esc(entry.content)}" placeholder="午饭、地铁、书籍…" autocomplete="off" required></label>
+        <label class="sr-field">内容${content}</label>
         <label class="sr-field">金额（元）<input name="amount" type="number" inputmode="decimal" min="0.01" max="${maxMoneyCents / 100}"
             step="0.01" value="${entry.amountCents ? entry.amountCents / 100 : ''}" placeholder="0.00" required></label>
         </div>`;
 }
 
-export function readLedgerEntry(form, previous) {
+export function readLedgerEntry(form, previous, {multiline = false} = {}) {
     const entered = String(form.get('content'));
-    const content = previous?.content.replace(/[\r\n]/g, '') === entered ? previous.content : entered.trim();
+    const content = previous?.content.replace(/\r\n?/g, '\n') === entered ? previous.content : multiline ? entered : entered.trim();
     const amountCents = toCents(String(form.get('amount')));
     const category = String(form.get('category') ?? '');
     if (!content.trim()) throw Error('请填写账目内容。');
@@ -80,7 +83,7 @@ export function ledgerRecords(block, date) {
     const rows = entries.map(record => {
         const attrs = {id: block.id, type: 'expense', entry: record.id};
         return `<li class="wb-row wb-ledger-row">
-            <div class="wb-ledger-copy"><strong title="${esc(record.content)}">${esc(record.content)}</strong>${StarRailBadge(record.category)}</div>
+            <div class="wb-ledger-copy"><strong${/[\r\n]/.test(record.content) ? ' class="wb-ledger-multiline"' : ''} title="${esc(record.content)}">${esc(record.content)}</strong>${StarRailBadge(record.category)}</div>
             <strong class="wb-ledger-value">${money(record.amountCents)}</strong>
             <div class="wb-ledger-row-actions">
                 ${StarRailButton('编辑', {data: {action: 'edit-entry', ...attrs}, ariaLabel: '编辑 ' + record.content})}

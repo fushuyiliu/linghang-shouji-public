@@ -117,17 +117,14 @@
   .wb-kanban-scroll { grid-auto-columns: minmax(min(72vw, 218px), 1fr); scroll-snap-type: x proximity }
   .wb-kanban-lane { min-height: 270px; scroll-snap-align: start }
 }
-@media (max-width: 560px) {
-  .wb-planning-banner-tools { justify-content: flex-start; margin-top: 10px; gap: 8px }
-}
-
 .wb-ledger-form { display: grid; gap: 10px; min-width: 0 }
 .wb-ledger-fields { display: grid; grid-template-columns: minmax(135px, 1.2fr) minmax(84px, .8fr) minmax(0, 1.4fr) minmax(92px, .8fr); gap: 8px }
 .wb-ledger-fields .sr-field { margin: 0; min-width: 0; font-size: .82rem }
-.wb-ledger-fields .sr-field :is(input, select) {
+.wb-ledger-fields .sr-field :is(input, select, textarea) {
   width: 100%; min-width: 0; margin-top: 4px; min-height: 38px;
   background: var(--wb-input, var(--star-input-06)); text-overflow: ellipsis;
 }
+.wb-ledger-fields textarea { field-sizing: content; resize: none; overflow: auto; max-height: 12rem }
 .wb-ledger-fields .sr-date-field input[data-star-rail-date] { padding-inline: 9px 28px }
 .wb-ledger-form-actions { display: flex; flex-wrap: wrap; gap: 7px; justify-content: space-between; align-items: center }
 .wb-ledger-form-actions button[type=submit] { margin-inline-start: auto }
@@ -181,6 +178,7 @@
 .wb-ledger-row:last-child { border-bottom: 1px solid var(--wb-line, var(--star-line-26)) }
 .wb-ledger-copy { display: flex; align-items: center; gap: 6px; min-width: 0 }
 .wb-ledger-copy strong { min-width: 0 }
+.wb-ledger-copy strong.wb-ledger-multiline { white-space: pre-wrap; overflow-wrap: anywhere; word-break: break-word }
 .wb-ledger-copy .sr-badge { max-inline-size: min(45%, 8rem); overflow: hidden; flex-shrink: 0 }
 .wb-ledger-copy .sr-badge-label { display: block; max-inline-size: 100%; }
 .wb-ledger-value { white-space: nowrap; font-variant-numeric: tabular-nums }

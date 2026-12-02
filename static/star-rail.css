@@ -112,6 +112,16 @@
 .sr-layout button.sr-button[aria-pressed="true"] { background: var(--wb-accent, var(--star-accent-04)); color: var(--wb-on-accent, var(--star-on-accent-02)); border-color: var(--wb-accent, var(--star-accent-04)) }
 .sr-layout .sr-button:disabled, .sr-dialog .sr-button:disabled, #welcome .sr-button:disabled { opacity: .5; cursor: default }
 .sr-button:focus-visible, .sr-field :is(input, textarea, select):focus-visible { outline: 2px solid var(--wb-focus, var(--star-focus-01)); outline-offset: 2px }
+:is(button, a, [role="button"], [data-goal-stack]) { -webkit-tap-highlight-color: transparent }
+.sr-button:focus:not(:focus-visible) { outline: none }
+:is([data-goal-stack], [data-goal-stack] .sr-banner, [data-goal-toggle], .wb-reflection-toggle) {
+  -webkit-user-select: none;
+  user-select: none;
+  touch-action: manipulation;
+}
+@media (pointer: coarse) {
+  :is([data-goal-toggle], .wb-reflection-toggle):active { filter: brightness(.94) }
+}
 
 .sr-badge {
   display: inline-flex;
@@ -205,6 +215,35 @@
 .wb-counter { flex: 0 0 auto; min-width: 140px; padding-left: 25px; border-left: 1px dashed var(--wb-banner-divider) }
 .wb-counter strong { color: var(--wb-banner-highlight); font-size: 42px; font-variant-numeric: tabular-nums; text-shadow: 0 0 12px var(--wb-text-shadow, var(--star-text-shadow-03)) }
 
+@media (width < 640px) {
+  .sr-layout .sr-banner.wb-hero {
+    align-items: center;
+    gap: 12px;
+    min-height: 96px;
+    padding: 13px 16px;
+  }
+  .sr-layout .sr-banner.wb-hero:has(.wb-counter) { min-height: 115px }
+  .sr-banner :is(h1, h2) { margin: 2px 0; font-size: clamp(19px, 5.6vw, 23px); line-height: 1.18 }
+  .sr-banner :is(small, p) { font-size: 12px; line-height: 1.35 }
+  .sr-banner .wb-hero-kicker { display: flex; align-items: center }
+  .sr-banner p { margin: 3px 0 0 }
+  .sr-banner--side-actions .sr-banner-copy { display: contents }
+  .sr-banner--side-actions .sr-banner-text { flex: 1; min-width: 0; overflow-wrap: anywhere }
+  .sr-banner--side-actions .sr-banner-actions { max-width: 46%; justify-content: flex-end }
+  .sr-layout .sr-banner .sr-banner-actions { gap: 5px; margin: 0 }
+  .sr-layout .sr-banner:has(.wb-counter) .sr-banner-actions { margin-top: 6px }
+  .sr-layout .sr-banner.wb-hero .sr-button { min-height: 28px; padding: 3px 10px; font-size: 12px; line-height: 1.2 }
+  .sr-layout .sr-banner .wb-counter {
+    flex: 0 1 auto;
+    min-width: 0;
+    max-width: 48%;
+    margin: 0;
+    padding-inline-start: 10px;
+  }
+  .sr-banner .wb-counter small { display: block; font-size: 11px }
+  .sr-banner .wb-counter strong { font-size: 30px; line-height: 1.12 }
+}
+
 dialog.sr-dialog[aria-labelledby] {
   width: min(580px, calc(100% - 28px));
   max-height: 90dvh;
@@ -241,21 +280,38 @@ dialog.sr-dialog[aria-labelledby] {
   .sr-layout .wb-side { display: contents }
   .wb-brand { margin: 0 16px 10px; padding-top: 12px }
   .wb-side > p, .wb-side-foot { display: none }
-  .wb-side nav {
+  .wb-side .wb-nav-bar {
     position: sticky;
     top: 0;
     align-self: start;
-    z-index: 30;
+    z-index: 40;
+    min-width: 0;
+    padding-top: env(safe-area-inset-top, 0px);
+    background: var(--wb-sidebar);
+    backdrop-filter: blur(12px);
+    border-bottom: 1px solid var(--wb-sidebar-line);
+    box-shadow: 0 2px 5px var(--wb-shadow-color, var(--star-shadow-color-02));
+  }
+  .wb-side nav {
     flex-direction: row;
     overflow-x: auto;
     overflow-anchor: none;
     overscroll-behavior-x: contain;
     scrollbar-width: none;
-    background: var(--wb-sidebar);
-    border-bottom: 1px solid var(--wb-line, var(--star-line-05));
     padding: 7px 12px;
-    box-shadow: 0 2px 5px var(--wb-shadow-color, var(--star-shadow-color-02));
   }
+  .wb-nav-bar::after {
+    position: absolute;
+    z-index: 1;
+    inset: env(safe-area-inset-top, 0px) 0 0;
+    pointer-events: none;
+    background:
+      linear-gradient(to right, var(--wb-nav-edge-left, transparent), transparent) left / 20px 100% no-repeat,
+      linear-gradient(to left, var(--wb-nav-edge-right, transparent), transparent) right / 20px 100% no-repeat;
+    content: "";
+  }
+  .wb-nav-bar:has(nav[data-more-left]) { --wb-nav-edge-left: var(--wb-sidebar) }
+  .wb-nav-bar:has(nav[data-more-right]) { --wb-nav-edge-right: var(--wb-sidebar) }
   .sr-layout .wb-side nav button { min-height: 42px; max-width: min(62vw, 248px); font-size: 15px }
   .wb-side nav button [aria-hidden] { flex: none; margin-right: 6px }
   .wb-shell .wb-main { padding: 0 16px 40px }
@@ -267,20 +323,6 @@ dialog.sr-dialog[aria-labelledby] {
   .wb-counter strong { font-size: 34px }
   .sr-card { padding-inline: 18px }
   .wb-heading { padding: 23px 0 18px }
-}
-@media (max-width: 480px) {
-  .sr-banner { display: block }
-  .wb-counter {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) auto;
-    align-items: center;
-    gap: 0 8px;
-    padding: 9px 0 0;
-    margin-top: 12px;
-    border-left: 0;
-    border-top: 1px dashed var(--wb-banner-divider);
-  }
-  .wb-counter > div { grid-column: 2; grid-row: 1 / span 2; white-space: nowrap }
 }
 
 .wb-watermark {

@@ -379,6 +379,12 @@ function changeView(view, scroll = true) {
     if (scroll) window.scrollTo({top: 0, behavior: 'instant'});
     render();
 }
+function updateNavEdges() {
+    const list = $('#navigation');
+    list.toggleAttribute('data-more-left', list.scrollLeft > 1);
+    list.toggleAttribute('data-more-right', list.scrollWidth - list.clientWidth - list.scrollLeft > 1);
+}
+
 function nav() {
     const target = $('#navigation');
     const scroll = target.scrollLeft;
@@ -403,6 +409,7 @@ function nav() {
             target.scrollLeft += buttonRect.left - navRect.left - (navRect.width - buttonRect.width) / 2;
         }
     }
+    updateNavEdges();
 }
 let reflectionObserver;
 function render() {
@@ -614,7 +621,7 @@ function editDay(date = today()) {
 }
 
 const nativeFieldSizing = CSS.supports('field-sizing', 'content');
-const autosizeFields = '.wb-day-fields textarea';
+const autosizeFields = '.wb-day-fields textarea, .wb-ledger-fields textarea';
 function fitTextarea(field) {
     if (nativeFieldSizing) return;
     field.style.height = 'auto';
@@ -783,9 +790,9 @@ function cardFields(b, item) {
 function editLedgerEntry(b, id) {
     const existing = b.records.find(record => record.id === id);
     if (id && !existing) return;
-    const fields = LedgerEntryForm(b.categories, existing ?? {date: ledgerView(b.id).date});
+    const fields = LedgerEntryForm(b.categories, existing ?? {date: ledgerView(b.id).date}, {multiline: true});
     modal(existing ? '编辑账目' : '添加账目', fields, form => {
-        const values = readLedgerEntry(form, existing);
+        const values = readLedgerEntry(form, existing, {multiline: true});
         if (!existing) return appendLedgerEntry(b.id, values);
         b.records = b.records.map(record => record.id === id ? {...record, ...values} : record);
         financeViews.set(b.id, {...ledgerView(b.id), date: values.date});
@@ -1199,7 +1206,7 @@ $('#edit-form').addEventListener('input', event => {
 });
 $('#edit-form').addEventListener('keydown', event => {
     if (event.key !== 'Enter' || (!event.ctrlKey && !event.metaKey) || event.isComposing ||
-        !event.target.matches('.wb-day-fields textarea')) return;
+        !event.target.matches(autosizeFields)) return;
     event.preventDefault();
     if (!event.repeat) event.currentTarget.requestSubmit();
 });
@@ -1216,6 +1223,8 @@ function fitDayDialog() {
 }
 window.visualViewport?.addEventListener('resize', fitDayDialog);
 window.visualViewport?.addEventListener('scroll', fitDayDialog);
+$('#navigation').addEventListener('scroll', updateNavEdges, {passive: true});
+new ResizeObserver(updateNavEdges).observe($('#navigation'));
 window.addEventListener('resize', () => {
     document.querySelectorAll(autosizeFields).forEach(fitTextarea);
     fitDayDialog();

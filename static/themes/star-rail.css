@@ -26,7 +26,7 @@
   background-repeat: repeat, no-repeat, no-repeat, no-repeat, no-repeat;
   background-position: 0 0, center top, center top, center top, center top;
 }
-:root[data-theme="star-rail"] :is(.wb-main, .wb-side nav)::before {
+:root[data-theme="star-rail"] :is(.wb-main, .wb-nav-bar)::before {
   position: absolute;
   z-index: 1;
   inset: 0 0 auto;
@@ -35,7 +35,7 @@
   pointer-events: none;
   content: "";
 }
-:root[data-theme="star-rail"] .wb-side nav::before { display: none; }
+:root[data-theme="star-rail"] .wb-nav-bar::before { display: none; }
 :root[data-theme="star-rail"] .wb-top {
   position: relative;
   min-height: 74px;
@@ -216,43 +216,36 @@
 }
 
 @media (max-width: 800px) {
-  :root[data-theme="star-rail"] .wb-shell { padding-top: env(safe-area-inset-top, 0px); }
-  :root[data-theme="star-rail"] .wb-side nav {
-    top: env(safe-area-inset-top, 0px);
-    padding-top: 14px;
+  .wb-brand { padding-top: calc(12px + env(safe-area-inset-top, 0px)); }
+  :root[data-theme="star-rail"] .wb-nav-bar::before {
+    display: block;
+    inset: auto 0 0;
+    height: 5px;
   }
-  :root[data-theme="star-rail"] .wb-side nav::before { display: block; height: 8px; }
+  :root[data-theme="star-rail"] .wb-nav-bar { border-bottom: 0; }
   :root[data-theme="star-rail"] .wb-main::before { display: none; }
   :root[data-theme="star-rail"] .wb-shell .wb-main {
     padding-inline: max(16px, env(safe-area-inset-left)) max(16px, env(safe-area-inset-right));
   }
-  :root[data-theme="star-rail"] .wb-top { min-height: 57px; }
+  :root[data-theme="star-rail"] .wb-top { min-height: 57px; border-bottom: 0; }
+  :root[data-theme="star-rail"] .wb-top::after { display: none; }
+}
+@media (width < 640px) {
+  :root[data-theme="star-rail"] .sr-layout .wb-goal-stack .sr-banner.wb-hero { padding: 13px 16px; }
+  :root[data-theme="star-rail"] .sr-layout .wb-goal-stack .sr-banner.wb-hero:has(.wb-counter) { min-height: 96px; }
+  :root[data-theme="star-rail"] .wb-hero-orbits {
+    background:
+      url("./star-rail-glint.svg") 58% 4px / 24px 24px no-repeat,
+      url("./star-rail-prism.svg#mobile-trails") center top / 100% auto no-repeat;
+    opacity: .45;
+  }
 }
 @media (max-width: 480px) {
-  :root[data-theme="star-rail"] .wb-goal-stack .sr-banner { min-height: 0; }
-  :root[data-theme="star-rail"] .sr-banner:has(> .wb-counter) { display: flex; align-items: center; }
-  :root[data-theme="star-rail"] .sr-banner .wb-counter {
-    display: block;
-    min-width: 0;
-    margin: 0;
-    padding: 0 0 0 9px;
-    border: 0;
-    border-left: 1px solid #f7e8ff55;
-  }
-  :root[data-theme="star-rail"] .wb-counter small { display: block; font-size: 11px; }
-  :root[data-theme="star-rail"] .wb-counter strong { font-size: 30px; }
-  :root[data-theme="star-rail"] .wb-hero-orbits {
-    background-position: center, 83% center;
-    background-size: 100% 100%, auto 110%;
-  }
-  :root[data-theme="star-rail"] .sr-banner:has(> .wb-counter) .wb-hero-orbits {
-    background-position: center, calc(83% - 52px) center;
-  }
   :root[data-theme="star-rail"] .sr-layout .wb-orbit-footer { padding-inline: 28px; font-size: 11.5px; }
 }
 @media (forced-colors: active) {
   :root[data-theme="star-rail"] .sr-banner .wb-counter strong { color: CanvasText; background: none; filter: none; }
-  :root[data-theme="star-rail"] :is(.wb-main, .wb-side, .wb-side nav, .wb-orbit-footer)::before,
+  :root[data-theme="star-rail"] :is(.wb-main, .wb-side, .wb-nav-bar, .wb-orbit-footer)::before,
   :root[data-theme="star-rail"] :is(.wb-top, .wb-side, .wb-side nav button.active, .wb-orbit-footer, .sr-card, .wb-exp-value)::after,
   :root[data-theme="star-rail"] .wb-editorial-rail { display: none; }
 }

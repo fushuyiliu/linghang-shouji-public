@@ -75,12 +75,14 @@ export function StarRailCard({
 export function StarRailBanner({title, kicker = '', description = '', aside = '', action = '', titleAction = '', subheading = false}) {
     const heading = subheading ? 'h2' : 'h1';
     const headingMarkup = `<${heading}>${esc(title)}</${heading}>`;
-    return `<header class="wb-hero sr-banner">
+    return `<header class="wb-hero sr-banner${action && !aside ? ' sr-banner--side-actions' : ''}">
         <div class="sr-banner-copy">
+          <div class="sr-banner-text">
           ${kicker ? `<small class="wb-hero-kicker">${star()}${esc(kicker)}</small>` : ''}
           ${titleAction ? `<div class="sr-banner-title-row">${headingMarkup}${titleAction}</div>` : headingMarkup}
           ${description ? `<p>${esc(description)}</p>` : ''}
-          ${action ? `<div class="wb-actions">${action}</div>` : ''}
+          </div>
+          ${action ? `<div class="wb-actions sr-banner-actions">${action}</div>` : ''}
         </div>
         ${aside}
         <svg class="wb-hero-orbits" viewBox="0 0 680 160" preserveAspectRatio="xMidYMid slice" aria-hidden="true" focusable="false">

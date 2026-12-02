@@ -19,6 +19,7 @@ self.addEventListener('fetch', event => {
     if (request.method !== 'GET') return;
     const url = new URL(request.url);
     url.search = '';
+    url.hash = '';
     const path = request.mode === 'navigate' && url.href === scope.href ? entry : url.href;
     if (!files.has(path)) return;
     event.respondWith(fetch(request).catch(async () => {

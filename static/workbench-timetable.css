@@ -8,6 +8,10 @@
 .tt-date > strong { font-size: 17px }
 .tt-date > div { margin-top: 6px; color: var(--wb-banner-ink, var(--star-banner-ink-01)); font-size: 13px }
 .tt-switch { display: inline-flex; gap: 2px; padding: 3px; border: 1px solid var(--wb-line, var(--star-line-15)); border-radius: 999px; background: var(--wb-well, var(--star-well-31)) }
+@media (width < 640px) {
+  .sr-banner .sr-banner-title-row { gap: 4px 8px }
+  .sr-banner .tt-date > div { margin-top: 4px }
+}
 .tt-preview { border-color: var(--wb-line, var(--star-line-16)); background: var(--wb-surface, var(--star-surface-05)) }
 .sr-layout .tt-switch button.sr-button { min-height: 34px; padding: 3px 11px; border: 0 }
 .sr-layout .tt-preview button.sr-button { min-height: 30px; background: transparent; color: var(--wb-banner-ink, var(--star-banner-ink-02)); line-height: 1.2 }
