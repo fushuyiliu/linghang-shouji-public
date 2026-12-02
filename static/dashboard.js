@@ -4,7 +4,7 @@ import {blockName, blockTypes, goalCountdown, habitMark, renderBlock, scheduleEn
 import {mondayOf, mountTimetableGrid, timetableDefaults, timetableManagement, weekdays} from './workbench-timetable.js';
 import {chargeStages, experienceFor, MiniLevelBadge, nextLevelText, PixelLevelCartridge,
     updateMiniLevelBadge, updatePixelLevelCartridge} from './workbench-level.js';
-import {ReflectionList, historyDayStatus, historyDayBody} from './workbench-history.js';
+import {ReflectionList, historyDayStatus, historyDayBody, mountReflection} from './workbench-history.js';
 import {StarRailCalendar, StarRailDatePicker, closeOnBackdrop, localDate as today} from './star-rail-calendar.js';
 import {defaultBudgetCents, defaultCategories, defaultColumns, expenseDateLabel, maxMoneyCents, money, monthTotal,
     LedgerEntryForm, ledgerDate, ledgerForm, ledgerRecords, mountLedgerCalendar, readLedgerEntry, splitNames, toCents} from './workbench-planning.js';
@@ -289,13 +289,14 @@ function overview() {
             ${checked ? 'checked' : ''} ${filled ? '' : 'disabled'}>
             <span class="grow wb-task-text">${esc(task || '第' + (i + 1) + '件事 · 待填写')}</span></label></li>`;
     }).join('');
-    return `<header class="wb-heading wb-overview-heading"><h1>今天，也向前一点。</h1>${MiniLevelBadge(level)}</header>${goalStack(goals)}
-        <div class="wb-grid wb-section-grid">
+    return `<header class="wb-heading wb-overview-heading"><h1>今天，也向前一点。</h1>
+          <span class="wb-editorial-rail" aria-hidden="true"><i></i> STARWARD · ✦</span>${MiniLevelBadge(level)}</header>${goalStack(goals)}
+        <div class="wb-stack wb-section-grid"><div class="wb-grid wb-overview-grid">
           ${StarRailCard({
             title: '今日主线任务',
             children: `<p class="wb-muted">完成全部主线任务，获得 +10 经验值</p>
               <ul class="wb-list">${tasks}</ul>
-              ${ReflectionList(record.note, '留给今天的心得')}
+              ${ReflectionList(record.note, '留给今天的心得', {collapsible: true})}
               <div class="wb-actions">${StarRailButton('填写今日主线任务与心得', {variant: 'primary', data: {action: 'edit-day'}})}</div>`,
           })}
           ${StarRailCard({
@@ -315,7 +316,7 @@ function overview() {
                 <ol id="week-track" class="wb-week-track" role="list" aria-label="本周打卡状态">${weekTrack()}</ol>
               </div>`,
           })}
-          ${overviewExpense()}
+          </div>${overviewExpense()}
           <div class="wb-overview-upcoming">${StarRailCard({
             title: '未来 7 天', silhouetteVariant: 'right', compact: true,
             children: events.length ? events.map(e => scheduleEntry(e, {source: schedules.length > 1 ? e.source : ''})).join('')
@@ -403,6 +404,7 @@ function nav() {
         }
     }
 }
+let reflectionObserver;
 function render() {
     if (!data) return;
     activeDate = today();
@@ -419,10 +421,13 @@ function render() {
     const boardScroll = sameView ? $('#content .wb-kanban-scroll')?.scrollLeft : 0;
     const previousGrid = renderedView === current ? $('#content .tt-scroll') : null;
     const gridScroll = previousGrid?.clientWidth ? previousGrid.scrollLeft : undefined;
+    const previousReflection = sameView ? $('#content [data-collapsible-reflection]') : null;
+    reflectionObserver?.disconnect();
     $('#content').innerHTML = current === 'overview' ? overview()
         : current === 'admin' ? admin()
         : current.startsWith('manage:') ? manage(block(current.slice(7)))
         : renderBlock(b, {activeDate, shift, diff}, b.type === 'timetable' ? timetableView(b.id) : ledgerView(b.id));
+    reflectionObserver = mountReflection($('#content [data-collapsible-reflection]'), previousReflection);
     const nextForm = $('#content .wb-ledger-form');
     if (oldForm && nextForm?.dataset.target === oldForm.dataset.target) {
         for (const name of ['content', 'amount', 'category']) {

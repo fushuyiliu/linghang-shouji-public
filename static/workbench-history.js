@@ -2,14 +2,68 @@ import {esc, starPath, StarRailBadge, StarRailButton} from './star-rail.js';
 
 const reflectionLines = note => note.split(/\r\n|\n/).filter(line => line.trim());
 
-export function ReflectionList(note, title) {
+const COLLAPSED_MAX_HEIGHT = 120;
+const COLLAPSE_BUFFER = 48;
+
+export function ReflectionList(note, title, {collapsible = false} = {}) {
     const entries = reflectionLines(note);
-    return `<section class="wb-reflection">
-        <h3>${esc(title)}</h3>
-        ${entries.length ? `<ul role="list">${entries.map(entry => `<li>
-            <svg viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="${starPath}" fill="currentColor"/></svg>
-            <span>${esc(entry)}</span></li>`).join('')}</ul>` : '<p>暂无心得</p>'}
+    if (collapsible && !entries.length) return '';
+    const list = entries.length ? `<ul role="list">${entries.map(entry => `<li>
+        <svg viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="${starPath}" fill="currentColor"/></svg>
+        <span>${esc(entry)}</span></li>`).join('')}</ul>` : '<p>暂无心得</p>';
+    if (!collapsible) return `<section class="wb-reflection"><h3>${esc(title)}</h3>${list}</section>`;
+    return `<section class="wb-reflection" data-collapsible-reflection>
+        <header class="wb-reflection-heading">
+            <h3>${esc(title)}</h3>
+            ${entries.length > 1 ? `<small class="wb-reflection-count" hidden>共 ${entries.length} 段</small>` : ''}
+        </header>
+        <div class="wb-reflection-viewport" id="overview-reflection-text">${list}</div>
+        <button type="button" class="sr-button sr-button--secondary wb-reflection-toggle"
+            aria-controls="overview-reflection-text" aria-expanded="false" hidden>展开全部 ⌄</button>
     </section>`;
+}
+
+export function mountReflection(section, previous) {
+    if (!section) return;
+    const viewport = section.querySelector('.wb-reflection-viewport');
+    const list = viewport.querySelector('ul');
+    const button = section.querySelector('.wb-reflection-toggle');
+    const count = section.querySelector('.wb-reflection-count');
+    let expanded = previous?.dataset.reflection === 'expanded' &&
+        previous.querySelector('ul').textContent === list.textContent;
+
+    function measure() {
+        const fullHeight = list.scrollHeight;
+        const collapsible = fullHeight > COLLAPSED_MAX_HEIGHT + COLLAPSE_BUFFER;
+        if (!collapsible) expanded = false;
+        section.dataset.reflection = collapsible ? (expanded ? 'expanded' : 'collapsed') : 'full';
+        viewport.style.height = collapsible ? (expanded ? fullHeight : COLLAPSED_MAX_HEIGHT) + 'px' : '';
+        button.hidden = !collapsible;
+        if (count) count.hidden = !collapsible;
+        button.setAttribute('aria-expanded', String(expanded));
+        button.textContent = expanded ? '收起心得 ⌃' : '展开全部 ⌄';
+    }
+
+    button.addEventListener('click', async () => {
+        const returnToSection = expanded && matchMedia('(max-width: 800px)').matches &&
+            section.getBoundingClientRect().top < 0;
+        expanded = !expanded;
+        viewport.classList.add('is-interactive');
+        measure();
+        if (returnToSection) {
+            await Promise.allSettled(viewport.getAnimations().map(animation => animation.finished));
+            if (section.isConnected && !expanded) {
+                section.querySelector('h3').scrollIntoView({
+                    behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth',
+                    block: 'nearest',
+                });
+            }
+        }
+    });
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(list);
+    return observer;
 }
 
 export function historyDayBody(date, record, today, status) {

@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 100" preserveAspectRatio="none">
+  <defs>
+    <linearGradient id="far" x2="0" y2="1"><stop stop-color="#c4b5fd" stop-opacity=".12"/><stop offset="1" stop-color="#c4b5fd" stop-opacity=".24"/></linearGradient>
+    <linearGradient id="near" x2="0" y2="1"><stop stop-color="#7c5ce6" stop-opacity=".13"/><stop offset="1" stop-color="#7c5ce6" stop-opacity=".32"/></linearGradient>
+    <linearGradient id="prism">
+      <stop stop-color="#bae6fd" stop-opacity="0"/><stop offset=".27" stop-color="#a5f3fc" stop-opacity=".24"/>
+      <stop offset=".55" stop-color="#f9a8d4" stop-opacity=".21"/><stop offset=".8" stop-color="#c4b5fd" stop-opacity=".17"/>
+      <stop offset="1" stop-color="#c4b5fd" stop-opacity="0"/>
+    </linearGradient>
+    <linearGradient id="height" x2="0" y2="1"><stop stop-color="#fff" stop-opacity="0"/>
+      <stop offset=".55" stop-color="#fff" stop-opacity=".6"/><stop offset="1" stop-color="#fff"/></linearGradient>
+    <mask id="vanish"><rect width="600" height="100" fill="url(#height)"/></mask>
+  </defs>
+  <g mask="url(#vanish)">
+    <path fill="url(#far)" d="M0 100V48H29V26H55V62H86V41H103V17H126V44H157V58H194V24H223V49H260V65H289V36H309V24H315V9H320V24H341V56H371V35H405V59H442V24H469V44H502V29H527V60H556V38H580V53H600V100Z"/>
+    <path fill="url(#prism)" d="M40 100 145 0H219L111 100ZM267 100 352 1H384L309 100ZM430 0H490L577 100H513Z"/>
+    <path fill="url(#near)" d="M0 100V82H26V62H52V81H79V74H110V53H135V65H156V85H190V70H216V82H262V57H288V75H321V87H347V67H365V57H394V78H428V84H457V61H480V68H504V84H531V73H558V56H581V77H600V100Z"/>
+    <path fill="#fff5db" opacity=".55" d="M117 62h4v5h-4zm9 0h4v5h-4zm145 4h4v5h-4zm9 0h4v5h-4zm94 0h4v5h-4zm92 4h4v5h-4zm9 0h4v5h-4zm90-5h4v5h-4z"/>
+  </g>
+</svg>

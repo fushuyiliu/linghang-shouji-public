@@ -63,6 +63,44 @@
   color: var(--wb-amber);
 }
 .wb-reflection > p { margin: 7px 0 0; color: var(--sr-muted); font-size: 13px }
+.wb-reflection[data-collapsible-reflection] {
+  --wb-reflection-surface: var(--wb-well, #f8f3fc);
+  background: var(--wb-reflection-surface);
+  overflow-anchor: none;
+}
+.wb-reflection-heading {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  padding-bottom: 6px;
+  border-bottom: 1px dashed var(--wb-strong-line, var(--star-strong-line-03));
+}
+.wb-reflection-heading h3 { padding: 0; border: 0; scroll-margin-top: 76px }
+.wb-reflection-count { color: var(--sr-muted); white-space: nowrap }
+.wb-reflection-viewport { position: relative; margin-top: 8px }
+.wb-reflection-viewport ul { margin-top: 0 }
+.wb-reflection[data-reflection]:not([data-reflection="full"]) .wb-reflection-viewport { overflow: clip }
+.wb-reflection-viewport.is-interactive { transition: height .25s ease }
+.wb-reflection[data-reflection="collapsed"] .wb-reflection-viewport::after {
+  position: absolute;
+  inset: auto 0 0;
+  height: 44px;
+  background: linear-gradient(to bottom, transparent, var(--wb-reflection-surface));
+  pointer-events: none;
+  content: "";
+}
+.sr-layout button.wb-reflection-toggle {
+  display: block;
+  min-height: 32px;
+  margin: 4px auto 0;
+  padding: 3px 13px;
+  border-radius: 999px;
+  font-size: 13px;
+}
+@media (prefers-reduced-motion: reduce) {
+  .wb-reflection-viewport.is-interactive { transition: none }
+}
 :is(.wb-day-fields, .wb-expense-content) .sr-field textarea {
   field-sizing: content;
   min-height: 60px;
@@ -98,6 +136,7 @@ dialog.sr-dialog.wb-day-keyboard {
 .wb-recovery:not(:has(> :not([hidden]))) { display: none }
 #workspace-feedback { scroll-margin-top: 68px }
 .wb-mobile-label { display: none }
+.wb-editorial-rail { display: none }
 .wb-goal-stack .sr-banner { align-items: center; padding: 15px 26px }
 .wb-goal-stack .sr-banner h2 { margin: 4px 0; line-height: 1.3 }
 .wb-goal-stack .wb-counter strong { line-height: 1.12 }
@@ -132,6 +171,13 @@ dialog.sr-dialog.wb-day-keyboard {
   .sr-card:has(.wb-checkin-summary) { display: grid }
   .sr-card:has(.wb-checkin-summary) .wb-card-content { display: flex; flex-direction: column }
   .wb-checkin-summary { margin-block: 16px auto }
+}
+@media (min-width: 1024px) {
+  .wb-overview-grid { align-items: start }
+  .wb-overview-grid > .sr-card:has(.wb-checkin-summary) {
+    position: sticky;
+    top: 24px;
+  }
 }
 
 @media (max-width: 800px) {

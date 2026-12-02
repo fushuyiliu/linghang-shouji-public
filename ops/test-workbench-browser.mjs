@@ -19,7 +19,7 @@ const yesterday = '2026-11-30';
 const oldNotes = [{id: '5e0c33c8-b504-4780-89e7-66ab7b61fa44', kind: 'note', title: '旧版记录验收',
     detail: '旧 SQLite 记录迁移样例', due: '', done: 0, version: 7}];
 const mime = new Map(Object.entries({'.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css',
-    '.png': 'image/png', '.ico': 'image/x-icon', '.webp': 'image/webp', '.ttf': 'font/ttf',
+    '.png': 'image/png', '.ico': 'image/x-icon', '.webp': 'image/webp', '.ttf': 'font/ttf', '.svg': 'image/svg+xml',
     '.webmanifest': 'application/manifest+json'}));
 
 async function listen(server) {
