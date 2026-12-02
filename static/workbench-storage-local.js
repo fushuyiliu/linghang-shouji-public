@@ -1,5 +1,5 @@
-import {defaultBudgetCents, defaultCategories} from './workbench-planning.js?v=2.7.1';
-import {validateDashboard, validateExpense, validateLegacyItems} from './workbench-backup.js?v=2.7.1';
+import {defaultBudgetCents, defaultCategories} from './workbench-planning.js?v=2.7.3';
+import {validateDashboard, validateExpense, validateLegacyItems} from './workbench-backup.js?v=2.7.3';
 
 export function openLocalStorage(newId) {
     // Distinguish projects hosted under sibling paths on the same Pages origin.

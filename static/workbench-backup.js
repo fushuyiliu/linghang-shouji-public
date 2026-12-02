@@ -1,4 +1,4 @@
-import {maxMoneyCents} from './workbench-planning.js?v=2.7.1';
+import {maxMoneyCents} from './workbench-planning.js?v=2.7.3';
 
 // Keep these rules in step with Workbench.save_dashboard and backup_items in workbench.py.
 const record = value => value !== null && typeof value === 'object' && !Array.isArray(value);

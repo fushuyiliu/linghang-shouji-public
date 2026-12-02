@@ -1,15 +1,15 @@
 import {esc, starPath, StarRailBadge, StarRailBanner, StarRailButton, StarRailCard} from './star-rail.js?v=2.2.0';
 import {blockName, blockTypes, goalCountdown, habitMark, renderBlock, scheduleEntry,
-    sortedScheduleEvents} from './workbench-blocks.js?v=2.7.1';
+    sortedScheduleEvents} from './workbench-blocks.js?v=2.7.3';
 import {mondayOf, mountTimetableGrid, timetableDefaults, timetableManagement, weekdays} from './workbench-timetable.js?v=2.2.0';
 import {chargeStages, experienceFor, MiniLevelBadge, nextLevelText, PixelLevelCartridge,
     updateMiniLevelBadge, updatePixelLevelCartridge} from './workbench-level.js?v=2.3.0';
 import {ReflectionList, historyDayStatus, historyDayBody} from './workbench-history.js?v=2.6.1';
 import {StarRailCalendar, StarRailDatePicker, closeOnBackdrop, localDate as today} from './star-rail-calendar.js?v=2.7.1';
 import {defaultBudgetCents, defaultCategories, defaultColumns, expenseDateLabel, maxMoneyCents, money, monthTotal,
-    LedgerEntryForm, ledgerDate, ledgerForm, ledgerRecords, mountLedgerCalendar, readLedgerEntry, splitNames, toCents} from './workbench-planning.js?v=2.7.1';
+    LedgerEntryForm, ledgerDate, ledgerForm, ledgerRecords, mountLedgerCalendar, readLedgerEntry, splitNames, toCents} from './workbench-planning.js?v=2.7.3';
 
-import {createWorkbenchStorage, newId as uid} from './workbench-storage.js?v=2.7.1';
+import {createWorkbenchStorage, newId as uid} from './workbench-storage.js?v=2.7.3';
 
 const $ = selector => document.querySelector(selector);
 const storage = createWorkbenchStorage($('meta[name="workbench-storage"]')?.content);

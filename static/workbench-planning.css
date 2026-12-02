@@ -46,8 +46,10 @@
 .wb-kanban-item p { margin: 3px 0 0; font-size: .89rem }
 .wb-kanban-item .wb-kanban-meta { color: #645474; font-size: .8rem; white-space: pre-line }
 
-.wb-finance .wb-finance-grid { grid-template-columns: repeat(2, minmax(0, 1fr)) }
+.wb-finance-summary { display: grid; grid-template-columns: minmax(0, 46fr) minmax(0, 54fr); gap: 20px }
 .wb-finance-amount { min-width: 0 }
+.wb-finance-breakdown { min-width: 0; padding-inline-start: 20px; border-inline-start: 1px dashed rgba(124, 58, 237, .22) }
+.wb-finance-breakdown h3 { margin: 0; color: #281848; font-size: .98rem }
 .sr-card .wb-finance-budget { margin: 0 0 1px; text-align: right; font-size: .88rem }
 .wb-finance-total {
   display: block;
@@ -76,7 +78,8 @@
 .wb-finance .wb-finance-meter::-moz-progress-bar { background: linear-gradient(90deg, #412079, #b2599d 57%, #e5b555) }
 .wb-finance .wb-finance-meter.is-over::-webkit-progress-value { background: linear-gradient(90deg, #991c59, #e45277) }
 .wb-finance .wb-finance-meter.is-over::-moz-progress-bar { background: linear-gradient(90deg, #991c59, #e45277) }
-.wb-finance-categories { display: grid; gap: 7px; padding: 0; margin: 7px 0 0; list-style: none }
+.wb-finance-categories { display: grid; align-content: start; gap: 9px; padding: 0 5px 0 0; margin: 8px 0 0; list-style: none;
+  max-block-size: 12rem; overflow-y: auto; scrollbar-width: thin; scrollbar-color: #a67ac8 #f3e8fd }
 .wb-finance-categories li { display: grid; grid-template-columns: minmax(0, 1fr); gap: 4px; font-size: .89rem }
 .wb-finance-category { display: flex; justify-content: space-between; align-items: center; gap: 12px }
 .wb-finance-category > span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
@@ -111,7 +114,6 @@
     scrollbar-width: thin;
   }
   .wb-kanban-shortcuts .sr-button { flex: none; max-width: 75%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
-  .wb-finance .wb-finance-grid { grid-template-columns: minmax(0, 1fr) }
   .wb-kanban-scroll { grid-auto-columns: minmax(min(72vw, 218px), 1fr); scroll-snap-type: x proximity }
   .wb-kanban-lane { min-height: 270px; scroll-snap-align: start }
 }
@@ -167,8 +169,8 @@
 .wb-ledger-calendar .sr-calendar-day[aria-pressed="true"] .sr-calendar-number::after {
   content: ''; position: absolute; inset: 3px -4px; border-bottom: 1px solid #fde047; border-radius: 50%; rotate: -29deg;
 }
-.wb-ledger-calendar .sr-calendar-metric { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
-  font-size: .66rem; font-weight: 750; color: #681733; background: #ffebbb; padding: 2px 3px; border-radius: 999px }
+.wb-ledger-calendar .sr-calendar-metric { white-space: nowrap; font-variant-numeric: tabular-nums;
+  font-size: 10.5px; line-height: 1; font-weight: 650; color: #681733; background: #ffebbb; padding: 2px; border-radius: 999px }
 .wb-ledger-day { min-width: 0; padding-inline-start: 14px; border-inline-start: 1px dashed #b69bda }
 .wb-ledger-day-head { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 7px; margin-bottom: 8px }
 .wb-ledger-day-head h3 { margin: 0; font-size: .96rem; font-variant-numeric: tabular-nums }
@@ -186,17 +188,20 @@
 .sr-layout .wb-ledger-row-actions .sr-button { min-height: 32px; padding: 3px 7px; font-size: .8rem; white-space: nowrap }
 .sr-layout :is(.wb-ledger-form-actions, .wb-ledger-day-head, .wb-ledger-settings, .wb-ledger-row-actions) .sr-button { border-radius: 999px }
 
-@media (min-width: 801px) {
-  .wb-finance .wb-finance-grid { grid-template-columns: minmax(0, 1.55fr) minmax(0, 1fr) }
-}
 @media (max-width: 1100px) {
-  .wb-finance-grid .wb-ledger-fields, #edit-fields .wb-ledger-fields { grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr) }
+  #edit-fields .wb-ledger-fields { grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr) }
+}
+@media (max-width: 1023px) {
+  .wb-finance-summary { grid-template-columns: minmax(0, 1fr); gap: 11px }
+  .wb-finance-breakdown { padding: 11px 0 0; border-inline-start: 0; border-top: 1px dashed rgba(124, 58, 237, .22) }
+  .wb-finance-amount-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 4px 8px }
+  .wb-finance-amount-head .wb-finance-total { order: -1 }
+  .wb-ledger-browser { grid-template-columns: minmax(0,1fr); gap: 12px }
+  .wb-ledger-day { padding: 10px 0 0; border-inline-start: 0; border-top: 1px dashed #b69bda }
 }
 @media (max-width: 800px) {
   .wb-ledger-calendar .sr-calendar-orbit--compact { inset-inline-start: 26%; width: 48% }
   .wb-ledger-fields, #edit-fields .wb-ledger-fields { grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr) }
-  .wb-ledger-browser { grid-template-columns: minmax(0,1fr); gap: 12px }
-  .wb-ledger-day { padding: 10px 0 0; border-inline-start: 0; border-top: 1px dashed #b69bda }
   .sr-layout .wb-ledger-calendar [data-action="ledger-collapse"] { display: inline-flex }
   .wb-ledger-calendar[data-collapsed="true"]:not(:has([data-cal="jump"][aria-pressed="true"])) .sr-calendar-body { display: none }
   .wb-ledger-settings { grid-template-columns: minmax(0,1fr) auto; gap: 9px }
@@ -207,4 +212,16 @@
   .wb-ledger-row { gap: 5px; padding: 5px }
   .wb-ledger-value { font-size: .89rem }
   .sr-layout .wb-ledger-row-actions .sr-button { padding-inline: 5px }
+}
+@media (max-width: 639px) {
+  .sr-layout .sr-card:has(.wb-ledger-browser) { padding-inline: 10px }
+  .wb-ledger-calendar .sr-calendar-body { padding-inline: 4px }
+  .wb-ledger-calendar .sr-calendar-grid { column-gap: 0 }
+  .wb-ledger-calendar .sr-calendar-body button.sr-calendar-day { padding-inline: 0 }
+  .wb-ledger-calendar .sr-calendar-metric {
+    font-size: 9.5px; letter-spacing: -.025em; padding-inline: 0;
+  }
+  .wb-ledger-day-head { gap: 4px 6px }
+  .wb-ledger-day-head h3 { font-size: .83rem; flex: 1 1 auto; min-width: 0 }
+  .sr-layout .wb-ledger-day-head .sr-button { min-height: 32px; padding: 4px 8px; font-size: .78rem; margin-inline-start: auto }
 }

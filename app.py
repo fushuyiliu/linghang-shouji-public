@@ -160,7 +160,7 @@ def create_app(root, secure_cookie=False, *, legacy_archive=False, workbench=Fal
         with store.db() as db:
             if workbench:
                 db.execute('SELECT revision FROM workbench_state').fetchone()
-                return jsonify(ok=True, service='wechat-hub', version='2.7.2', workbench_ready=True)
+                return jsonify(ok=True, service='wechat-hub', version='2.7.3', workbench_ready=True)
             db.execute('SELECT id FROM conversations LIMIT 1').fetchone()
         return jsonify(ok=True,service='wechat-hub',version='1.0.21',archive_ready=True)
 

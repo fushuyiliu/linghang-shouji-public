@@ -71,7 +71,7 @@ export function ledgerForm(block, date, aside = '') {
 
 const weekday = new Intl.DateTimeFormat('zh-CN', {weekday: 'short', timeZone: 'UTC'});
 const compactYuan = new Intl.NumberFormat('en', {notation: 'compact', maximumFractionDigits: 1});
-const microMoney = cents => money(cents).length <= 6 ? money(cents) : '¥' + compactYuan.format(cents / 100);
+const microMoney = cents => cents < 100_000 ? money(cents) : '¥' + compactYuan.format(cents / 100).replace('K', 'k');
 
 export function ledgerRecords(block, date) {
     const entries = block.records.filter(record => record.date === date).reverse();
@@ -165,25 +165,29 @@ export function financeCards(block, today, date = today) {
     }
     const categories = Array.from(byCategory).sort((a, b) => b[1] - a[1]);
     const budget = block.budgetCents;
-    const amount = StarRailCard({
-        title: `${Number(month.slice(5))}月已花`, compact: true,
-        children: `<div class="wb-finance-amount">
-            <p class="wb-finance-budget">${budget ? '预算 ' + money(budget) : '未设月预算'}</p>
-            <strong class="wb-finance-total">${money(total)}</strong>
+    const summary = StarRailCard({
+        title: `${Number(month.slice(5))}月消费概览`, compact: true, silhouetteVariant: 'right',
+        children: `<div class="wb-finance-summary">
+          <div class="wb-finance-amount">
+            <div class="wb-finance-amount-head">
+                <p class="wb-finance-budget">${budget ? '预算 ' + money(budget) : '未设月预算'}</p>
+                <strong class="wb-finance-total">${money(total)}</strong>
+            </div>
             ${budget ? `<progress class="wb-finance-meter${total > budget ? ' is-over' : ''}" aria-label="预算使用进度"
                 value="${Math.min(total, budget)}" max="${budget}"></progress>` : ''}
             <p class="wb-finance-note">${budgetText(budget, total, month, today)}</p>
-            ${ledgerForm(block, date)}</div>`,
-    });
-    const breakdown = StarRailCard({
-        title: '钱花在哪了', compact: true, silhouetteVariant: 'right',
-        children: categories.length ? `<ul class="wb-finance-categories">${categories.map(([name, cents]) =>
+          </div>
+          <section class="wb-finance-breakdown" aria-label="钱花在哪了">
+            <h3>钱花在哪了</h3>
+            ${categories.length ? `<ul class="wb-finance-categories" tabindex="0" aria-label="本月消费类别">${categories.map(([name, cents]) =>
             `<li><div class="wb-finance-category"><span title="${esc(name)}">${esc(name)}</span><strong>${money(cents)}</strong></div>
                 <progress aria-label="${esc(name)}相对最高分类的金额" value="${cents}" max="${categories[0][1]}"></progress></li>`).join('')}</ul>`
-            : '<div class="wb-empty wb-empty--translucent">本月暂无账目。</div>',
+            : '<div class="wb-empty wb-empty--translucent">本月暂无账目。</div>'}
+          </section>
+        </div>`,
     });
     const ledger = StarRailCard({
         title: '账目记录', dense: true, silhouetteVariant: 'right', children: ledgerRecords(block, date),
     });
-    return `<div class="wb-stack wb-section-grid wb-finance"><div class="wb-grid wb-finance-grid">${amount}${breakdown}</div>${ledger}</div>`;
+    return `<div class="wb-stack wb-section-grid wb-finance">${summary}${ledger}</div>`;
 }

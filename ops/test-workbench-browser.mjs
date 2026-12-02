@@ -83,7 +83,7 @@ async function launchServer() {
         assert.notEqual(result.port, requested);
         const origin = 'http://127.0.0.1:' + result.port;
         const health = await fetch(origin + '/api/health').then(response => response.json());
-        assert.equal(health.version, '2.7.2');
+        assert.equal(health.version, '2.7.3');
         assert.equal(health.workbench_ready, true);
         assert.equal((await fetch(origin + '/api/workbench/dashboard')).status, 401);
         return {...result, child, origin};
@@ -175,6 +175,16 @@ async function addInlineExpense(page, content, amount, category) {
     await saved(page);
 }
 
+async function addLedgerExpense(page, content, amount, category, date) {
+    await action(page, 'add-expense').click();
+    if (date) assert.equal(await field(page, 'date').inputValue(), date);
+    await field(page, 'content').fill(content);
+    await field(page, 'amount').fill(amount);
+    await field(page, 'category').selectOption(category);
+    await submit(page);
+    await visible(page.locator('#expense-toast').filter({hasText: content}));
+}
+
 async function verifyLedgerCalendar(page, screenshots = '') {
     const longCategory = '用于检查窄屏摘要和提示的消费类别'.repeat(4).slice(0, 50);
     await nav(page, 'admin');
@@ -207,10 +217,18 @@ async function verifyLedgerCalendar(page, screenshots = '') {
     await visible(day.getByText('这一天还没有账目记录。'));
     await date('2026-11-29').click();
     await nav(page, id);
-    assert.equal(await page.locator('.wb-ledger-form [name=date]').inputValue(), '2026-11-29');
+    assert.equal(await page.locator('.wb-ledger-form').count(), 0);
+    assert.equal(await action(page, 'add-expense').count(), 1);
+    assert.equal(await page.locator('.wb-finance > .sr-card').count(), 2);
+    await visible(page.getByRole('heading', {name: '11月消费概览'}));
     const longEntry = '用于检查记录摘要以及悬停提示的超长条目'.repeat(4).slice(0, 50);
-    await addInlineExpense(page, longEntry, '17880.50', longCategory);
-    for (let index = 1; index <= 8; index++) await addInlineExpense(page, '流水 ' + index, '17.8', '吃饭');
+    await addLedgerExpense(page, longEntry, '17880.50', longCategory, '2026-11-29');
+    for (let index = 1; index <= 8; index++) await addLedgerExpense(page, '流水 ' + index, '17.8', '吃饭');
+    await visible(page.locator('.wb-finance-meter.is-over'));
+    assert.deepEqual(await page.locator('.wb-finance-meter').evaluate(node => [node.value, node.max]), [150000, 150000]);
+    const categoryName = page.locator('.wb-finance-category span').first();
+    assert.equal(await categoryName.getAttribute('title'), longCategory);
+    assert(await categoryName.evaluate(node => node.scrollWidth > node.clientWidth && getComputedStyle(node).textOverflow === 'ellipsis'));
     const rows = day.locator('.wb-ledger-rows');
     assert(await rows.evaluate(node => node.scrollHeight > node.clientHeight));
     assert.equal(await rows.locator('.wb-ledger-row').count(), 10);
@@ -234,7 +252,7 @@ async function verifyLedgerCalendar(page, screenshots = '') {
         await visible(rows);
         await calendar.getByRole('button', {name: '展开月历'}).click();
     }
-    await visible(date('2026-11-29').getByText(/^¥.*K$/));
+    await visible(date('2026-11-29').getByText(/^¥.*k$/));
     await date('2026-12-01').click();
     await visible(day.getByText('午饭', {exact: true}));
     assert.equal(await day.getByText(longEntry, {exact: true}).count(), 0);
@@ -247,6 +265,12 @@ async function verifyLedgerCalendar(page, screenshots = '') {
     assert.equal(await quick.locator('[name=date]').inputValue(), today);
     await quick.getByRole('button', {name: /本月已花/}).click();
     await visible(date(today).and(calendar.locator('[aria-pressed=true]')));
+    await visible(page.getByRole('heading', {name: '12月消费概览'}));
+    await visible(page.locator('.wb-finance-total').getByText('¥16.5', {exact: true}));
+    await calendar.getByRole('button', {name: '下一月'}).click();
+    await visible(page.getByRole('heading', {name: '1月消费概览'}));
+    await visible(page.getByText('本月暂无账目。'));
+    await calendar.getByRole('button', {name: '上一月'}).click();
     await calendar.getByRole('button', {name: '上一月'}).click();
     await date('2026-11-29').click();
     if (screenshots) {
@@ -267,6 +291,59 @@ async function verifyLedgerCalendar(page, screenshots = '') {
         await shot(page.locator('#content'), 'admin');
         await nav(page, 'overview');
         await shot(page.locator('.wb-overview-expense'), 'overview');
+    }
+}
+
+async function verifyDailyAmounts(page, screenshots) {
+    await nav(page, 'admin');
+    const manage = action(page.locator('.wb-block-row').filter({hasText: '日常记账'}), 'manage');
+    const id = await manage.getAttribute('data-id');
+    await manage.click();
+    const extraCategories = ['书籍', '用品', '运动', '礼物', '通信'];
+    await action(page, 'planning-settings').click();
+    await field(page, 'categories').fill((await field(page, 'categories').inputValue()) + '、' + extraCategories.join('、'));
+    await submit(page);
+    const testAmounts = [['09','9','¥9'], ['10','55.1','¥55.1'], ['11','128.5','¥128.5'],
+        ['12','1250','¥1.3k'], ['13','999.99','¥999.99']];
+    const calendar = page.locator('.wb-ledger-calendar');
+    const date = day => calendar.locator(`[data-cal-date="2026-11-${day}"]`);
+    if (!(await date('09').count())) await calendar.getByRole('button', {name: '上一月'}).click();
+    for (const [index, [day, amount]] of testAmounts.entries()) {
+        await date(day).click();
+        await addLedgerExpense(page, '日历验收 ' + day, amount, extraCategories[index], '2026-11-' + day);
+    }
+    for (const viewport of [mobile, {width: 360, height: 800}]) {
+        await page.setViewportSize(viewport);
+        for (const surface of ['front', 'admin']) {
+            if (surface === 'front') {
+                await nav(page, id);
+                assert(await page.locator('.wb-finance-categories').evaluate(node => node.scrollHeight > node.clientHeight &&
+                    [...node.children].every(row => {
+                        const label = row.firstElementChild.getBoundingClientRect();
+                        const bar = row.lastElementChild.getBoundingClientRect();
+                        return Math.abs(label.left - bar.left) < .5 && Math.abs(label.width - bar.width) < .5;
+                    })));
+            } else {
+                await nav(page, 'admin');
+                await manage.click();
+            }
+            for (const [day, , text] of testAmounts) {
+                const metric = date(day).locator('.sr-calendar-metric');
+                assert.equal(await metric.textContent(), text);
+                assert(await metric.evaluate(node => {
+                    const box = node.getBoundingClientRect();
+                    const cell = node.closest('button').getBoundingClientRect();
+                    return node.scrollWidth <= node.clientWidth && box.left >= cell.left - .5 && box.right <= cell.right + .5;
+                }), `${viewport.width} ${surface} ${text}`);
+            }
+            await date('12').click();
+            await visible(page.locator('.wb-ledger-day-head h3').getByText(/共 ¥1,250$/));
+            if (screenshots) {
+                await mkdir(screenshots, {recursive: true});
+                await page.evaluate(() => window.scrollTo(0, 0));
+                await page.screenshot({path: join(screenshots, `amounts-${surface}-${viewport.width}.png`), fullPage:true, animations:'disabled'});
+            }
+        }
     }
 }
 
@@ -510,6 +587,7 @@ try {
     await addBlock(serverMobile.page, 'habit', '手机添加的板块');
     await visible(pc.getByRole('button', {name: '手机添加的板块'}));
     await verifyLedgerCalendar(serverMobile.page, process.env.WORKBENCH_LEDGER_SCREENSHOTS);
+    await verifyDailyAmounts(serverMobile.page, process.env.WORKBENCH_LEDGER_SCREENSHOTS);
     assert(serverMobile.backend.some(url => url.endsWith('/events')));
     serverDesktop.verify();
     serverMobile.verify();
