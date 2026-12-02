@@ -1,0 +1,39 @@
+/* {"themeColor":"#0E1015","backgroundColor":"#0E1015"} */
+@import "/static/themes/preset-base.css";
+
+:root[data-theme="dark-dashboard"] {
+  --wb-color-scheme: dark;
+  --wb-canvas: #0e1015;
+  --wb-sidebar: #131721;
+  --wb-sidebar-line: #282d38;
+  --wb-sidebar-active: #2b313e;
+  --sr-ink: #edf0f5;
+  --sr-muted: #b4bbc8;
+  --wb-surface: #161922;
+  --wb-well: #202530;
+  --wb-input: #10131a;
+  --wb-line: #343b49;
+  --wb-strong-line: #8892a4;
+  --wb-focus: #b4bbc8;
+  --wb-shadow-color: #0005;
+  --wb-card-border: 1px solid rgba(255, 255, 255, .08);
+  --wb-card-radius: 12px;
+  --wb-banner-background: #1a1e29;
+  --wb-accent: #394150;
+  --wb-on-accent: #fff;
+  --wb-primary-fill: #f5c518;
+  --wb-primary-ink: #242009;
+  --wb-key-ink: #f5c518;
+  --wb-cartridge-accent: #596477;
+  --wb-cartridge-light: #dce3ef;
+  --wb-cartridge-outline: #28303d;
+  --wb-dialog-scrim: #05070bb3;
+}
+
+:root[data-theme="dark-dashboard"] .sr-layout .wb-ledger-month-total {
+  color: var(--wb-key-ink);
+  font-variant-numeric: tabular-nums;
+}
+:root[data-theme="dark-dashboard"] :is(.sr-field, .sr-date-field) :is(input:not([type="checkbox"]), textarea, select) {
+  border-color: #606b7d;
+}

@@ -1,4 +1,4 @@
-import {openLocalStorage} from './workbench-storage-local.js?v=2.7.3';
+import {openLocalStorage} from './workbench-storage-local.js';
 
 export function newId() {
     if (crypto.randomUUID) return crypto.randomUUID();

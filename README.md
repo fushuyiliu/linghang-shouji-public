@@ -9,7 +9,7 @@
 >
 > 请先阅读这个 GitHub 仓库的 README 和 AGENTS.md，先向我确认使用场景、设备和希望你做到哪一步，再帮我选合适的方案完成安装。仓库链接是 https://github.com/fushuyiliu/linghang-shouji-public 。
 >
-> 🤖 **AI Agent 注意**。执行安装命令前，务必阅读 [AGENTS.md](AGENTS.md)，按 [交互式安装导航](docs/AGENT_INSTALL_NAVIGATOR.md) 完成三个问题并确认方案。
+> 🤖 **AI Agent 注意**。执行安装命令前，务必阅读 [AGENTS.md](AGENTS.md)，按 [交互式安装导航](docs/AGENT_INSTALL_NAVIGATOR.md) 确认三个安装问题并附上可选的外观问题。跳过外观即使用默认配置。收尾时协助用户从桌面图标打开。
 
 ## 老用户升级 · 复制给你的 AI 助手
 
@@ -52,6 +52,7 @@
 
 - iPhone 用 Safari 打开站点，点「分享 → 添加到主屏幕」。
 - Android 用 Chrome 打开站点，点菜单中的「安装应用」或「添加到主屏幕」。
+- 电脑用 Chrome 或 Edge 打开站点，在地址栏或浏览器菜单选择「安装应用」。
 - 顶部显示「本机模式」。在同一站点、同一浏览器配置下刷新会保留数据。应用资源首次在线加载后，可离线打开和保存。
 
 ### 构建并发布
@@ -71,8 +72,9 @@ npm run build:static
 
 - Windows 双击 `start.bat`。macOS / Linux 在仓库根目录运行 `sh ./start.sh`。
 - 第一次按终端提示打开「首次绑定电脑」链接。绑定成功后可以收藏普通的 `http://127.0.0.1:<端口>/` 地址。
+- 使用 Chrome、Edge 或 Chromium 绑定后，运行 `python scripts/create_app_shortcut.py` 生成桌面图标。工作台会在脚本选出的浏览器里打开，如果绑定时用的是另一个浏览器，可加 `--browser <可执行文件路径>`。双击图标进入独立窗口，并自动启动或复用本机服务。macOS 用已有 Pillow 的工作台解释器（`.venv/bin/python`）。如果系统无法生成快捷方式，可用浏览器的「安装应用」。
 - 手机和电脑连同一个 Wi-Fi。在电脑工作台点击「绑定设备 → 生成链接」，用手机浏览器打开该一次性链接。之后手机访问终端打印的局域网地址。
-- 保持电脑上的服务运行。关闭终端或按 Ctrl+C 会停止服务，下次启动仍使用原数据。端口或电脑 IP 改变后，请以终端新打印的地址为准，必要时重新绑定。
+- 保持电脑上的服务运行。终端启动的服务可以按 Ctrl+C 停止。由桌面图标拉起的服务在关闭应用窗口后仍会在后台运行。重新启动会使用原数据。端口或电脑 IP 改变后，请以新地址为准，必要时重新绑定。
 
 默认监听 `0.0.0.0`。在可信 Wi-Fi 下使用，并仅允许操作系统防火墙的专用网络访问。若找不到或无法从手机打开局域网地址，可核对电脑的 Wi-Fi IPv4、访客网络的设备隔离和防火墙。需要指定 Wi-Fi 地址时，将 `.env.example` 复制为 `.env`，填写 `WORKBENCH_LAN_IP`。
 
@@ -95,6 +97,24 @@ python3 -m venv .venv
 ```
 
 同一账号的后续设备由已绑定设备生成邀请。服务器模式沿用现有会话、设备邀请、事务、版本冲突检查和 SSE 加轮询。
+
+绑定后可从桌面图标进入。电脑用 Chrome 或 Edge 安装应用。iOS Safari 点「分享 → 添加到主屏幕」。Android Chrome 在「⋮」菜单安装应用或添加到主屏幕。
+
+## 品牌与界面风格
+
+安装默认使用星轨二次元杂志风。应用图标与启动加载图沿用发行版已公开且与作者个人工作台一致的素材。图标和加载图可以单独替换。
+
+| 界面风格 | `theme` |
+| --- | --- |
+| 默认 · 星轨二次元杂志风 | `star-rail` |
+| A · 奶油墨绿杂志风 | `cream-forest` |
+| B · 清爽 SaaS 风 | `clean-saas` |
+| C · 粉色手账风 | `pink-journal` |
+| D · 深色仪表盘风 | `dark-dashboard` |
+
+用 [品牌配置](brand.config.json) 选主题。安装前问题 4 也可以上传参考图或模板，由 Agent 按规范定制。自己的图放进 `static/brand/local/`，用 `brand.local.json` 覆写，再运行 `python scripts/apply_brand.py` 派生电脑、PWA 和 iOS 图标。已有 Pillow 的解释器可直接运行。启动加载画面默认在等待 300 毫秒后出现，出现后至少停留 450 毫秒。
+
+服务器运行时优先读取本地覆写。普通 `npm run build:static` 用发行版配置。需要打包自己的品牌时运行 `npm run build:static -- dist-private --private-brand`，部署前检查产物的受众和素材。字段、主题规范与双仓库同步步骤见 [主题定制规范](docs/THEME_CUSTOMIZATION.md)。
 
 ## 备份、恢复与数据位置
 

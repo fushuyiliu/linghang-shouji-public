@@ -1,6 +1,6 @@
-import {esc, StarRailBadge, StarRailBanner, StarRailButton, StarRailCard} from './star-rail.js?v=2.2.0';
-import {renderTimetable} from './workbench-timetable.js?v=2.2.0';
-import {financeCards, kanbanCards} from './workbench-planning.js?v=2.7.3';
+import {esc, StarRailBadge, StarRailBanner, StarRailButton, StarRailCard} from './star-rail.js';
+import {renderTimetable} from './workbench-timetable.js';
+import {financeCards, kanbanCards} from './workbench-planning.js';
 
 export const blockTypes = {goal: '目标冲刺', schedule: '日程清单', habit: '习惯打卡', timetable: '课表', kanban: '看板', finance: '记账'};
 export const blockName = block => block.name.trim() || '未命名' + blockTypes[block.type];

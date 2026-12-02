@@ -21,6 +21,7 @@ from store import Store, stable_id
 from toolkit import install_toolkit
 from chat import install_chat
 from accounts import OwnerAccount
+from brand import render_workbench, workbench_manifest
 from experience import install_experience
 from history_sync import install_history_sync
 from message_media import install_media,images_for
@@ -133,8 +134,8 @@ def create_app(root, secure_cookie=False, *, legacy_archive=False, workbench=Fal
     def index():
         filing = os.environ.get('WORKBENCH_FILING_LABEL', '').strip()
         device_origin = app.config.get('WORKBENCH_DEVICE_ORIGIN')
-        if workbench and (filing or device_origin):
-            html = (Path(app.static_folder) / 'workbench.html').read_text(encoding='utf-8')
+        if workbench:
+            html = render_workbench((Path(app.static_folder) / 'workbench.html').read_text(encoding='utf-8'))
             if device_origin:
                 html = html.replace('<!-- workbench-device-origin -->',
                                     f'<meta name="workbench-device-origin" content="{escape(device_origin)}">', 1)
@@ -147,20 +148,29 @@ def create_app(root, secure_cookie=False, *, legacy_archive=False, workbench=Fal
 
     @app.get('/manifest.webmanifest')
     def manifest():
+        if workbench:
+            response = jsonify(workbench_manifest())
+            response.mimetype = 'application/manifest+json'
+            return response
         return jsonify(id='/',name='领航手记',short_name='领航手记',start_url='/',scope='/',display='standalone',
                        theme_color='#7c2029',background_color='#fbf3e3',
                        icons=[{'src':'/static/icon-'+str(size)+'.png?v=himeko-d-orbit-1.0.10','sizes':str(size)+'x'+str(size),'type':'image/png','purpose':'any'} for size in (192,512)])
 
     @app.get('/sw.js')
     def service_worker():
-        return send_from_directory(app.static_folder,'sw.js',mimetype='application/javascript')
+        filename = 'workbench-server-sw.js' if workbench else 'sw.js'
+        return send_from_directory(app.static_folder, filename, mimetype='application/javascript')
 
     @app.get('/api/health')
     def health():
         with store.db() as db:
             if workbench:
                 db.execute('SELECT revision FROM workbench_state').fetchone()
-                return jsonify(ok=True, service='wechat-hub', version='2.7.3', workbench_ready=True)
+                response = jsonify(ok=True, service='wechat-hub', version='2.7.3', workbench_ready=True)
+                instance = app.config.get('WORKBENCH_LOCAL_INSTANCE')
+                if instance and request.host.split(':', 1)[0] == '127.0.0.1':
+                    response.headers['X-Workbench-Local-Instance'] = instance
+                return response
             db.execute('SELECT id FROM conversations LIMIT 1').fetchone()
         return jsonify(ok=True,service='wechat-hub',version='1.0.21',archive_ready=True)
 

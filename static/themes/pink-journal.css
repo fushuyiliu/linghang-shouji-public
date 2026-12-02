@@ -1,0 +1,42 @@
+/* {"themeColor":"#FFF5F7","backgroundColor":"#FFF5F7"} */
+@import "/static/themes/preset-base.css";
+
+:root[data-theme="pink-journal"] {
+  --wb-canvas: #fff5f7;
+  --wb-sidebar: #fbe9ee;
+  --wb-sidebar-active: #f3ccd8;
+  --wb-sidebar-active-ink: #632f42;
+  --wb-heading-family: "PingFang SC", "Quicksand", "Nunito", "Hiragino Maru Gothic ProN", "YuanTi SC", sans-serif;
+  --sr-ink: #422d35;
+  --sr-muted: #745662;
+  --wb-surface: #fff;
+  --wb-well: #faeaf0;
+  --wb-input: #fffafd;
+  --wb-line: #efd5df;
+  --wb-strong-line: #a2697c;
+  --wb-focus: #965069;
+  --wb-shadow-color: #a8597420;
+  --wb-card-radius: 22px;
+  --wb-banner-background: #f8dfe6;
+  --wb-accent: #e88aa3;
+  --wb-primary-fill: var(--wb-accent);
+  --wb-on-accent: #431e2e;
+  --wb-key-ink: #925068;
+  --wb-calendar-done: #9d5c71;
+  --wb-cartridge-accent: #b77e91;
+  --wb-cartridge-light: #f8d6e0;
+  --wb-cartridge-outline: #643747;
+  --wb-lemon: #9d5c71;
+  --wb-dialog-scrim: #482b3866;
+}
+
+:root[data-theme="pink-journal"] .wb-card-title::after {
+  position: absolute;
+  inset: 1px 0 auto auto;
+  width: 15px;
+  aspect-ratio: 1;
+  background: url("./journal-heart.svg") center / contain no-repeat;
+  content: "";
+}
+:root[data-theme="pink-journal"] .wb-card-title { padding-inline-end: 23px; }
+:root[data-theme="pink-journal"] :is(.sr-banner, .wb-orbit-footer) { border-radius: 16px; }

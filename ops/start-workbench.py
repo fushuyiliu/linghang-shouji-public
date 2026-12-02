@@ -2,19 +2,23 @@
 import errno
 import hashlib
 import ipaddress
+import json
 import os
 from pathlib import Path
+import secrets
 import socket
 import subprocess
 import sys
 import tempfile
 import venv
+from contextlib import contextmanager
 
 
 ROOT = Path(__file__).resolve().parents[1]
 VENV = ROOT / '.venv'
 DEFAULT_MIRROR = 'https://pypi.tuna.tsinghua.edu.cn/simple'
 LAN_NETWORKS = tuple(map(ipaddress.IPv4Network, ('10.0.0.0/8', '172.16.0.0/12', '192.168.0.0/16')))
+INSTANCE_FILE = '.workbench-instance.local.json'
 
 
 def load_settings():
@@ -102,6 +106,27 @@ def listen(host, requested_port):
     raise RuntimeError('起始端口及其后可选端口均不可用。请修改 WORKBENCH_PORT 后重试。')
 
 
+def data_directory():
+    return (ROOT / (os.environ.get('WORKBENCH_DATA') or 'data')).resolve()
+
+
+@contextmanager
+def local_service_lock(data):
+    data.mkdir(parents=True, exist_ok=True)
+    with (data / '.workbench.lock').open('a+b') as lock:
+        try:
+            if os.name == 'nt':
+                import msvcrt
+                lock.seek(0)
+                msvcrt.locking(lock.fileno(), msvcrt.LK_NBLCK, 1)
+            else:
+                import fcntl
+                fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except OSError as error:
+            raise RuntimeError('此数据目录已有本机工作台服务。请打开现有入口。') from error
+        yield
+
+
 def serve():
     sys.path.insert(0, str(ROOT))
     from app import create_app
@@ -114,12 +139,23 @@ def serve():
     if not 1 <= requested_port <= 65535:
         raise ValueError('WORKBENCH_PORT 需要介于 1 和 65535 之间')
     phone_ip = private_ipv4() if host == '0.0.0.0' else None
-    data = ROOT / (os.environ.get('WORKBENCH_DATA') or 'data')
+    data = data_directory()
+    with local_service_lock(data):
+        return serve_workbench(create_app, create_server, data, host, requested_port, phone_ip)
+
+
+def serve_workbench(create_app, create_server, data, host, requested_port, phone_ip):
     app = create_app(data, workbench=True)
     listener, port = listen(host, requested_port)
     with listener:
+        instance = secrets.token_hex(16)
+        app.config['WORKBENCH_LOCAL_INSTANCE'] = instance
         server = create_server(app, sockets=[listener], threads=6, max_request_body_size=8 * 1024 * 1024,
                                channel_timeout=150, expose_tracebacks=False)
+        marker = data / INSTANCE_FILE
+        temporary = data / '.workbench-instance-new.local.json'
+        temporary.write_text(json.dumps({'port': port, 'instance': instance}), encoding='utf-8')
+        temporary.replace(marker)
         loopback = f'http://127.0.0.1:{port}'
         if port != requested_port:
             print(f'端口 {requested_port} 已占用，使用 {port}。', flush=True)
@@ -141,6 +177,7 @@ def serve():
             server.run()
         finally:
             server.close()
+            marker.unlink(missing_ok=True)
     return 0
 
 

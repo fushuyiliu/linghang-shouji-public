@@ -1,4 +1,4 @@
-import {esc, StarRailBadge, StarRailBanner, StarRailButton, StarRailCard} from './star-rail.js?v=2.2.0';
+import {esc, StarRailBadge, StarRailBanner, StarRailButton, StarRailCard} from './star-rail.js';
 
 export const weekdays = Array.from('一二三四五六日', day => '周' + day);
 export const parityLabels = {odd: '单周', even: '双周'};

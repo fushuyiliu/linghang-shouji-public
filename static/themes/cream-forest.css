@@ -1,0 +1,47 @@
+/* {"themeColor":"#F5F1E8","backgroundColor":"#F5F1E8"} */
+@import "/static/themes/preset-base.css";
+
+:root[data-theme="cream-forest"] {
+  --wb-canvas: #f5f1e8;
+  --wb-sidebar: #1a2e1f;
+  --wb-sidebar-line: #34483a;
+  --wb-sidebar-ink: #f5f1e8;
+  --wb-sidebar-muted: #d4d9cb;
+  --wb-sidebar-hover: #263d2b;
+  --wb-sidebar-active: #2e4935;
+  --wb-sidebar-active-ink: #fff8e9;
+  --wb-sidebar-icon: #c6a66a;
+  --wb-heading-family: "Songti SC", "Noto Serif SC", "Source Han Serif SC", "STSong", "SimSun", serif;
+  --sr-ink: #242d24;
+  --sr-muted: #555d50;
+  --wb-surface: #fff;
+  --wb-well: #f2efe6;
+  --wb-input: #fdfbf6;
+  --wb-line: #ddd8c8;
+  --wb-strong-line: #777861;
+  --wb-focus: #516247;
+  --wb-shadow-color: #332d2116;
+  --wb-card-radius: 14px;
+  --wb-card-bottom: 28px;
+  --wb-banner-background: #eae6d7;
+  --wb-accent: #31513a;
+  --wb-primary-fill: #31513a;
+  --wb-on-accent: #fff;
+  --wb-key-ink: #354b33;
+  --wb-cartridge-accent: #647563;
+  --wb-cartridge-light: #e5ebdf;
+  --wb-cartridge-outline: #26342a;
+  --wb-meter-highlight: #647563;
+  --wb-lemon: #8b6c35;
+  --wb-dialog-scrim: #19261f6b;
+}
+
+:root[data-theme="cream-forest"] .wb-card-title::after {
+  position: absolute;
+  inset: 3px 1px auto auto;
+  width: 11px;
+  height: 11px;
+  background: #c6a66a;
+  clip-path: polygon(50% 0, 62% 37%, 100% 50%, 62% 62%, 50% 100%, 37% 62%, 0 50%, 37% 37%);
+  content: "";
+}

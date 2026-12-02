@@ -1,44 +1,59 @@
 <!doctype html>
-<html lang="zh-CN">
+<html lang="zh-CN" data-theme="{{brand.theme}}">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="theme-color" content="#f3f5f0">
+  <meta name="theme-color" content="{{brand.themeColor}}">
   <meta name="workbench-storage" content="server">
   <!-- workbench-device-origin -->
-  <title>领航手记 · 个人工作台</title>
+  <title>{{brand.appName}} · {{brand.workspaceSubtitle}}</title>
   <link rel="manifest" href="/manifest.webmanifest">
-  <link rel="icon" href="/static/navigator.ico?v=1.0.10">
-  <link rel="apple-touch-icon" href="/static/icon-192.png?v=himeko-d-orbit-1.0.10">
+  <link rel="icon" href="{{brand.favicon}}">
+  <link rel="apple-touch-icon" href="{{brand.appleIcon}}">
   <link rel="stylesheet" href="/static/style.css?v=1.0.10">
   <link rel="stylesheet" href="/static/experience.css?v=1.0.17">
   <link rel="stylesheet" href="/static/login-b.css?v=1.0.19">
   <link rel="stylesheet" href="/static/workbench.css?v=2.0.0">
-  <script src="/static/theme-init.js?v=1.0.10"></script>
-  <link rel="stylesheet" href="/static/star-rail.css?v=2.4.1">
-  <link rel="stylesheet" href="/static/dashboard.css?v=2.7.0">
-  <link rel="stylesheet" href="/static/workbench-history.css?v=2.6.1">
-  <link rel="stylesheet" href="/static/star-rail-calendar.css?v=2.5.0">
-  <link rel="stylesheet" href="/static/workbench-level.css?v=2.3.2">
-  <link rel="stylesheet" href="/static/workbench-timetable.css?v=2.2.0">
-  <link rel="stylesheet" href="/static/workbench-planning.css?v=2.7.3">
-  <script type="module" src="/static/dashboard.js?v=2.7.3"></script>
+  <link rel="stylesheet" href="/static/star-rail.css">
+  <link rel="stylesheet" href="/static/dashboard.css">
+  <link rel="stylesheet" href="/static/workbench-history.css">
+  <link rel="stylesheet" href="/static/star-rail-calendar.css">
+  <link rel="stylesheet" href="/static/workbench-level.css">
+  <link rel="stylesheet" href="/static/workbench-timetable.css">
+  <link rel="stylesheet" href="/static/workbench-planning.css">
+  <link rel="stylesheet" href="/static/workbench-boot.css">
+  <link rel="stylesheet" href="/static/themes/tokens.css">
+  <link rel="stylesheet" href="{{brand.themeCss}}">
+  <script defer src="/static/workbench-boot.js"></script>
+  <script type="module" src="/static/dashboard.js"></script>
 </head>
 <body>
-  <div id="boot-screen" class="boot-screen b-boot" role="status">
-    <img id="boot-art" class="b-art" src="/static/startup-train-tea-revised.webp?v=2.1.1" alt="">
-    <div class="boot-status">
-      <div class="boot-orbit" aria-hidden="true"></div>
-      <p id="boot-message">正在连接你的领航手记…</p>
+  <div id="boot-screen" class="wb-launch" data-delay="{{brand.delayMs}}"
+       data-min-visible="{{brand.minVisibleMs}}" data-image="{{brand.splashImage}}" data-message="{{brand.splashMessage}}" hidden>
+    <div class="wb-launch-picture" aria-hidden="true">
+      <svg viewBox="0 0 180 180" fill="none" focusable="false">
+        <ellipse cx="90" cy="90" rx="76" ry="27" transform="rotate(-32 90 90)" stroke="currentColor" opacity=".6"/>
+        <ellipse cx="90" cy="90" rx="65" ry="27" transform="rotate(29 90 90)" stroke="currentColor" opacity=".35"/>
+        <circle cx="90" cy="90" r="27" stroke="currentColor"/>
+        <path d="m90 70 4 16 16 4-16 4-4 16-4-16-16-4 16-4z" fill="currentColor"/>
+        <circle cx="142" cy="55" r="3" fill="currentColor"/>
+        <circle cx="43" cy="115" r="2" fill="currentColor"/>
+      </svg>
+      <img id="boot-art" alt="" hidden>
     </div>
+    <strong>{{brand.appName}}</strong>
+    <p>{{brand.workspaceSubtitle}}</p>
+    <small id="boot-message" role="status">{{brand.splashMessage}}</small>
+    <div class="wb-launch-progress" aria-hidden="true"></div>
+    <button id="boot-retry" type="button" hidden>重新加载</button>
   </div>
 
   <div id="welcome" class="login-wrap b-login" hidden>
     <div class="login-visual" aria-hidden="true"><img id="pair-art" class="b-art" alt=""></div>
     <div class="login-card">
-      <img class="brand-mark" src="/static/icon-192.png?v=himeko-d-orbit-1.0.10" alt="">
-      <h1>领航手记</h1>
-      <p class="muted">个人工作台</p>
+      <img class="brand-mark" src="{{brand.icon192}}" alt="">
+      <h1>{{brand.appName}}</h1>
+      <p class="muted">{{brand.workspaceSubtitle}}</p>
       <form id="pair-form" hidden>
         <label class="sr-field">一次性设备链接<input name="link" type="url" autocomplete="off" required></label>
         <button class="sr-button sr-button--primary" type="submit">绑定并进入 <span aria-hidden="true">→</span></button>
@@ -53,13 +68,13 @@
   <div id="workspace" class="wb-shell sr-layout" hidden>
     <aside class="wb-side">
       <div class="wb-brand">
-        <img class="wb-brand-icon" src="/static/icon-192.png?v=himeko-d-orbit-1.0.10" width="39" height="39" alt="">
-        <strong>领航手记</strong>
+        <img class="wb-brand-icon" src="{{brand.logo}}" width="39" height="39" alt="">
+        <strong>{{brand.appName}}</strong>
       </div>
       <p>我的航程</p><nav id="navigation" aria-label="工作台导航"></nav><div class="wb-side-foot">每一步都算数<br><small>把时间留给真正重要的事。</small></div>
     </aside>
     <main class="wb-main">
-      <header class="wb-top"><span class="wb-workspace-name">我的个人工作台</span><div><span id="connection" role="status">正在连接</span><button id="devices" class="sr-button sr-button--secondary" type="button">绑定设备</button></div></header>
+      <header class="wb-top"><span class="wb-workspace-name">{{brand.workspaceSubtitle}}</span><div><span id="connection" role="status">正在连接</span><button id="devices" class="sr-button sr-button--secondary" type="button">绑定设备</button></div></header>
       <div id="workspace-feedback">
         <p id="workspace-error" class="wb-error" role="alert" hidden></p>
         <p id="workspace-notice" class="wb-notice" role="status" hidden></p>
@@ -75,7 +90,7 @@
           <path d="M3 57C106 8 245-4 379 15M72 61C170 19 304 5 392 24M188 60C254 36 342 27 392 32"
             fill="none" stroke="currentColor"/>
         </svg>
-        <span><span aria-hidden="true">✦</span> 领航手记 · 把想做的事放在眼前，把走过的路留在身后</span>
+        <span><span aria-hidden="true">✦</span> {{brand.appName}} · 把想做的事放在眼前，把走过的路留在身后</span>
       </footer>
     </main>
   </div>

@@ -1,4 +1,4 @@
-import {esc, starPath, StarRailBadge, StarRailButton} from './star-rail.js?v=2.2.0';
+import {esc, starPath, StarRailBadge, StarRailButton} from './star-rail.js';
 
 const reflectionLines = note => note.split(/\r\n|\n/).filter(line => line.trim());
 

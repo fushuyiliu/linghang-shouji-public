@@ -140,6 +140,22 @@ async function open(page, url) {
     assert(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth));
 }
 
+async function verifyBrand(page) {
+    const manifestUrl = await page.locator('link[rel="manifest"]').evaluate(link => link.href);
+    const manifest = await page.request.get(manifestUrl).then(response => response.json());
+    assert.equal(manifest.display, 'standalone');
+    assert.equal(manifest.short_name, await page.locator('.wb-brand strong').textContent());
+    assert.equal(manifest.theme_color, await page.locator('meta[name=theme-color]').getAttribute('content'));
+    assert.deepEqual(manifest.icons.map(icon => [icon.sizes, icon.purpose]),
+        [['192x192', 'any'], ['512x512', 'any'], ['512x512', 'maskable']]);
+    const links = await page.locator('link[rel=icon], link[rel=apple-touch-icon]').evaluateAll(nodes => nodes.map(node => node.href));
+    for (const icon of [...links, ...manifest.icons.map(icon => new URL(icon.src, manifestUrl).href)]) {
+        assert((await page.request.get(icon)).ok(), icon);
+    }
+    await page.waitForFunction(() => document.querySelector('.wb-brand-icon').naturalWidth > 0);
+    await page.locator('#boot-screen').waitFor({state: 'hidden'});
+}
+
 async function addBlock(page, type, name) {
     await nav(page, 'admin');
     await action(page, 'add-block').click();
@@ -547,6 +563,7 @@ try {
     try {
         const page = installedProfile.pages()[0];
         await open(page, host.url);
+        await verifyBrand(page);
         await page.waitForFunction(() => Boolean(navigator.serviceWorker.controller));
         const devtools = await installedProfile.newCDPSession(page);
         assert.deepEqual((await devtools.send('Page.getInstallabilityErrors')).installabilityErrors, []);
@@ -556,6 +573,7 @@ try {
     lan = await launchServer();
     const serverDesktop = await newPage(browser, desktop, false);
     await open(serverDesktop.page, lan.invite);
+    await verifyBrand(serverDesktop.page);
     assert.equal(await serverDesktop.page.locator('#devices').textContent(), '绑定设备');
     const serverBackup = await sampleWorkflow(serverDesktop.page, true);
     await verifyLedgerCalendar(serverDesktop.page, process.env.WORKBENCH_LEDGER_SCREENSHOTS);

@@ -1,0 +1,155 @@
+/* Shared component treatment for the alternate presets. */
+:root[data-theme] {
+  --wb-canvas-pattern: none;
+  --wb-sidebar-line: var(--wb-line);
+  --wb-sidebar-ink: var(--sr-ink);
+  --wb-sidebar-muted: var(--sr-muted);
+  --wb-sidebar-hover: var(--wb-well);
+  --wb-sidebar-active: var(--wb-accent);
+  --wb-sidebar-active-ink: var(--wb-on-accent);
+  --wb-sidebar-icon: var(--wb-sidebar-muted);
+  --wb-sidebar-active-icon: var(--wb-sidebar-active-ink);
+  --wb-heading-family: inherit;
+
+  --wb-accent-ink: var(--sr-ink);
+  --wb-subtle-ink: var(--sr-muted);
+  --sr-accent: var(--sr-ink);
+  --sr-control-line: var(--wb-line);
+  --sr-gradient: var(--wb-primary-fill);
+  --wb-primary-ink: var(--wb-on-accent);
+  --wb-text-shadow: transparent;
+  --wb-edge-glint: transparent;
+
+  --wb-card-surface: var(--wb-surface);
+  --wb-card-border: 1px solid var(--wb-line);
+  --wb-card-radius: 14px;
+  --wb-card-shadow: 0 4px 12px var(--wb-shadow-color);
+  --wb-card-bottom: 24px;
+  --wb-card-compact-bottom: 20px;
+  --wb-card-dense-bottom: 22px;
+  --wb-title-position: relative;
+  --wb-title-inset: auto;
+  --wb-title-margin: 0 0 10px;
+  --wb-title-padding: 0;
+  --wb-title-background: transparent;
+  --wb-title-ink: var(--sr-ink);
+  --wb-title-border-radius: 0;
+  --wb-title-icon-display: none;
+
+  --wb-banner-border: 1px solid var(--wb-line);
+  --wb-banner-background: var(--wb-well);
+  --wb-banner-ink: var(--sr-ink);
+  --wb-banner-muted: var(--sr-muted);
+  --wb-banner-highlight: var(--wb-key-ink);
+  --wb-banner-divider: var(--wb-line);
+  --wb-banner-overlay: var(--wb-surface);
+  --wb-banner-shadow: none;
+  --wb-timetable-banner: var(--wb-banner-background);
+
+  --wb-city-visibility: hidden;
+  --wb-corner-visibility: hidden;
+  --wb-orbit-visibility: hidden;
+  --wb-calendar-decoration: hidden;
+  --wb-decoration-cross: transparent;
+  --wb-calendar-cross: transparent;
+  --wb-decor: var(--sr-muted);
+  --wb-amber: var(--sr-muted);
+  --wb-lemon: var(--sr-muted);
+  --wb-calendar-gold: var(--sr-muted);
+  --wb-calendar-banner: var(--wb-banner-background);
+  --wb-calendar-compact-banner: var(--wb-calendar-banner);
+  --wb-calendar-selection: var(--wb-accent);
+  --wb-calendar-muted: var(--sr-muted);
+  --wb-calendar-outside-opacity: 1;
+  --wb-calendar-done: var(--wb-accent);
+  --wb-calendar-makeup: var(--wb-strong-line);
+  --wb-amount-ink: var(--sr-ink);
+  --wb-amount-surface: var(--wb-well);
+  --wb-experience-ink: var(--wb-key-ink);
+  --wb-meter-track: var(--wb-line);
+  --wb-meter-highlight: var(--wb-strong-line);
+  --wb-danger-ink: var(--sr-ink);
+  --wb-danger-surface: var(--wb-well);
+  --wb-danger-accent: var(--wb-strong-line);
+  --wb-success-ink: var(--sr-ink);
+  --wb-success-surface: var(--wb-well);
+
+  --wb-launch-background: var(--wb-canvas);
+  --wb-launch-ink: var(--sr-ink);
+  --wb-launch-line: var(--wb-line);
+  --wb-launch-glow: var(--wb-shadow-color);
+  --wb-launch-accent: var(--wb-strong-line);
+}
+
+.wb-brand strong,
+.sr-layout .wb-side nav button { color: var(--wb-sidebar-ink); }
+.wb-side > p, .wb-side-foot, .wb-side-foot small { color: var(--wb-sidebar-muted); }
+.wb-side-foot { border-color: var(--wb-sidebar-line); }
+.sr-layout .wb-side nav button:hover { background: var(--wb-sidebar-hover); }
+.sr-layout .wb-side nav button.active {
+  background: var(--wb-sidebar-active);
+  color: var(--wb-sidebar-active-ink);
+}
+.wb-side nav button [aria-hidden] { color: var(--wb-sidebar-icon); }
+.wb-side nav button.active [aria-hidden] { color: var(--wb-sidebar-active-icon); }
+
+.sr-layout .wb-heading h1, .sr-layout .sr-banner :is(h1, h2),
+.sr-card .wb-card-title, .sr-dialog h2 { font-family: var(--wb-heading-family); }
+.sr-card .wb-card-title .sr-badge { font-size: 16px; font-weight: 700; }
+.sr-card:has(.wb-reflection) { padding-bottom: var(--wb-card-bottom); }
+.sr-card:has(.wb-checkin-summary) { grid-template-rows: auto 1fr; }
+.sr-layout .sr-banner { padding-block: 18px; }
+.wb-goal-deck::after, .wb-goal-deck::before {
+  background: var(--wb-well);
+  border-color: var(--wb-line);
+}
+.sr-layout button.sr-button, .sr-dialog button.sr-button, #welcome button.sr-button { border-radius: 9px; }
+.sr-layout button.sr-button--primary, .sr-dialog button.sr-button--primary, #welcome button.sr-button--primary {
+  color: var(--wb-primary-ink);
+  box-shadow: none;
+}
+.sr-layout button.sr-button--primary:hover, .sr-dialog button.sr-button--primary:hover, #welcome button.sr-button--primary:hover {
+  background: var(--sr-gradient);
+  filter: brightness(.94);
+}
+.sr-layout .tt-preview button.sr-button[aria-pressed="true"] { background: var(--wb-accent); color: var(--wb-on-accent); }
+.tt-today .sr-badge--primary { background: var(--wb-accent); color: var(--wb-on-accent); }
+
+.sr-layout .wb-counter strong, .wb-mini-level-copy strong, .wb-level-details strong, .sr-layout .wb-finance-total {
+  color: var(--wb-key-ink);
+  font-variant-numeric: tabular-nums;
+  font-weight: 800;
+}
+.sr-card :is(.wb-finance-note, .wb-finance-budget, .wb-muted, .wb-empty), .wb-mini-exp { color: var(--sr-muted); }
+.sr-calendar-body button.sr-calendar-day[data-outside="true"] { color: var(--sr-muted); }
+.sr-calendar-day[aria-pressed="true"] .sr-calendar-number::after,
+.wb-ledger-calendar .sr-calendar-day[aria-pressed="true"] .sr-calendar-number::after { display: none; }
+.sr-layout :is(input, textarea)::placeholder, .sr-dialog :is(input, textarea)::placeholder {
+  color: var(--sr-muted);
+  opacity: 1;
+}
+
+html[data-theme] #welcome.b-login, #welcome .login-visual, #welcome .b-art { background: var(--wb-canvas); }
+html[data-theme] #welcome.b-login .login-card {
+  background: var(--wb-surface);
+  border-color: var(--wb-line);
+  color: var(--sr-ink);
+}
+#welcome.b-login .login-card h1, #welcome.b-login .login-card label { color: var(--sr-ink); }
+#welcome.b-login .login-card :is(.muted, small) { color: var(--sr-muted); }
+#welcome.b-login .login-card input {
+  background: var(--wb-input);
+  border-color: var(--wb-strong-line);
+  color: var(--sr-ink);
+  caret-color: var(--sr-ink);
+}
+#welcome.b-login .login-card .error { color: var(--wb-danger-ink); }
+
+@media (max-width: 800px) {
+  .wb-brand {
+    margin: 0;
+    padding: 12px 16px 10px;
+    background: var(--wb-sidebar);
+  }
+  .sr-layout .wb-side nav { border-color: var(--wb-sidebar-line); }
+}

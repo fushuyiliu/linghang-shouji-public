@@ -53,3 +53,8 @@ coverage/
 .tmp/
 tmp/
 dist/
+dist-private/
+/brand.local.json
+/static/brand/local/
+/static/themes/local/
+.workbench.lock

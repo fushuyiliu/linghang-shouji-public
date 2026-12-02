@@ -1,0 +1,69 @@
+:root { background: var(--wb-canvas, #f5edfc); }
+.wb-launch {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  overflow: auto;
+  padding: 28px max(18px, env(safe-area-inset-right), env(safe-area-inset-left));
+  background: var(--wb-launch-background);
+  color: var(--wb-launch-ink);
+  text-align: center;
+  animation: wb-launch-enter 150ms ease-out both;
+}
+.wb-launch-picture {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: min(56vw, 244px);
+  aspect-ratio: 1;
+  margin-bottom: 18px;
+  border: 1px solid var(--wb-launch-line);
+  border-radius: 22px;
+  background: radial-gradient(ellipse, var(--wb-launch-glow), transparent 72%);
+  box-shadow: 0 12px 58px var(--wb-launch-glow);
+}
+.wb-launch-picture img {
+  position: absolute;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  border-radius: inherit;
+  animation: wb-launch-enter 200ms ease-out both;
+}
+.wb-launch-picture svg {
+  width: 76%;
+  color: var(--wb-launch-accent);
+  animation: wb-launch-orbit 4s ease-in-out infinite alternate;
+}
+.wb-launch-picture:has(img:not([hidden])) svg { visibility: hidden; }
+.wb-launch strong { font-size: clamp(24px, 5vw, 32px); }
+.wb-launch p { font-size: 13px; }
+.wb-launch small { margin-top: 20px; color: var(--wb-launch-ink); }
+.wb-launch-progress {
+  width: min(52vw, 200px);
+  height: 4px;
+  overflow: hidden;
+  margin-top: 9px;
+  border-radius: 999px;
+  background: var(--wb-launch-line);
+}
+.wb-launch-progress::before {
+  display: block;
+  width: 45%;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--wb-launch-accent);
+  content: '';
+  animation: wb-launch-progress 1.35s ease-in-out infinite alternate;
+}
+.wb-launch button { margin-top: 16px; }
+.wb-launch button:focus-visible { outline: 2px solid var(--wb-launch-accent); outline-offset: 4px; }
+@keyframes wb-launch-progress { to { transform: translateX(120%); } }
+@keyframes wb-launch-enter { from { opacity: 0; } to { opacity: 1; } }
+@keyframes wb-launch-orbit { from { transform: rotate(-7deg); } to { transform: rotate(7deg); } }
+@media (prefers-reduced-motion: reduce) {
+  .wb-launch, .wb-launch-picture :is(img, svg), .wb-launch-progress::before { animation: none; }
+}

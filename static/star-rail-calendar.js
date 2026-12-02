@@ -1,4 +1,4 @@
-import {citySilhouette, esc, starPath, StarRailButton} from './star-rail.js?v=2.5.0';
+import {citySilhouette, esc, starPath, StarRailButton} from './star-rail.js';
 
 const weekdays = '一二三四五六日';
 const weekdayFormat = new Intl.DateTimeFormat('zh-CN', {weekday: 'short', timeZone: 'UTC'});
@@ -30,21 +30,21 @@ function addMonths(month, amount) {
 const calendarDecoration = `<svg class="sr-calendar-orbit" viewBox="0 0 450 120" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
     <path d="M84 125C146 5 437-41 441 13S318 135 185 138M163 138C205 56 442-34 452 8S384 93 309 125M232 141C318 98 376 54 489 41"
       fill="none" stroke="white" stroke-opacity=".16" stroke-width="1" vector-effect="non-scaling-stroke"/>
-    <g fill="#ffd593"><rect x="30" y="19" width="3" height="3"/><rect x="362" y="17" width="7" height="7"/><rect x="372" y="26" width="3" height="3"/><rect x="414" y="94" width="5" height="5"/></g>
-    <g fill="#f4a4d1"><rect x="20" y="86" width="5" height="5"/><rect x="26" y="93" width="3" height="3"/><rect x="387" y="50" width="5" height="5"/></g>
-    <g fill="#fff5fb" opacity=".86"><path d="${starPath}" transform="translate(207 16) scale(.48)"/><path d="${starPath}" transform="translate(407 66) scale(.48)"/></g>
+    <g fill="var(--wb-calendar-gold, var(--star-calendar-gold-01))"><rect x="30" y="19" width="3" height="3"/><rect x="362" y="17" width="7" height="7"/><rect x="372" y="26" width="3" height="3"/><rect x="414" y="94" width="5" height="5"/></g>
+    <g fill="var(--wb-decor, var(--star-decor-15))"><rect x="20" y="86" width="5" height="5"/><rect x="26" y="93" width="3" height="3"/><rect x="387" y="50" width="5" height="5"/></g>
+    <g fill="var(--wb-decor, var(--star-decor-16))" opacity=".86"><path d="${starPath}" transform="translate(207 16) scale(.48)"/><path d="${starPath}" transform="translate(407 66) scale(.48)"/></g>
     </svg>`;
 
 const compactOrbit = `<svg class="sr-calendar-orbit sr-calendar-orbit--compact" viewBox="0 0 160 48" aria-hidden="true" focusable="false">
-    <g fill="none" stroke="#f4c9f5" stroke-width="1" vector-effect="non-scaling-stroke">
+    <g fill="none" stroke="var(--wb-decor, var(--star-decor-17))" stroke-width="1" vector-effect="non-scaling-stroke">
         <path opacity=".56" d="M4 47C47 43 99 22 92 10C89 4 75 1 55 0"/>
         <path opacity=".46" d="M24 49C70 45 124 22 118 10C115 4 101 1 78 0"/>
     </g>
-    <circle cx="82" cy="33" r="2.7" fill="#ebbbf1" opacity=".88"/>
-    <circle cx="118" cy="12" r="2.3" fill="#ffe098"/>
-    <path d="${starPath}" transform="translate(70 8) scale(.37)" fill="#ffda98"/>
-    <path d="${starPath}" transform="translate(138 27) scale(.29)" fill="#ffe4ac" opacity=".74"/>
-    <rect x="47" y="31" width="2" height="2" rx=".5" fill="#eeb8ef" opacity=".73"/>
+    <circle cx="82" cy="33" r="2.7" fill="var(--wb-decor, var(--star-decor-18))" opacity=".88"/>
+    <circle cx="118" cy="12" r="2.3" fill="var(--wb-calendar-gold, var(--star-calendar-gold-02))"/>
+    <path d="${starPath}" transform="translate(70 8) scale(.37)" fill="var(--wb-calendar-gold, var(--star-calendar-gold-03))"/>
+    <path d="${starPath}" transform="translate(138 27) scale(.29)" fill="var(--wb-calendar-gold, var(--star-calendar-gold-04))" opacity=".74"/>
+    <rect x="47" y="31" width="2" height="2" rx=".5" fill="var(--wb-decor, var(--star-decor-19))" opacity=".73"/>
     </svg>`;
 
 export class StarRailCalendar {

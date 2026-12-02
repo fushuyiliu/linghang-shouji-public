@@ -1,5 +1,5 @@
-import {esc, StarRailBadge, StarRailButton, StarRailCard} from './star-rail.js?v=2.2.0';
-import {StarRailCalendar, StarRailDatePicker} from './star-rail-calendar.js?v=2.7.1';
+import {esc, StarRailBadge, StarRailButton, StarRailCard} from './star-rail.js';
+import {StarRailCalendar, StarRailDatePicker} from './star-rail-calendar.js';
 
 export const defaultColumns = ['想投', '已投递', '笔试', '面试', 'offer', '结束'];
 export const defaultCategories = ['吃饭', '学习', '交通', '娱乐', '人情', '日用'];

@@ -1,15 +1,15 @@
-import {esc, starPath, StarRailBadge, StarRailBanner, StarRailButton, StarRailCard} from './star-rail.js?v=2.2.0';
+import {esc, starPath, StarRailBadge, StarRailBanner, StarRailButton, StarRailCard} from './star-rail.js';
 import {blockName, blockTypes, goalCountdown, habitMark, renderBlock, scheduleEntry,
-    sortedScheduleEvents} from './workbench-blocks.js?v=2.7.3';
-import {mondayOf, mountTimetableGrid, timetableDefaults, timetableManagement, weekdays} from './workbench-timetable.js?v=2.2.0';
+    sortedScheduleEvents} from './workbench-blocks.js';
+import {mondayOf, mountTimetableGrid, timetableDefaults, timetableManagement, weekdays} from './workbench-timetable.js';
 import {chargeStages, experienceFor, MiniLevelBadge, nextLevelText, PixelLevelCartridge,
-    updateMiniLevelBadge, updatePixelLevelCartridge} from './workbench-level.js?v=2.3.0';
-import {ReflectionList, historyDayStatus, historyDayBody} from './workbench-history.js?v=2.6.1';
-import {StarRailCalendar, StarRailDatePicker, closeOnBackdrop, localDate as today} from './star-rail-calendar.js?v=2.7.1';
+    updateMiniLevelBadge, updatePixelLevelCartridge} from './workbench-level.js';
+import {ReflectionList, historyDayStatus, historyDayBody} from './workbench-history.js';
+import {StarRailCalendar, StarRailDatePicker, closeOnBackdrop, localDate as today} from './star-rail-calendar.js';
 import {defaultBudgetCents, defaultCategories, defaultColumns, expenseDateLabel, maxMoneyCents, money, monthTotal,
-    LedgerEntryForm, ledgerDate, ledgerForm, ledgerRecords, mountLedgerCalendar, readLedgerEntry, splitNames, toCents} from './workbench-planning.js?v=2.7.3';
+    LedgerEntryForm, ledgerDate, ledgerForm, ledgerRecords, mountLedgerCalendar, readLedgerEntry, splitNames, toCents} from './workbench-planning.js';
 
-import {createWorkbenchStorage, newId as uid} from './workbench-storage.js?v=2.7.3';
+import {createWorkbenchStorage, newId as uid} from './workbench-storage.js';
 
 const $ = selector => document.querySelector(selector);
 const storage = createWorkbenchStorage($('meta[name="workbench-storage"]')?.content);
@@ -158,6 +158,7 @@ async function refresh() {
 async function boot() {
     if (booting) return;
     booting = true;
+    window.workbenchBoot.start();
     const pairButton = $('#pair-form button[type=submit]');
     pairButton.disabled = $('#pair-retry').disabled = true;
     try {
@@ -176,7 +177,6 @@ async function boot() {
                 applySnapshot(await storage.read());
             }
         }
-        $('#boot-screen').hidden = true;
         $('#welcome').hidden = true;
         $('#workspace').hidden = false;
         status(readyLabel);
@@ -185,15 +185,17 @@ async function boot() {
             if (activeDate !== today() && !$('#edit-dialog').open && !replacing) render();
         });
     } catch (e) {
-        $('#boot-screen').hidden = true;
+        $('#workspace').hidden = true;
         $('#welcome').hidden = false;
         $('#pair-form').hidden = local;
-        $('#pair-art').src = new URL('./startup-train-tea-revised.webp?v=2.1.1', import.meta.url);
+        const pairArt = $('#pair-art'), picture = $('#boot-screen').dataset.image;
+        if (picture && !pairArt.src) pairArt.src = picture;
         $('#welcome-error').textContent = local
             ? '暂时无法打开本机存储。请允许此站点保存数据后重试。'
             : (e.status === 401 ? e.message + '。请使用有效的一次性设备链接。' : '暂时无法连接工作台，请重试。');
         $('#pair-retry').hidden = !local && e.status === 401;
     } finally {
+        await window.workbenchBoot.finish();
         booting = false;
         pairButton.disabled = $('#pair-retry').disabled = false;
     }
@@ -1229,6 +1231,7 @@ $('#edit-dialog').addEventListener('cancel', event => {
 });
 $('#edit-close').addEventListener('click', () => $('#edit-dialog').close());
 $('#pair-retry').addEventListener('click', boot);
+$('#pair-art').addEventListener('error', event => { event.currentTarget.hidden = true; });
 $('#retry-save').addEventListener('click', save);
 $('#save-draft').addEventListener('click', download);
 $('#load-cloud').addEventListener('click', loadSaved);
@@ -1239,7 +1242,6 @@ if (local) {
     $('#devices').classList.add('wb-local-mode');
     $('#connection').classList.add('wb-local-status');
     $('#load-cloud').textContent = reloadSavedLabel;
-    $('#boot-message').textContent = '正在打开本机工作台…';
     $('#pair-retry').textContent = '重试打开';
 }
 $('#devices').addEventListener('click', () => $(local ? '#local-mode-dialog' : '#device-dialog').showModal());

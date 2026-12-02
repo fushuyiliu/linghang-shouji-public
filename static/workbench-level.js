@@ -23,11 +23,11 @@ export function MiniLevelBadge(state) {
     return `<div class="wb-mini-level" data-holographic="${state.holographic}">
         <svg class="wb-level-arrow" viewBox="0 0 24 34" shape-rendering="crispEdges" aria-hidden="true">
           <defs>
-            <linearGradient id="${id}-gold" x2="0%" y2="100%"><stop stop-color="#FDE047"/><stop offset="1" stop-color="#F59E0B"/></linearGradient>
-            <linearGradient id="${id}-violet" x2="0%" y2="100%"><stop stop-color="#8B5CF6"/><stop offset="1" stop-color="#6D28D9"/></linearGradient>
+            <linearGradient id="${id}-gold" x2="0%" y2="100%"><stop stop-color="var(--wb-cartridge-light, var(--star-cartridge-light-05))"/><stop offset="1" stop-color="var(--wb-cartridge-accent, var(--star-cartridge-accent-02))"/></linearGradient>
+            <linearGradient id="${id}-violet" x2="0%" y2="100%"><stop stop-color="var(--wb-cartridge-light, var(--star-cartridge-light-06))"/><stop offset="1" stop-color="var(--wb-cartridge-accent, var(--star-cartridge-accent-03))"/></linearGradient>
           </defs>
-          <path d="${arrow}" transform="translate(0 11)" fill="url(#${id}-violet)" stroke="#422176"/>
-          <path d="${arrow}" fill="url(#${id}-gold)" stroke="#533059"/>
+          <path d="${arrow}" transform="translate(0 11)" fill="url(#${id}-violet)" stroke="var(--wb-cartridge-accent, var(--star-cartridge-accent-04))"/>
+          <path d="${arrow}" fill="url(#${id}-gold)" stroke="var(--wb-cartridge-accent, var(--star-cartridge-accent-05))"/>
         </svg>
         <div class="wb-mini-level-copy">
           <div><strong>LV.${state.level}</strong><span class="wb-mini-exp">${state.exp}/70 EXP</span></div>
@@ -86,9 +86,9 @@ function renderDigits(id, level) {
           const path = `${id}-digit-${index}`;
           return `<g class="wb-level-digit" transform="translate(${index * (digitWidth + digitGap) - center} ${offsets[index] * pixelSize - digitHeight / 2})">
             <defs><path id="${path}" d="${digitPaths[digit]}"/><clipPath id="${path}-clip"><use href="#${path}"/></clipPath></defs>
-            <use href="#${path}" fill="#fff" stroke="#fff" stroke-width="${stickerStroke}"/>
+            <use href="#${path}" fill="var(--star-art-01)" stroke="var(--star-art-01)" stroke-width="${stickerStroke}"/>
             <use class="wb-level-digit-outline" href="#${path}" stroke-width="2.6"/>
-            <use href="#${path}" fill="#201736"/>
+            <use href="#${path}" fill="var(--wb-cartridge-outline, var(--star-cartridge-outline-04))"/>
             <g clip-path="url(#${path}-clip)">
               <path class="wb-level-liquid" d="M0 29h4v-1h4v-1h4v1h4v-1h4v37H0Z" fill="url(#${id}-liquid)"/>
               <rect class="wb-level-foil" x="-8" y="-5" width="36" height="38" fill="url(#${id}-foil)"/>
@@ -105,31 +105,31 @@ function cartridgeArt(level) {
     return `<svg class="wb-cartridge-art" viewBox="0 0 100 82" aria-hidden="true" focusable="false">
       <defs>
         <linearGradient id="${id}-shell" x2="0%" y2="100%">
-          <stop class="wb-shell-top" stop-color="#726882"/><stop offset=".52" stop-color="#2d253d"/>
-          <stop class="wb-shell-bottom" offset="1" stop-color="#50475f"/>
+          <stop class="wb-shell-top" stop-color="var(--wb-cartridge-accent, var(--star-cartridge-accent-06))"/><stop offset=".52" stop-color="var(--wb-cartridge-outline, var(--star-cartridge-outline-05))"/>
+          <stop class="wb-shell-bottom" offset="1" stop-color="var(--wb-cartridge-accent, var(--star-cartridge-accent-07))"/>
         </linearGradient>
-        <linearGradient id="${id}-pins" x2="0%" y2="100%"><stop stop-color="#fff0be"/><stop offset="1" stop-color="#aa7b50"/></linearGradient>
+        <linearGradient id="${id}-pins" x2="0%" y2="100%"><stop stop-color="var(--wb-cartridge-light, var(--star-cartridge-light-07))"/><stop offset="1" stop-color="var(--wb-cartridge-accent, var(--star-cartridge-accent-08))"/></linearGradient>
         <linearGradient id="${id}-liquid" gradientUnits="userSpaceOnUse" x1="0" y1="27" x2="0" y2="57">
-          <stop class="wb-liquid-top" stop-color="#fff1b6"/><stop class="wb-liquid-middle" offset=".46" stop-color="#fbd575"/><stop offset="1" stop-color="#ef9e67"/>
+          <stop class="wb-liquid-top" stop-color="var(--wb-cartridge-light, var(--star-cartridge-light-08))"/><stop class="wb-liquid-middle" offset=".46" stop-color="var(--wb-cartridge-light, var(--star-cartridge-light-09))"/><stop offset="1" stop-color="var(--wb-cartridge-light, var(--star-cartridge-light-10))"/>
         </linearGradient>
         <linearGradient id="${id}-foil" x2="30%" y2="100%">
-          <stop stop-color="#d6faff"/><stop offset=".26" stop-color="#8ce6ff"/><stop offset=".50" stop-color="#efdeff"/>
-          <stop offset=".73" stop-color="#aaa0fa"/><stop offset="1" stop-color="#ffbde9"/>
+          <stop stop-color="var(--wb-cartridge-light, var(--star-cartridge-light-11))"/><stop offset=".26" stop-color="var(--wb-cartridge-light, var(--star-cartridge-light-12))"/><stop offset=".50" stop-color="var(--wb-cartridge-light, var(--star-cartridge-light-13))"/>
+          <stop offset=".73" stop-color="var(--wb-cartridge-light, var(--star-cartridge-light-14))"/><stop offset="1" stop-color="var(--wb-cartridge-light, var(--star-cartridge-light-15))"/>
         </linearGradient>
       </defs>
-      <path class="wb-cartridge-body" d="${shell}" fill="url(#${id}-shell)" stroke="#241932" stroke-width="2"/>
-      <path d="M20 8h60v13H20Z" fill="#332739" stroke="#22192d"/>
+      <path class="wb-cartridge-body" d="${shell}" fill="url(#${id}-shell)" stroke="var(--wb-cartridge-outline, var(--star-cartridge-outline-06))" stroke-width="2"/>
+      <path d="M20 8h60v13H20Z" fill="var(--wb-cartridge-outline, var(--star-cartridge-outline-07))" stroke="var(--wb-cartridge-outline, var(--star-cartridge-outline-08))"/>
       <g fill="url(#${id}-pins)" shape-rendering="crispEdges">
         ${Array.from({length: 10}, (_, i) => `<path d="M${22 + i * 6} 12l1-2h2l1 2v8h-4Z"/>`).join('')}
       </g>
-      <path d="M9 19l11 8h60l11-8M10 64l10 7h60l10-7M17 76v-3h11v3m44 0v-3h11v3" fill="none" stroke="#9385a6" stroke-opacity=".65"/>
-      <path d="M21 28h58l6 6v28l-5 5H20l-5-5V34Z" fill="#201830" stroke="#161025" stroke-width="2"/>
-      <path d="M21 32h58l4 4v24l-4 4H21l-4-4V36Z" fill="#322447" stroke="#514061"/>
+      <path d="M9 19l11 8h60l11-8M10 64l10 7h60l10-7M17 76v-3h11v3m44 0v-3h11v3" fill="none" stroke="var(--wb-cartridge-accent, var(--star-cartridge-accent-09))" stroke-opacity=".65"/>
+      <path d="M21 28h58l6 6v28l-5 5H20l-5-5V34Z" fill="var(--wb-cartridge-outline, var(--star-cartridge-outline-09))" stroke="var(--wb-cartridge-outline, var(--star-cartridge-outline-10))" stroke-width="2"/>
+      <path d="M21 32h58l4 4v24l-4 4H21l-4-4V36Z" fill="var(--wb-cartridge-outline, var(--star-cartridge-outline-11))" stroke="var(--wb-cartridge-accent, var(--star-cartridge-accent-10))"/>
       <path class="wb-cartridge-lamp wb-cartridge-lamp--cyan" d="M9 23v10l4 4v18M91 61l-4 5-5 2"/>
       <path class="wb-cartridge-lamp wb-cartridge-lamp--rose" d="M91 23v10l-4 4v18M9 61l4 5 5 2"/>
-      <path d="M44 72v-4h2v3h2m3-3 1 4h2l1-4" fill="none" stroke="#c9b8dd" stroke-width="1" shape-rendering="crispEdges"/>
+      <path d="M44 72v-4h2v3h2m3-3 1 4h2l1-4" fill="none" stroke="var(--wb-cartridge-light, var(--star-cartridge-light-16))" stroke-width="1" shape-rendering="crispEdges"/>
       ${renderDigits(id, level)}
-      <g class="wb-cartridge-sparks" fill="#eeae55" shape-rendering="crispEdges">
+      <g class="wb-cartridge-sparks" fill="var(--wb-cartridge-light, var(--star-cartridge-light-17))" shape-rendering="crispEdges">
         <path d="${sparkPath}" transform="translate(6 12)"/><path d="${sparkPath}" transform="translate(94 49)"/>
         <path d="${sparkPath}" transform="translate(76 79) scale(.75)"/>
       </g>
@@ -164,7 +164,7 @@ export function updatePixelLevelCartridge(cartridge, state, levelUp) {
     cartridge.insertAdjacentHTML('beforeend', `<span class="wb-level-burst" aria-hidden="true">
         <svg viewBox="0 0 100 82">
           <path class="wb-level-ring" d="M27 7h46l20 20v28L73 75H27L7 55V27Z"/>
-          <g class="wb-level-burst-sparks" shape-rendering="crispEdges" fill="#ffe6fb">
+          <g class="wb-level-burst-sparks" shape-rendering="crispEdges" fill="var(--wb-cartridge-light, var(--star-cartridge-light-18))">
             <path d="${sparkPath}" transform="translate(10 15)"/><path d="${sparkPath}" transform="translate(86 12)"/>
             <path d="${sparkPath}" transform="translate(95 61)"/><path d="${sparkPath}" transform="translate(15 69)"/>
           </g>

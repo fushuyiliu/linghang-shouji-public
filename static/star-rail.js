@@ -31,14 +31,14 @@ export function citySilhouette(prefix = 'sr') {
     return `<svg class="wb-card-atmosphere" viewBox="0 0 600 90" preserveAspectRatio="none" aria-hidden="true" focusable="false">
         <defs>
             <linearGradient id="${city}" gradientUnits="userSpaceOnUse" x1="0" y1="90" x2="0" y2="0">
-                <stop offset="0%" stop-color="#9E8DF2" stop-opacity=".34"/>
-                <stop offset="48%" stop-color="#9E8DF2" stop-opacity=".25"/>
-                <stop offset="76%" stop-color="#B7A8FA" stop-opacity=".14"/>
-                <stop offset="100%" stop-color="#B7A8FA" stop-opacity="0"/>
+                <stop offset="0%" stop-color="var(--wb-city-shadow)" stop-opacity=".34"/>
+                <stop offset="48%" stop-color="var(--wb-city-shadow)" stop-opacity=".25"/>
+                <stop offset="76%" stop-color="var(--wb-city-glow)" stop-opacity=".14"/>
+                <stop offset="100%" stop-color="var(--wb-city-glow)" stop-opacity="0"/>
             </linearGradient>
             <linearGradient id="${beam}" gradientUnits="userSpaceOnUse" x1="115" y1="90" x2="204" y2="0">
-                <stop offset="0%" stop-color="#B7A8FA" stop-opacity=".22"/>
-                <stop offset="100%" stop-color="#B7A8FA" stop-opacity="0"/>
+                <stop offset="0%" stop-color="var(--wb-city-glow)" stop-opacity=".22"/>
+                <stop offset="100%" stop-color="var(--wb-city-glow)" stop-opacity="0"/>
             </linearGradient>
         </defs>
         <polygon points="74,90 146,0 220,0 148,90" fill="url(#${beam})"/>

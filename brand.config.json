@@ -1,0 +1,15 @@
+{
+  "$schema": "./brand.config.schema.json",
+  "appName": "领航手记",
+  "workspaceSubtitle": "我的个人工作台",
+  "icon": "static/brand/default/icon.png",
+  "syncTopLeftLogo": true,
+  "topLeftLogo": null,
+  "loadingSplash": {
+    "image": "static/brand/default/splash.webp",
+    "message": "正在准备你的工作台…",
+    "delayMs": 300,
+    "minVisibleMs": 450
+  },
+  "theme": "star-rail"
+}

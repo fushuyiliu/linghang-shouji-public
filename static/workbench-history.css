@@ -8,16 +8,16 @@
 .wb-history-bar {
   flex: none;
   padding: 16px 20px 13px;
-  border-bottom: 1px solid #e2d6f2;
-  background: #fff;
+  border-bottom: 1px solid var(--wb-line, var(--star-line-10));
+  background: var(--wb-surface, var(--star-surface-01));
 }
 .wb-history-bar .dialog-head { margin: 0 0 10px }
 .wb-history-filters { display: flex; gap: 7px }
 .wb-history-filters button.sr-button { min-height: 32px; padding-block: 4px }
 .wb-history-filters button.sr-button[aria-pressed="true"] {
-  border-color: #6741a1;
-  background: #6741a1;
-  color: #fff;
+  border-color: var(--wb-accent, var(--star-accent-12));
+  background: var(--wb-accent, var(--star-accent-12));
+  color: var(--wb-on-accent, var(--star-on-accent-02));
 }
 #history-error { margin-bottom: 0 }
 .wb-history-list { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 14px 20px 20px }
@@ -25,26 +25,26 @@
 .wb-history-detail {
   margin-top: 14px; max-height: clamp(165px, 36dvh, 305px);
   overflow-y: auto; padding: 11px;
-  border: 1px solid #dfd0f0; border-radius: 10px; background: #fff;
+  border: 1px solid var(--wb-line, var(--star-line-11)); border-radius: 10px; background: var(--wb-surface, var(--star-surface-01));
 }
-.wb-history-detail:focus-visible { outline: 2px solid #8751b6; outline-offset: 1px }
+.wb-history-detail:focus-visible { outline: 2px solid var(--wb-focus, var(--star-focus-02)); outline-offset: 1px }
 .wb-history-head {
   display: flex; flex-wrap: wrap; gap: 4px 8px; align-items: center;
-  padding-bottom: 7px; border-bottom: 1px dashed #e3d6f1;
+  padding-bottom: 7px; border-bottom: 1px dashed var(--wb-line, var(--star-line-12));
 }
-.wb-history-head time { color: #4b335f; font-size: 13px; font-weight: 700; font-variant-numeric: tabular-nums }
+.wb-history-head time { color: var(--wb-accent-ink, var(--star-accent-ink-14)); font-size: 13px; font-weight: 700; font-variant-numeric: tabular-nums }
 .wb-history-head .sr-button { margin-inline-start: auto }
 .wb-history-badge .sr-badge { white-space: nowrap }
-.wb-history-badge[data-kind="ontime"] .sr-badge { color: #ffe5a3; background: #542e84 }
-.wb-history-badge[data-kind="pending"] .sr-badge { color: #7b4425; background: #faeee6 }
-.wb-history-badge[data-kind="makeup"] .sr-badge { color: #5b4372; background: #eee6f7 }
-.wb-history-badge[data-kind="in-progress"] .sr-badge { color: #48417e; background: #ece8fc }
-#history-calendar .sr-calendar-dots[data-kind="in-progress"] i { background: #8a79c3 }
+.wb-history-badge[data-kind="ontime"] .sr-badge { color: var(--wb-on-accent, var(--star-on-accent-03)); background: var(--wb-accent, var(--star-accent-13)) }
+.wb-history-badge[data-kind="pending"] .sr-badge { color: var(--wb-subtle-ink, var(--star-subtle-ink-08)); background: var(--wb-well, var(--star-well-20)) }
+.wb-history-badge[data-kind="makeup"] .sr-badge { color: var(--wb-subtle-ink, var(--star-subtle-ink-09)); background: var(--wb-well, var(--star-well-21)) }
+.wb-history-badge[data-kind="in-progress"] .sr-badge { color: var(--wb-subtle-ink, var(--star-subtle-ink-10)); background: var(--wb-meter-track, var(--star-meter-track-01)) }
+#history-calendar .sr-calendar-dots[data-kind="in-progress"] i { background: var(--wb-meter-highlight, var(--star-meter-highlight-01)) }
 .wb-history-head button.sr-button { min-height: 32px; padding-block: 4px }
 .wb-history-tasks { display: grid; gap: 2px; margin: 4px 0 0; padding: 0; list-style: none }
 .wb-history-task { display: flex; align-items: flex-start; gap: 8px; padding: 7px 5px; border-radius: 6px }
 .wb-history-task:has(input:enabled) { cursor: pointer }
-.wb-history-task:has(input:enabled):hover { background: #f4eafb }
+.wb-history-task:has(input:enabled):hover { background: var(--wb-input, var(--star-input-03)) }
 .sr-dialog .wb-history-task input.wb-history-check {
   display: grid;
   place-content: center;
@@ -54,20 +54,20 @@
   margin: 3px 0 0;
   padding: 0;
   appearance: none;
-  border: 1px solid #a181ba;
+  border: 1px solid var(--wb-strong-line, var(--star-strong-line-06));
   border-radius: 50%;
-  background: #fcf9ff;
+  background: var(--wb-input, var(--star-input-04));
 }
-.sr-dialog .wb-history-task input.wb-history-check:checked { border-color: #654097; background: #654097 }
-.wb-history-check:checked::after { content: '✓'; color: #fff; font-size: 13px; line-height: 1 }
+.sr-dialog .wb-history-task input.wb-history-check:checked { border-color: var(--wb-accent, var(--star-accent-14)); background: var(--wb-accent, var(--star-accent-14)) }
+.wb-history-check:checked::after { content: '✓'; color: var(--wb-on-accent, var(--star-on-accent-02)); font-size: 13px; line-height: 1 }
 .sr-dialog .wb-history-task[data-state="makeup"] input.wb-history-check:checked {
-  border-color: #987eae;
-  background: #e9dff3;
+  border-color: var(--wb-strong-line, var(--star-strong-line-07));
+  background: var(--wb-well, var(--star-well-22));
 }
-.wb-history-task[data-state="makeup"] .wb-history-check:checked::after { color: #614977 }
-.wb-history-task[data-state="makeup"] .wb-task-text { color: #66546f; text-decoration: line-through; text-decoration-color: #a58caf }
-.wb-history-made-up { flex: none; padding: 0 5px; border-radius: 4px; background: #f0e7f7; color: #654a79; font-size: 11px }
-.wb-history-check:focus-visible { outline: 2px solid #7b48bd; outline-offset: 2px }
+.wb-history-task[data-state="makeup"] .wb-history-check:checked::after { color: var(--wb-accent-ink, var(--star-accent-ink-15)) }
+.wb-history-task[data-state="makeup"] .wb-task-text { color: var(--wb-accent-ink, var(--star-accent-ink-16)); text-decoration: line-through; text-decoration-color: var(--wb-strong-line, var(--star-strong-line-08)) }
+.wb-history-made-up { flex: none; padding: 0 5px; border-radius: 4px; background: var(--wb-well, var(--star-well-23)); color: var(--wb-subtle-ink, var(--star-subtle-ink-11)); font-size: 11px }
+.wb-history-check:focus-visible { outline: 2px solid var(--wb-focus, var(--star-focus-01)); outline-offset: 2px }
 @media (max-width: 639px) {
   #history-dialog.sr-dialog { max-height: 88dvh }
   .wb-history-bar { padding-inline: 13px }

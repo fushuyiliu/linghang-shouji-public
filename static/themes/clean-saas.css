@@ -1,0 +1,34 @@
+/* {"themeColor":"#F6F7FB","backgroundColor":"#F6F7FB"} */
+@import "/static/themes/preset-base.css";
+
+:root[data-theme="clean-saas"] {
+  --wb-canvas: #f6f7fb;
+  --wb-sidebar: #fff;
+  --wb-sidebar-active: #eef2fa;
+  --wb-sidebar-active-ink: var(--wb-accent);
+  --sr-ink: #1e293b;
+  --sr-muted: #536174;
+  --wb-surface: #fff;
+  --wb-well: #edf0f5;
+  --wb-input: #fbfcfe;
+  --wb-line: #e2e7ef;
+  --wb-strong-line: #727f91;
+  --wb-focus: #526780;
+  --wb-shadow-color: #273d5c11;
+  --wb-card-radius: 13px;
+  --wb-banner-background: #ecf0f7;
+  --wb-accent: #2563eb;
+  --wb-primary-fill: var(--wb-accent);
+  --wb-on-accent: #fff;
+  --wb-key-ink: var(--wb-accent);
+  --wb-calendar-done: #526780;
+  --wb-cartridge-accent: #627286;
+  --wb-cartridge-light: #e0e7f0;
+  --wb-cartridge-outline: #263647;
+  --wb-dialog-scrim: #26344b65;
+}
+
+:root[data-theme="clean-saas"] :is(.wb-mini-exp, .wb-exp-streak, .wb-counter small, .wb-finance-note, .wb-finance-budget) {
+  font-size: .82rem;
+  color: var(--sr-muted);
+}

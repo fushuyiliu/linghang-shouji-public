@@ -1,38 +1,41 @@
 .sr-date-field { position: relative; display: block }
 .sr-date-field::after {
-  content: '▦'; position: absolute; inset: auto 12px 9px auto; color: #79559d; pointer-events: none;
+  content: '▦'; position: absolute; inset: auto 12px 9px auto; color: var(--wb-accent-ink, var(--star-accent-ink-17)); pointer-events: none;
 }
 .sr-date-field input[data-star-rail-date] {
   display: block; width: 100%; margin-top: 5px; padding: 8px 34px 8px 11px;
-  border: 1px solid #cdb7e8; border-radius: 10px; background: #fcf8ff; color: #342447;
-  box-shadow: inset 0 0 0 2px #eee3fa; cursor: pointer; font-variant-numeric: tabular-nums;
+  border: 1px solid var(--wb-line, var(--star-line-04)); border-radius: 10px; background: var(--wb-input, var(--star-input-05)); color: var(--wb-accent-ink, var(--star-accent-ink-01));
+  box-shadow: inset 0 0 0 2px var(--wb-shadow-color, var(--star-shadow-color-05)); cursor: pointer; font-variant-numeric: tabular-nums;
 }
-.sr-date-field input[data-star-rail-date]:focus-visible { outline: 2px solid #8751b6; outline-offset: 2px }
+.sr-date-field input[data-star-rail-date]:focus-visible { outline: 2px solid var(--wb-focus, var(--star-focus-02)); outline-offset: 2px }
 .sr-date-field input[data-star-rail-date]:disabled { cursor: default; opacity: .55 }
-.sr-calendar { position: relative; margin: 5px 3px; color: #2e203d }
+.sr-calendar { position: relative; margin: 5px 3px; color: var(--wb-accent-ink, var(--star-accent-ink-18)) }
 .sr-calendar-frame {
-  overflow: hidden; border: 1px solid #fefdff; border-radius: 13px;
-  background: #f4eef9; box-shadow: 0 0 0 1px #cebbdf, 0 6px 16px #5130701c;
+  overflow: hidden; border: 1px solid var(--wb-line, var(--star-line-13)); border-radius: 13px;
+  background: var(--wb-well, var(--star-well-24)); box-shadow: 0 0 0 1px var(--wb-shadow-color, var(--star-shadow-color-06)), 0 6px 16px var(--wb-shadow-color, var(--star-shadow-color-07));
 }
 .sr-calendar-hero {
   position: relative; isolation: isolate; display: grid; min-height: 100px; align-content: center; gap: 1px;
-  padding: 13px 19px 15px; color: #fff;
-  background: linear-gradient(123deg, #2e1a47 16%, #9f1239 60%, #be123c 81%, #d9468f);
+  padding: 13px 19px 15px; color: var(--wb-banner-ink);
+  background: var(--wb-calendar-banner);
 }
-.sr-calendar-hero small { color: #f4dfe9; font-size: 14px }
+.sr-calendar-hero small { color: var(--wb-calendar-muted); font-size: 14px }
 .sr-calendar-hero strong { font-size: clamp(23px, 5vw, 33px); font-weight: 750; line-height: 1.22 }
 .sr-calendar-orbit { position: absolute; inset: 0; width: 100%; height: 100%; z-index: -1 }
+.sr-calendar-orbit, .sr-calendar-checker, .sr-calendar-star, .sr-calendar-cross {
+  visibility: var(--wb-calendar-decoration);
+}
 .sr-calendar-checker {
   position: absolute; inset: auto 8px 10px auto; width: 47px; height: 12px; opacity: .22;
-  background: conic-gradient(#ffd9a4 25%, transparent 0 50%, #ffd9a4 0 75%, transparent 0) 0 / 8px 8px;
+  background: conic-gradient(var(--wb-well, var(--star-well-25)) 25%, transparent 0 50%, var(--wb-well, var(--star-well-25)) 0 75%, transparent 0) 0 / 8px 8px;
   mask-image: linear-gradient(90deg, transparent, black);
 }
 .sr-calendar-star {
-  position: absolute; top: -8px; right: -8px; width: 23px; height: 23px; color: #f59e0b;
-  filter: drop-shadow(0 0 5px #ffc778ad); pointer-events: none;
+  position: absolute; top: -8px; right: -8px; width: 23px; height: 23px; color: var(--wb-accent-ink, var(--star-accent-ink-19));
+  filter: drop-shadow(0 0 5px var(--wb-shadow-color, var(--star-shadow-color-08))); pointer-events: none;
 }
-.sr-calendar-cross { position: absolute; bottom: -9px; left: -5px; color: #ec4899; font: 700 21px/1 sans-serif; pointer-events: none }
-.sr-calendar-body { position: relative; isolation: isolate; padding: 9px 13px 13px; background: linear-gradient(155deg,#fdfaff,#f0e9fa) }
+.sr-calendar-cross { position: absolute; bottom: -9px; left: -5px; color: var(--wb-calendar-cross); font: 700 21px/1 sans-serif; pointer-events: none }
+.sr-calendar-body { position: relative; isolation: isolate; padding: 9px 13px 13px; background: linear-gradient(155deg,var(--wb-surface, var(--star-surface-03)),var(--wb-well, var(--star-well-26))) }
 .sr-calendar-body .wb-card-atmosphere { position: absolute; inset: auto 0 0; width: 100%; height: 57px; z-index: -1; opacity: .62; pointer-events: none }
 .sr-calendar-nav { display: grid; grid-template-columns: auto 1fr auto; gap: 7px; align-items: center; margin-bottom: 7px }
 .sr-calendar-nav button.sr-button { min-height: 33px; padding: 3px 8px; font-weight: 660 }
@@ -42,30 +45,30 @@
   display: grid; grid-template-columns: repeat(7,minmax(0,1fr)); justify-items: center; row-gap: 2px;
   font-variant-numeric: tabular-nums;
 }
-.sr-calendar-weekday { padding: 2px 0 5px; color: #604966; font-size: 12px; font-weight: 650 }
+.sr-calendar-weekday { padding: 2px 0 5px; color: var(--wb-subtle-ink, var(--star-subtle-ink-12)); font-size: 12px; font-weight: 650 }
 .sr-calendar-body button.sr-calendar-day {
   display: flex; align-items: center; flex-direction: column; justify-content: center; width: 100%; min-width: 0;
-  padding: 1px; min-height: 39px; border: 0; border-radius: 7px; background: transparent; color: #30233e;
+  padding: 1px; min-height: 39px; border: 0; border-radius: 7px; background: transparent; color: var(--wb-accent-ink, var(--star-accent-ink-20));
   font-size: 14px; line-height: 1;
 }
-.sr-calendar-body button.sr-calendar-day:hover { background: #ece0f3 }
-.sr-calendar-body button.sr-calendar-day[data-outside="true"] { opacity: .3 }
+.sr-calendar-body button.sr-calendar-day:hover { background: var(--wb-well, var(--star-well-27)) }
+.sr-calendar-body button.sr-calendar-day[data-outside="true"] { opacity: var(--wb-calendar-outside-opacity); }
 .sr-calendar-number {
   display: grid; place-items: center; position: relative; width: 28px; height: 28px; border-radius: 50%;
 }
-.sr-calendar-day[aria-current="date"] .sr-calendar-number { box-shadow: inset 0 0 0 1px #ac85bd }
+.sr-calendar-day[aria-current="date"] .sr-calendar-number { box-shadow: inset 0 0 0 1px var(--wb-shadow-color, var(--star-shadow-color-09)) }
 .sr-calendar-day[aria-pressed="true"] .sr-calendar-number {
-  color: #fff; background: linear-gradient(135deg,#8b1236,#c22868);
-  box-shadow: 0 0 0 1px #facc15, 0 2px 7px #ad296264;
+  color: var(--wb-on-accent, var(--star-on-accent-02)); background: var(--wb-calendar-selection);
+  box-shadow: 0 0 0 1px var(--wb-shadow-color, var(--star-shadow-color-10)), 0 2px 7px var(--wb-shadow-color, var(--star-shadow-color-11));
 }
 .sr-calendar-day[aria-pressed="true"] .sr-calendar-number::after {
-  content: ''; position: absolute; inset: 5px -4px; border: 1px solid #d5a548b0; border-radius: 50%;
+  content: ''; position: absolute; inset: 5px -4px; border: 1px solid var(--wb-strong-line, var(--star-strong-line-09)); border-radius: 50%;
   transform: rotate(-37deg); pointer-events: none;
 }
 .sr-calendar-dots { display: flex; align-items: center; justify-content: center; gap: 2px; height: 6px; margin-top: 2px }
-.sr-calendar-dots i { width: 4px; height: 4px; border-radius: 50%; background: #c05c78 }
-.sr-calendar-dots[data-kind="ontime"] i { background: #facc15; box-shadow: 0 0 0 1px #946c2780 }
-.sr-calendar-dots[data-kind="makeup"] i { background: #a18ac6 }
+.sr-calendar-dots i { width: 4px; height: 4px; border-radius: 50%; background: var(--wb-accent, var(--star-accent-15)) }
+.sr-calendar-dots[data-kind="ontime"] i { background: var(--wb-calendar-done, var(--star-accent-16)); box-shadow: 0 0 0 1px var(--wb-shadow-color, var(--star-shadow-color-12)) }
+.sr-calendar-dots[data-kind="makeup"] i { background: var(--wb-calendar-makeup, var(--star-accent-17)) }
 .sr-calendar-dots[data-muted] { opacity: .2 }
 .sr-calendar-jump { display: grid; grid-template-columns: 1fr 1fr auto; gap: 8px; align-items: end; padding: 5px 1px 16px }
 .sr-calendar-jump .sr-field { margin-top: 4px; font-size: 13px }
@@ -77,7 +80,7 @@ dialog.sr-date-dialog.sr-dialog[aria-labelledby] {
 .sr-date-actions { display: flex; justify-content: flex-end; flex-wrap: wrap; gap: 6px; margin-top: 12px }
 .sr-date-actions button.sr-button { min-height: 35px; padding: 5px 12px }
 .sr-date-actions [data-date-action="clear"] { margin-inline-end: auto }
-.sr-date-error { margin: 8px 4px 0; color: #961743; font-size: 13px }
+.sr-date-error { margin: 8px 4px 0; color: var(--wb-danger-ink, var(--star-danger-ink-04)); font-size: 13px }
 @media (max-width: 639px) {
   .sr-calendar-hero { min-height: 80px; padding-block: 11px }
   .sr-calendar-body { padding-inline: 8px }

@@ -1,0 +1,20 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "领航手记品牌配置",
+  "type": "object",
+  "properties": {
+    "theme": {
+      "type": "string",
+      "default": "star-rail",
+      "anyOf": [
+        {
+          "enum": ["star-rail", "cream-forest", "clean-saas", "pink-journal", "dark-dashboard"]
+        },
+        {
+          "pattern": "^[a-z][a-z0-9-]*$",
+          "description": "自定义主题文件名，不带 .css 后缀。需存在同名样式文件。"
+        }
+      ]
+    }
+  }
+}
