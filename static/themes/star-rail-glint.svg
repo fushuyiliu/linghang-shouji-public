@@ -1,4 +1,9 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">
-  <defs><radialGradient id="gold"><stop stop-color="#fef9c3"/><stop offset=".44" stop-color="#fde047"/><stop offset="1" stop-color="#facc15"/></radialGradient></defs>
-  <path d="M12 0Q13.7 10.2 24 12Q13.7 13.7 12 24Q10.3 13.7 0 12Q10.3 10.2 12 0Z" fill="url(#gold)"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" shape-rendering="geometricPrecision">
+  <defs>
+    <radialGradient id="halo"><stop stop-color="#fef08a" stop-opacity=".55"/><stop offset="1" stop-color="#fde047" stop-opacity="0"/></radialGradient>
+    <radialGradient id="gold"><stop stop-color="#fff"/><stop offset=".45" stop-color="#fef08a"/><stop offset="1" stop-color="#facc15" stop-opacity=".42"/></radialGradient>
+  </defs>
+  <circle cx="12" cy="12" r="10" fill="url(#halo)"/>
+  <path d="M12 0C12.5 9.8 13.2 11.1 24 12C13.2 12.9 12.5 14.2 12 24C11.5 14.2 10.8 12.9 0 12C10.8 11.1 11.5 9.8 12 0Z" fill="url(#gold)"/>
+  <circle cx="12" cy="12" r="1.35" fill="#fff"/>
 </svg>

@@ -3,8 +3,8 @@
     <linearGradient id="far" x2="0" y2="1"><stop stop-color="#c4b5fd" stop-opacity=".12"/><stop offset="1" stop-color="#c4b5fd" stop-opacity=".24"/></linearGradient>
     <linearGradient id="near" x2="0" y2="1"><stop stop-color="#7c5ce6" stop-opacity=".13"/><stop offset="1" stop-color="#7c5ce6" stop-opacity=".32"/></linearGradient>
     <linearGradient id="prism">
-      <stop stop-color="#bae6fd" stop-opacity="0"/><stop offset=".27" stop-color="#a5f3fc" stop-opacity=".24"/>
-      <stop offset=".55" stop-color="#f9a8d4" stop-opacity=".21"/><stop offset=".8" stop-color="#c4b5fd" stop-opacity=".17"/>
+      <stop stop-color="#bae6fd" stop-opacity="0"/><stop offset=".27" stop-color="#7dd3fc" stop-opacity=".30"/>
+      <stop offset=".55" stop-color="#f9a8d4" stop-opacity=".26"/><stop offset=".8" stop-color="#c4b5fd" stop-opacity=".22"/>
       <stop offset="1" stop-color="#c4b5fd" stop-opacity="0"/>
     </linearGradient>
     <linearGradient id="height" x2="0" y2="1"><stop stop-color="#fff" stop-opacity="0"/>

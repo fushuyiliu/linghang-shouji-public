@@ -1,11 +1,13 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 12" preserveAspectRatio="none">
-  <path d="M0 3H1200M0 8H1200" stroke="#6d28d9" stroke-opacity=".35"/>
-  <path d="M0 5h28v2H0m42-2h115v2H42m142-2h78v2h-78m521-2h190v2H705" fill="#5532a8" opacity=".65"/>
-  <g fill="#5532a8">
-    <path d="M25 0h4v4h-4zm8 0h4v4h-4zm-4 4h4v4h-4zm8 0h4v4h-4zm-12 4h4v4h-4zm8 0h4v4h-4z"/>
-    <path d="M226 0h4v4h-4zm8 0h4v4h-4zm-4 4h4v4h-4zm8 0h4v4h-4zm-12 4h4v4h-4zm8 0h4v4h-4z"/>
-    <path d="M1069 0h4v4h-4zm8 0h4v4h-4zm-4 4h4v4h-4zm8 0h4v4h-4zm-12 4h4v4h-4zm8 0h4v4h-4z"/>
-  </g>
-  <path fill="#38bdf8" d="M1120 4h17v3h-17z"/><path fill="white" d="M1142 4h14v3h-14z"/>
-  <path fill="#fb7185" d="M1161 4h16v3h-16z"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 116 12">
+  <defs>
+    <pattern id="checker" width="6" height="6" patternUnits="userSpaceOnUse">
+      <path fill="#fff" d="M0 0h6v6H0z"/>
+      <path fill="#3b1d82" d="M0 0h3v3H0zm3 3h3v3H3z"/>
+      <path fill="#a78bfa" d="M3 0h3v3H3z"/>
+    </pattern>
+  </defs>
+  <path fill="url(#checker)" shape-rendering="crispEdges" d="M0 3h15v6H0z"/>
+  <rect x="21" y="4.5" width="34" height="3" rx="1" fill="#38bdf8"/>
+  <rect x="60" y="4.5" width="20" height="3" rx="1" fill="#fff"/>
+  <rect x="85" y="4.5" width="29" height="3" rx="1" fill="#fb7185"/>
 </svg>
