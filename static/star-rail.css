@@ -276,6 +276,8 @@ dialog.sr-dialog[aria-labelledby] {
 #edit-error { color: var(--wb-danger-ink, var(--star-danger-ink-02)) }
 
 @media (max-width: 800px) {
+  :root { --wb-top-safe-area: env(safe-area-inset-top, 0px); }
+  :root[data-native-android] { --wb-top-safe-area: 0px; }
   .wb-shell { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto auto 1fr }
   .sr-layout .wb-side { display: contents }
   .wb-brand { margin: 0 16px 10px; padding-top: 12px }
@@ -286,7 +288,7 @@ dialog.sr-dialog[aria-labelledby] {
     align-self: start;
     z-index: 40;
     min-width: 0;
-    padding-top: env(safe-area-inset-top, 0px);
+    padding-top: var(--wb-top-safe-area);
     background: var(--wb-sidebar);
     backdrop-filter: blur(12px);
     border-bottom: 1px solid var(--wb-sidebar-line);
@@ -303,7 +305,7 @@ dialog.sr-dialog[aria-labelledby] {
   .wb-nav-bar::after {
     position: absolute;
     z-index: 1;
-    inset: env(safe-area-inset-top, 0px) 0 0;
+    inset: var(--wb-top-safe-area) 0 0;
     pointer-events: none;
     background:
       linear-gradient(to right, var(--wb-nav-edge-left, transparent), transparent) left / 20px 100% no-repeat,

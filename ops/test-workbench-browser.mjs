@@ -510,6 +510,43 @@ async function sampleWorkflow(page, fullCrud = false) {
     return roundTrip(page, {...backup, legacyItems: oldNotes});
 }
 
+async function verifyStickyNavInsets(browser, url) {
+    for (const native of [false, true]) {
+        const {page, context, verify} = await newPage(browser, mobile, true);
+        try {
+            const cdp = await context.newCDPSession(page);
+            if (native) {
+                const userAgent = await page.evaluate(() => navigator.userAgent);
+                await cdp.send('Emulation.setUserAgentOverride', {userAgent: userAgent + ' NavigatorBackup/1'});
+            }
+            for (const [width, inset] of [[320, 0], [360, 24], [390, 38], [430, 59]]) {
+                await page.setViewportSize({width, height: 844});
+                await cdp.send('Emulation.setSafeAreaInsetsOverride', {insets: {top: inset, topMax: inset}});
+                await open(page, url);
+                const nav = page.locator('.wb-nav-bar');
+                const geometry = await nav.evaluate(bar => {
+                    document.querySelector('.wb-main').style.minHeight = '1600px';
+                    window.scrollTo(0, 700);
+                    return {
+                        top: bar.getBoundingClientRect().top,
+                        padding: parseFloat(getComputedStyle(bar).paddingTop),
+                        touchHeight: bar.querySelector('button').getBoundingClientRect().height,
+                        coversPage: bar.contains(document.elementFromPoint(innerWidth / 2, 1)),
+                    };
+                });
+                assert.equal(geometry.top, 0);
+                assert.equal(geometry.padding, native ? 0 : inset);
+                assert(geometry.touchHeight >= 42);
+                assert(geometry.coversPage);
+            }
+            verify();
+        } finally {
+            await context.close();
+        }
+    }
+    console.log('Sticky navigation: 320–430px, browser safe area retained, native WebView inset applied once');
+}
+
 async function verifyPwa(browser, url, viewport) {
     const client = await newPage(browser, viewport, true);
     const {page, context} = client;
@@ -556,6 +593,7 @@ const chromeOptions = {executablePath: process.env.WORKBENCH_CHROMIUM || undefin
 try {
     browser = await chromium.launch(chromeOptions);
     host = await staticHost();
+    await verifyStickyNavInsets(browser, host.url);
     const localDesktop = await verifyPwa(browser, host.url, desktop);
     const localMobile = await verifyPwa(browser, host.url, mobile);
     await localMobile.context.close();

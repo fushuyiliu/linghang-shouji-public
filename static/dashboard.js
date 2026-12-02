@@ -20,6 +20,9 @@ let data = null, version = 0, legacy = [], legacyRevision = 0;
 let saving = false, dirty = false, conflicted = false, replacing = false;
 let booting = false, refreshing = false, refreshAgain = false, activeDate = today();
 const viewKey = 'navigator-workbench-view';
+// The Android shell already reserves system-bar and cutout space around its WebView.
+const nativeAndroid = navigator.userAgent.includes('NavigatorBackup/1');
+document.documentElement.toggleAttribute('data-native-android', nativeAndroid);
 let current = sessionStorage.getItem(viewKey) || 'overview';
 const timetableViews = new Map();
 const financeViews = new Map();
@@ -59,7 +62,7 @@ function download() {
         exportedAt: new Date().toISOString(), dashboard: data, legacyItems: legacy,
     });
     const filename = '个人工作台备份-' + today() + '.json';
-    if (navigator.userAgent.includes('NavigatorBackup/1')) {
+    if (nativeAndroid) {
         if (window.prompt('navigator-workbench-backup', content) !== 'picker') {
             error('无法打开系统保存窗口，请重试。');
         }
