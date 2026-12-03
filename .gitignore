@@ -58,3 +58,6 @@ dist-private/
 /static/brand/local/
 /static/themes/local/
 .workbench.lock
+/.local/
+/dist-apk/
+/.tmp-lan-verification-*/

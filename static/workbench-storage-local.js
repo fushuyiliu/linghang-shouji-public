@@ -1,7 +1,8 @@
+import {emptyDashboard, stampChanges} from './workbench-lan-sync.js';
 import {defaultBudgetCents, defaultCategories} from './workbench-planning.js';
 import {validateDashboard, validateExpense, validateLegacyItems} from './workbench-backup.js';
 
-export function openLocalStorage(newId) {
+export function openLocalStorage(newId, lan = false) {
     // Distinguish projects hosted under sibling paths on the same Pages origin.
     const scope = new URL('.', location.href).pathname;
     const name = 'navigator-workbench:' + scope;
@@ -40,6 +41,12 @@ export function openLocalStorage(newId) {
                 try {
                     result = update ? update(snapshot) : snapshot;
                     if (update && result !== snapshot) {
+                        if (lan && !result.lan) {
+                            const previous = snapshot.lan ?? {};
+                            const clock = {...previous.clock};
+                            stampChanges(snapshot.dashboard.data ?? emptyDashboard, result.dashboard.data, clock, Date.now());
+                            result.lan = {...previous, clock};
+                        }
                         records.put(result, key);
                         changed = true;
                     }
@@ -106,6 +113,20 @@ export function openLocalStorage(newId) {
 
     return {
         mode: 'local', start, read: () => transact(), save, appendExpense,
+        async acceptSync(expectedVersion, serverId, response, canApply) {
+            let accepted = false;
+            await transact(snapshot => {
+                if (snapshot.dashboard.version !== expectedVersion || !canApply()) return snapshot;
+                accepted = true;
+                if (snapshot.lan?.serverId === serverId && !Object.keys(snapshot.lan.clock).length &&
+                    JSON.stringify(snapshot.dashboard.data) === JSON.stringify(response.data)) return snapshot;
+                const revision = snapshot.items.revision + 1;
+                return {dashboard: {data: response.data, version: revision},
+                    items: {...snapshot.items, revision},
+                    lan: {serverId, base: response.data, serverVersion: response.version, clock: {}}};
+            });
+            return accepted;
+        },
         subscribe(refresh) {
             if ('BroadcastChannel' in globalThis) {
                 channel = new BroadcastChannel(name);

@@ -48,7 +48,7 @@ def setup(root):
     os.chmod(access, 0o600)
 
 
-def create_app(root, secure_cookie=False, *, legacy_archive=False, workbench=False):
+def create_app(root, secure_cookie=False, *, legacy_archive=False, workbench=False, lan_sync=False):
     setup(root)
     store = Store(root)
     credentials = json.loads((store.root/'credentials.json').read_text('utf-8'))
@@ -67,6 +67,9 @@ def create_app(root, secure_cookie=False, *, legacy_archive=False, workbench=Fal
     if workbench:
         app.extensions['workbench'] = Workbench(store, account)
         install_workbench(app, app.extensions['workbench'], secure_cookie)
+        if lan_sync:
+            from lan_sync import install_lan_sync
+            install_lan_sync(app, app.extensions["workbench"])
 
     def data():
         value = request.get_json(silent=True)
@@ -77,7 +80,10 @@ def create_app(root, secure_cookie=False, *, legacy_archive=False, workbench=Fal
     @app.before_request
     def authorize():
         if workbench and request.endpoint not in ('index', 'manifest', 'service_worker', 'static', 'health'):
-            if request.blueprint != 'workbench':
+            if request.blueprint == 'lan_sync':
+                return
+            if request.blueprint != 'workbench' and not (
+                    lan_sync and request.endpoint in ('workbench_lan_pair', 'workbench_lan_qr', 'workbench_lan_snapshots', 'workbench_lan_rollback')):
                 abort(404, '此入口已停用')
         if not legacy_archive and (request.path in retired or request.path.startswith(retired_prefixes)
                                    or request.endpoint == 'source_visibility'):
@@ -143,6 +149,8 @@ def create_app(root, secure_cookie=False, *, legacy_archive=False, workbench=Fal
                 link = ('<a class="login-filing" href="https://beian.miit.gov.cn/" target="_blank" '
                         f'rel="noopener noreferrer">{escape(filing)}</a>')
                 html = html.replace('<!-- workbench-filing -->', link, 1)
+            if lan_sync:
+                html = html.replace('<!-- workbench-lan-sync -->', '<meta name="workbench-lan-host" content="enabled">')
             return html
         return send_from_directory(app.static_folder, 'workbench.html' if workbench else 'index.html')
 

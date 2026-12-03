@@ -6,6 +6,7 @@
   <meta name="theme-color" content="{{brand.themeColor}}">
   <meta name="workbench-storage" content="server">
   <!-- workbench-device-origin -->
+  <!-- workbench-lan-sync -->
   <title>{{brand.appName}} · {{brand.workspaceSubtitle}}</title>
   <link rel="manifest" href="/manifest.webmanifest">
   <link rel="icon" href="{{brand.favicon}}">
@@ -183,6 +184,27 @@
       <button id="copy-invite" class="sr-button sr-button--secondary" type="button" hidden>复制链接</button>
       <button id="create-invite" class="sr-button sr-button--primary" type="button">生成链接</button>
     </div>
+    <button type="button" class="sr-button" id="create-lan-pair" hidden>手机同 Wi-Fi 配对二维码</button>
+  </dialog>
+  <dialog id="lan-desktop-dialog" class="sr-dialog" aria-labelledby="lan-desktop-title">
+    <div class="dialog-head"><h2 id="lan-desktop-title">手机同 Wi-Fi 配对</h2><button type="button" class="sr-button" data-close="lan-desktop-dialog">关闭</button></div>
+    <p>在安卓应用中扫描二维码，或复制配对码到手机。配对码仅发给自己的设备。</p>
+    <img id="lan-desktop-qr" width="240" height="240" alt="局域网配对二维码">
+    <label>配对码<textarea id="lan-desktop-code" readonly rows="3"></textarea></label>
+    <button type="button" id="lan-desktop-copy" class="sr-button">复制配对码</button>
+    <label>同步前快照<select id="lan-snapshots"></select></label>
+    <button type="button" id="lan-rollback" class="sr-button" disabled>恢复所选快照</button>
+    <p id="lan-desktop-message" role="status"></p>
+  </dialog>
+  <dialog id="lan-mobile-dialog" class="sr-dialog" aria-labelledby="lan-mobile-title">
+    <div class="dialog-head"><h2 id="lan-mobile-title">连接电脑</h2><button type="button" class="sr-button" data-close="lan-mobile-dialog">关闭</button></div>
+    <form id="lan-mobile-form">
+      <label>粘贴电脑生成的配对码<textarea id="lan-mobile-code" required rows="3"></textarea></label>
+      <button type="submit" class="sr-button sr-button--primary">保存配对</button>
+      <button type="button" id="lan-scan" class="sr-button" hidden>扫码</button>
+      <button type="button" id="lan-unpair" class="sr-button">解除配对</button>
+      <p id="lan-mobile-message" role="status"></p>
+    </form>
   </dialog>
   <dialog id="local-mode-dialog" class="sr-dialog" aria-labelledby="local-mode-title">
     <div class="dialog-head"><h2 id="local-mode-title">本机模式</h2><button type="button" class="sr-button sr-button--ghost" data-close="local-mode-dialog" autofocus>关闭</button></div>

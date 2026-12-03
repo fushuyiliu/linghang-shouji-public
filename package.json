@@ -5,7 +5,8 @@
   "type": "module",
   "scripts": {
     "build:static": "node ops/build-workbench-static.mjs",
-    "test:workbench": "node ops/test-workbench-browser.mjs"
+    "test:workbench": "node ops/test-workbench-browser.mjs",
+    "test:lan-sync": "node ops/test-lan-sync.mjs"
   },
   "devDependencies": {
     "playwright": "^1.65.1"

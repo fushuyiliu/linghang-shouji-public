@@ -13,7 +13,9 @@ import {createWorkbenchStorage, newId as uid} from './workbench-storage.js';
 
 const $ = selector => document.querySelector(selector);
 const storage = createWorkbenchStorage($('meta[name="workbench-storage"]')?.content);
-const local = storage.mode === 'local';
+const lan = storage.mode === 'local-lan-sync';
+const local = storage.mode === 'local' || lan;
+const lanHost = Boolean($('meta[name="workbench-lan-host"]'));
 const shift=(date,n)=>{const [y,m,d]=date.split('-').map(Number),v=new Date(y,m-1,d+n);return `${v.getFullYear()}-${String(v.getMonth()+1).padStart(2,'0')}-${String(v.getDate()).padStart(2,'0')}`};
 const diff=(a,b)=>{const cv=x=>{let [y,m,d]=x.split('-').map(Number);return Date.UTC(y,m-1,d)};return Math.round((cv(a)-cv(b))/86400000)};
 let data = null, version = 0, legacy = [], legacyRevision = 0;
@@ -53,6 +55,7 @@ function notice(message) {
     $('#workspace-notice').hidden = !message;
 }
 function status(message) {
+    if (lan) return setLanStatus(storage.syncState);
     const element = $('#connection');
     if (element.textContent !== message) element.textContent = message;
     const badge = $('#footer-status');
@@ -195,7 +198,7 @@ async function boot() {
         render();
         storage.subscribe(refresh, () => {
             if (activeDate !== today() && !$('#edit-dialog').open && !replacing) render();
-        });
+        }, {canApply: canRefresh, status: setLanStatus, offerPair, scanCode: enableLanScanner});
     } catch (e) {
         $('#workspace').hidden = true;
         $('#welcome').hidden = false;
@@ -1270,7 +1273,109 @@ if (local) {
     $('#load-cloud').textContent = reloadSavedLabel;
     $('#pair-retry').textContent = '重试打开';
 }
-$('#devices').addEventListener('click', () => $(local ? '#local-mode-dialog' : '#device-dialog').showModal());
+function setLanStatus(state) {
+    const [label, detail] = {
+        local: ['LOCAL', '本机'], offline: ['OFFLINE', '离线 · 点击同步'],
+        syncing: ['SYNCING', '合并中'], synced: ['SYNCED', '已同步'],
+    }[state];
+    $('#connection').textContent = detail;
+    const badge = $('#footer-status');
+    badge.dataset.state = state === 'syncing' ? 'pending' : state;
+    badge.textContent = label;
+}
+
+function enableLanScanner(scan) {
+    const button = $('#lan-scan');
+    button.hidden = false;
+    button.addEventListener('click', async () => {
+        try {
+            const code = await scan();
+            if (code) offerPair(code);
+        } catch {
+            $('#lan-mobile-message').textContent = '扫码未完成，也可以粘贴配对码。';
+        }
+    });
+}
+
+function offerPair(code) {
+    $('#lan-mobile-code').value = code;
+    $('#lan-mobile-message').textContent = '';
+    if (!$('#lan-mobile-dialog').open) $('#lan-mobile-dialog').showModal();
+}
+
+if (lan) {
+    $('#devices').textContent = '局域网同步';
+    for (const id of ['connection', 'footer-status']) {
+        const source = $('#' + id);
+        const button = document.createElement('button');
+        for (const {name, value} of source.attributes) {
+            if (name !== 'role') button.setAttribute(name, value);
+        }
+        button.type = 'button';
+        button.title = '立即同步';
+        button.addEventListener('click', () => storage.paired ? storage.sync() : offerPair(''));
+        source.replaceWith(button);
+    }
+    $('#lan-mobile-form').addEventListener('submit', event => {
+        event.preventDefault();
+        try {
+            storage.setPair($('#lan-mobile-code').value);
+            $('#lan-mobile-dialog').close();
+        } catch {
+            $('#lan-mobile-message').textContent = '配对码无效，请从电脑重新复制。';
+        }
+    });
+    $('#lan-unpair').addEventListener('click', () => {
+        storage.unpair();
+        $('#lan-mobile-code').value = '';
+        $('#lan-mobile-dialog').close();
+    });
+}
+if (lanHost) {
+    $('#create-lan-pair').hidden = false;
+    $('#create-lan-pair').addEventListener('click', async () => {
+        try {
+            $('#lan-desktop-code').value = JSON.stringify(await storage.lanPair());
+            $('#lan-desktop-qr').src = '/api/workbench/lan-pair/qr';
+            await loadLanSnapshots();
+            $('#lan-desktop-message').textContent = '';
+            $('#lan-desktop-dialog').showModal();
+        } catch {
+            $('#device-message').textContent = '无法读取局域网配对码。';
+        }
+    });
+    $('#lan-desktop-copy').addEventListener('click', async () => {
+        const code = $('#lan-desktop-code');
+        code.select();
+        try {
+            if (navigator.clipboard) await navigator.clipboard.writeText(code.value);
+            else if (!document.execCommand('copy')) throw Error();
+            $('#lan-desktop-message').textContent = '已复制配对码。';
+        } catch {
+            $('#lan-desktop-message').textContent = '已选中配对码，请手动复制。';
+        }
+    });
+    async function loadLanSnapshots() {
+        const {revisions} = await storage.lanSnapshots();
+        $('#lan-snapshots').replaceChildren(...revisions.map(revision => new Option('版本 ' + revision, revision)));
+        $('#lan-rollback').disabled = !revisions.length;
+    }
+    $('#lan-rollback').addEventListener('click', async () => {
+        if (!confirm('恢复选中的同步前快照？')) return;
+        try {
+            await storage.lanRollback(Number($('#lan-snapshots').value));
+            await refresh();
+            await loadLanSnapshots();
+            $('#lan-desktop-message').textContent = '已恢复快照。';
+        } catch {
+            $('#lan-desktop-message').textContent = '暂无可恢复的同步快照。';
+        }
+    });
+}
+$('#devices').addEventListener('click', () => {
+    if (lan) offerPair('');
+    else $(local ? '#local-mode-dialog' : '#device-dialog').showModal();
+});
 document.querySelectorAll('[data-close]').forEach(b=>b.addEventListener('click',()=>$('#'+b.dataset.close).close()));
 $('#local-mode-backup').addEventListener('click', () => {
     $('#local-mode-dialog').close();

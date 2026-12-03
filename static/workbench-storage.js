@@ -1,3 +1,4 @@
+import {enableLanSync} from './workbench-lan-sync.js';
 import {openLocalStorage} from './workbench-storage-local.js';
 
 export function newId() {
@@ -35,6 +36,9 @@ function serverStorage() {
         read: () => request('dashboard?include=items'),
         save: payload => request('dashboard', 'PUT', payload),
         appendExpense: payload => request('expenses', 'POST', payload),
+        lanPair: () => request('lan-pair'),
+        lanSnapshots: () => request('lan-snapshots'),
+        lanRollback: revision => request('lan-rollback', 'POST', {revision}),
         invite: () => request('invite', 'POST', {}),
         logout: () => request('logout', 'POST', {}),
         subscribe(refresh, tick) {
@@ -60,5 +64,6 @@ function serverStorage() {
 }
 
 export function createWorkbenchStorage(mode) {
+    if (mode === 'local-lan-sync') return enableLanSync(openLocalStorage(newId, true));
     return mode === 'local' ? openLocalStorage(newId) : serverStorage();
 }

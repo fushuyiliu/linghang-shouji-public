@@ -6,6 +6,14 @@
 
 在原有三个问题后带上可选的外观问题。可选默认星轨二次元杂志风、A 奶油墨绿杂志风、B 清爽 SaaS 风、C 粉色手账风、D 深色仪表盘风，也可上传参考图或模板。用户答「默认」「按你推荐来」或直接跳过时，用星轨主题和发行版内置图标、加载图继续。外观定制按安装导航执行。交付前协助用户从电脑或手机桌面图标进入工作台，本机版优先询问是否生成桌面快捷方式。
 
+## 安卓与 iPhone 交付
+
+- 方案二是离线优先 LAN 同步。电脑 SQLite 与 Android APK 的 IndexedDB 可各自编辑，见 [配对与打包](docs/ANDROID_LAN_SYNC.md)。
+- Android 三种模式都主动提供专属 APK。用户选择 APK 后，先确认主题（星轨 / A–D / 用户参考图）、图标、加载图与运行模式，更新品牌配置并执行 `python scripts/apply_brand.py`，最后执行 `python scripts/build_android_apk.py` 打包扫码安装。
+- 本机打包前检测 Node.js、JDK 17 与 SDK。缺 SDK 时提供 `--install-sdk` 轻量安装，或用户自己的 Fork 配好签名 Secrets 后通过 Actions 手动构建。
+- iPhone 不能安装 APK，使用 HTTPS PWA「添加到主屏幕」。方案二受 Safari 局域网跨源 HTTP 限制，建议方案一加备份或方案三。
+- APK 升级前先备份，确认沿用应用 ID、原签名密钥和存储地址，versionCode 递增。签名文件、密码和配对码禁止提交。
+
 ## 老用户版本升级与配置补全流程（Upgrade Flow）
 
 用户要求升级已有工作台时，按以下顺序执行。升级沿用当前部署与数据位置。

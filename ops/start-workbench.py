@@ -4,6 +4,7 @@ import hashlib
 import ipaddress
 import json
 import os
+import re
 from pathlib import Path
 import secrets
 import socket
@@ -48,7 +49,7 @@ def bootstrap():
     digest = hashlib.sha256(requirements.read_bytes()).hexdigest()
     stamp = VENV / 'workbench-requirements.sha256'
     ready = stamp.exists() and stamp.read_text(encoding='ascii').strip() == digest
-    if not ready or subprocess.run([str(python), '-c', 'import flask, waitress, PIL']).returncode:
+    if not ready or subprocess.run([str(python), '-c', 'import flask, waitress, PIL, qrcode']).returncode:
         print('正在安装本地依赖…', flush=True)
         install = [str(python), '-m', 'pip', 'install', '--disable-pip-version-check', '--no-cache-dir',
                    '--retries', '1', '--timeout', '12', '-r', str(requirements)]
@@ -146,12 +147,12 @@ def serve():
 
 
 def serve_workbench(create_app, create_server, data, host, requested_port, phone_ip):
-    app = create_app(data, workbench=True)
+    app = create_app(data, workbench=True, lan_sync=host == '0.0.0.0')
     listener, port = listen(host, requested_port)
     with listener:
         instance = secrets.token_hex(16)
         app.config['WORKBENCH_LOCAL_INSTANCE'] = instance
-        server = create_server(app, sockets=[listener], threads=6, max_request_body_size=8 * 1024 * 1024,
+        server = create_server(app, sockets=[listener], threads=6, max_request_body_size=(16 if host == '0.0.0.0' else 8) * 1024 * 1024,
                                channel_timeout=150, expose_tracebacks=False)
         marker = data / INSTANCE_FILE
         temporary = data / '.workbench-instance-new.local.json'
@@ -161,10 +162,26 @@ def serve_workbench(create_app, create_server, data, host, requested_port, phone
         if port != requested_port:
             print(f'端口 {requested_port} 已占用，使用 {port}。', flush=True)
         print(f'电脑本机打开：{loopback}', flush=True)
+        def lan_urls():
+            ip = private_ipv4()
+            if not ip:
+                return []
+            urls = [f'http://{ip}:{port}']
+            hostname = socket.gethostname().split('.')[0].lower()
+            if re.fullmatch(r'[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?', hostname):
+                urls.append(f'http://{hostname}.local:{port}')
+            return urls
+        if host == '0.0.0.0':
+            app.config['WORKBENCH_LAN_URLS'] = lan_urls
         if phone_ip:
             phone = f'http://{phone_ip}:{port}'
             app.config['WORKBENCH_DEVICE_ORIGIN'] = phone
             print(f'同一 Wi-Fi 下手机打开：{phone}', flush=True)
+            from lan_sync import pair_link, print_qr
+            sync = app.extensions['workbench'].lan
+            payload = {'lanUrls': lan_urls(), 'syncToken': sync.token, 'serverId': sync.server_id}
+            print('手机 LAN 配对码：' + pair_link(payload), flush=True)
+            print_qr(pair_link(payload))
         elif host == '0.0.0.0':
             print('同一 Wi-Fi 下手机打开：未找到私有 IPv4，可在 .env 中填写 WORKBENCH_LAN_IP。', flush=True)
         else:

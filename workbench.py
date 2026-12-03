@@ -160,6 +160,30 @@ def valid_block(block):
     return False
 
 
+def validate_dashboard(data):
+    if not isinstance(data, dict):
+        abort(400, "Invalid dashboard")
+    if type(data.get('schema')) is not int or data['schema'] != 1 or not isinstance(data.get('days'), dict):
+        abort(400, '备份版本或内容不受支持，原数据未更改')
+    if not valid_entries(data.get('blocks'), lambda b:
+            b['id'] not in ('overview', 'admin', 'legacy') and not b['id'].startswith('manage:')
+            and valid_block(b)):
+        abort(400, '板块内容或标识无效，原数据未更改')
+    for date, day in data['days'].items():
+        if (not valid_date(date)
+                or not isinstance(day, dict) or not isinstance(day.get('tasks'), list)
+                or len(day['tasks']) != 3 or not all(isinstance(x, str) for x in day['tasks'])
+                or not isinstance(day.get('done'), list) or len(day['done']) != 3
+                or not all(type(x) is bool for x in day['done'])
+                or not isinstance(day.get('note'), str)):
+            abort(400, '每日记录格式无效，原数据未更改')
+        if 'makeupDone' in day:
+            makeup = day['makeupDone']
+            if not isinstance(makeup, list) or len(makeup) != 3 or not all(type(x) is bool for x in makeup):
+                abort(400, '历史补完格式无效，原数据未更改')
+    return encode_dashboard(data)
+
+
 class Workbench:
     def __init__(self, store, account):
         self.store = store
@@ -260,25 +284,7 @@ class Workbench:
     def save_dashboard(self, version, data, *, legacy_items=None, legacy_revision=None):
         if type(version) is not int or version < 0 or not isinstance(data, dict):
             abort(400, '数据格式或版本无效')
-        if type(data.get('schema')) is not int or data['schema'] != 1 or not isinstance(data.get('days'), dict):
-            abort(400, '备份版本或内容不受支持，原数据未更改')
-        if not valid_entries(data.get('blocks'), lambda b:
-                b['id'] not in ('overview', 'admin', 'legacy') and not b['id'].startswith('manage:')
-                and valid_block(b)):
-            abort(400, '板块内容或标识无效，原数据未更改')
-        for date, day in data['days'].items():
-            if (not valid_date(date)
-                    or not isinstance(day, dict) or not isinstance(day.get('tasks'), list)
-                    or len(day['tasks']) != 3 or not all(isinstance(x, str) for x in day['tasks'])
-                    or not isinstance(day.get('done'), list) or len(day['done']) != 3
-                    or not all(type(x) is bool for x in day['done'])
-                    or not isinstance(day.get('note'), str)):
-                abort(400, '每日记录格式无效，原数据未更改')
-            if 'makeupDone' in day:
-                makeup = day['makeupDone']
-                if not isinstance(makeup, list) or len(makeup) != 3 or not all(type(x) is bool for x in makeup):
-                    abort(400, '历史补完格式无效，原数据未更改')
-        raw = encode_dashboard(data)
+        raw = validate_dashboard(data)
         with self.store.db() as db:
             db.execute('BEGIN IMMEDIATE')
             row = db.execute('SELECT version FROM workbench_dashboard WHERE id=1').fetchone()
@@ -302,8 +308,9 @@ class Workbench:
             self.changed.notify_all()
         return result
 
-    @staticmethod
-    def _write_dashboard(db, raw, revision):
+    def _write_dashboard(self, db, raw, revision, *, track=True):
+        if track and getattr(self, "lan", None):
+            self.lan.track(db, json.loads(raw))
         db.execute('UPDATE workbench_state SET revision=?', (revision,))
         db.execute('''INSERT INTO workbench_dashboard VALUES (1,?,?)
             ON CONFLICT(id) DO UPDATE SET payload=excluded.payload,version=excluded.version''', (raw, revision))

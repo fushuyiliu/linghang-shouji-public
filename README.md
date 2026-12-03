@@ -43,7 +43,7 @@
 | 方式 | 适合谁 | 记录保存在 | 跨设备 |
 | --- | --- | --- | --- |
 | 浏览器本机版 | 手机单端、电脑单端 | 当前浏览器的站点数据库 | 用 JSON 备份迁移 |
-| 电脑本机服务 | 电脑单端、同 Wi-Fi 的电脑与手机 | 电脑上的 SQLite | 电脑开着服务，两端实时同步 |
+| 方案二 · 离线优先 LAN 同步 | 电脑与安卓 APK 可各自离线编辑 | 电脑 SQLite + 手机 IndexedDB | 同一 Wi-Fi 下自动双向合并 |
 | 云服务器 | 跨网络、全天候访问 | 云服务器上的 SQLite | HTTPS 设备绑定后实时同步 |
 
 ## 方式一 · 零安装的浏览器本机版
@@ -68,15 +68,11 @@ npm run build:static
 - **GitHub Pages** 在仓库 Settings → Pages 中选择 GitHub Actions，再到 Actions 手动运行「Deploy browser-only workbench to Pages」。若要在 `main` 更新时自动部署，在仓库的 Actions Variables 中添加 `WORKBENCH_PAGES=true`。公开仓库可用 GitHub Free，私有仓库的 Pages 可用性取决于计划。 [GitHub Pages 工作流文档](https://docs.github.com/en/pages/getting-started-with-github-pages/using-custom-workflows-with-github-pages)
 - **Cloudflare Pages / Vercel** 使用静态项目，构建命令填 `npm run build:static`，输出目录填 `dist`。 [Cloudflare Pages 文档](https://developers.cloudflare.com/pages/framework-guides/deploy-anything/) · [Vercel 构建配置文档](https://vercel.com/docs/deployments/configure-a-build)
 
-## 方式二 · 电脑一键启动，同 Wi-Fi 免费同步
+## 方式二 · 离线优先，同 Wi-Fi 双向合并
 
-- Windows 双击 `start.bat`。macOS / Linux 在仓库根目录运行 `sh ./start.sh`。
-- 第一次按终端提示打开「首次绑定电脑」链接。绑定成功后可以收藏普通的 `http://127.0.0.1:<端口>/` 地址。
-- 使用 Chrome、Edge 或 Chromium 绑定后，运行 `python scripts/create_app_shortcut.py` 生成桌面图标。工作台会在脚本选出的浏览器里打开，如果绑定时用的是另一个浏览器，可加 `--browser <可执行文件路径>`。双击图标进入独立窗口，并自动启动或复用本机服务。macOS 用已有 Pillow 的工作台解释器（`.venv/bin/python`）。如果系统无法生成快捷方式，可用浏览器的「安装应用」。
-- 手机和电脑连同一个 Wi-Fi。在电脑工作台点击「绑定设备 → 生成链接」，用手机浏览器打开该一次性链接。之后手机访问终端打印的局域网地址。
-- 保持电脑上的服务运行。终端启动的服务可以按 Ctrl+C 停止。由桌面图标拉起的服务在关闭应用窗口后仍会在后台运行。重新启动会使用原数据。端口或电脑 IP 改变后，请以新地址为准，必要时重新绑定。
+Windows 运行 `start.bat`，或在仓库根目录运行 `python ops/start-workbench.py`。电脑使用终端打印的本机入口，首次用私有链接绑定。手机安装按个人品牌编译的安卓 LAN APK，在电脑「绑定设备 → 手机同 Wi-Fi 配对二维码」扫码或粘贴配对码。两端可独立离线编辑，回到可信 Wi-Fi 且电脑服务在线时自动合并，无需手动导备份。
 
-默认监听 `0.0.0.0`。在可信 Wi-Fi 下使用，并仅允许操作系统防火墙的专用网络访问。若找不到或无法从手机打开局域网地址，可核对电脑的 Wi-Fi IPv4、访客网络的设备隔离和防火墙。需要指定 Wi-Fi 地址时，将 `.env.example` 复制为 `.env`，填写 `WORKBENCH_LAN_IP`。
+Android 三种模式都可先确认主题、图标和加载图，再打包并同 Wi-Fi 扫码安装。iPhone 走 HTTPS PWA「添加到主屏幕」，希望双端稳定同步时选云端方案。详见 [安卓打包与 LAN 配对](docs/ANDROID_LAN_SYNC.md)。
 
 ## 方式三 · 云服务器全天候同步
 
