@@ -187,10 +187,10 @@
   --wb-footer-synced: #15996c;
   --wb-footer-star: #f59e0b;
   --wb-footer-pixel: #9b82c6;
-  --wb-footer-plus: #f43f8e;
   --wb-footer-stripe: linear-gradient(#8653d3, #f43f8e);
   --wb-footer-waves-display: block;
 }
+:root[data-theme="star-rail"] .wb-footer-plus { display: none; }
 
 @media (width >= 640px) {
   :root[data-theme="star-rail"] .sr-layout .sr-banner.wb-hero {

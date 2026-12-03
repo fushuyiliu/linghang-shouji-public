@@ -408,6 +408,11 @@ dialog.sr-dialog[aria-labelledby] {
   border-radius: inherit;
   pointer-events: none;
 }
+.wb-footer-waves--compact { display: none }
+@media (width < 1024px) {
+  .wb-footer-waves--wide { display: none }
+  .wb-footer-waves--compact { display: var(--wb-footer-waves-display, none) }
+}
 .wb-footer-brand, .wb-footer-motto, .wb-footer-end { position: relative; z-index: 10 }
 .wb-footer-brand { display: flex; align-items: center; gap: 6px; color: var(--wb-footer-brand, var(--sr-ink)); font-weight: 700; overflow-wrap: anywhere }
 .wb-footer-motto { font-weight: 500 }
