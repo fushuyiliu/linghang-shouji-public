@@ -262,7 +262,7 @@ function goalStack(goals) {
         aside: goalCountdown(goal?.date, activeDate, diff),
         subheading: true,
     });
-    if (goals.length < 2) return `<section class="wb-goal-stack">${banner(goals[0])}</section>`;
+    if (goals.length < 2) return `<section class="wb-goal-stack${goals.length ? '' : ' wb-goal-stack--empty'}">${banner(goals[0])}</section>`;
     const hint = goalStackOpen ? '收起目标' : `1 / ${goals.length} · 点击展开`;
     return `<section class="wb-goal-stack wb-goal-stack--multi" data-goal-stack
         data-expanded="${goalStackOpen}" data-depth="${Math.min(goals.length, 3)}">

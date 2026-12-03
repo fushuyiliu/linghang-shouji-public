@@ -83,7 +83,7 @@ async function launchServer() {
         assert.notEqual(result.port, requested);
         const origin = 'http://127.0.0.1:' + result.port;
         const health = await fetch(origin + '/api/health').then(response => response.json());
-        assert.equal(health.version, '2.7.3');
+        assert.equal(health.version, '2.8.0');
         assert.equal(health.workbench_ready, true);
         assert.equal((await fetch(origin + '/api/workbench/dashboard')).status, 401);
         return {...result, child, origin};

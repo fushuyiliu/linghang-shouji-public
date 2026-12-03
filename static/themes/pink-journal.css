@@ -6,7 +6,7 @@
   --wb-sidebar: #fbe9ee;
   --wb-sidebar-active: #f3ccd8;
   --wb-sidebar-active-ink: #632f42;
-  --wb-heading-family: "PingFang SC", "Quicksand", "Nunito", "Hiragino Maru Gothic ProN", "YuanTi SC", sans-serif;
+  --wb-heading-family: "PingFang SC", "Quicksand", "Nunito", "YuanTi SC", var(--wb-cjk-sans);
   --sr-ink: #422d35;
   --sr-muted: #745662;
   --wb-surface: #fff;

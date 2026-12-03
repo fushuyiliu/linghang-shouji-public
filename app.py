@@ -174,7 +174,7 @@ def create_app(root, secure_cookie=False, *, legacy_archive=False, workbench=Fal
         with store.db() as db:
             if workbench:
                 db.execute('SELECT revision FROM workbench_state').fetchone()
-                response = jsonify(ok=True, service='wechat-hub', version='2.7.3', workbench_ready=True)
+                response = jsonify(ok=True, service='wechat-hub', version='2.8.0', workbench_ready=True)
                 instance = app.config.get('WORKBENCH_LOCAL_INSTANCE')
                 if instance and request.host.split(':', 1)[0] == '127.0.0.1':
                     response.headers['X-Workbench-Local-Instance'] = instance

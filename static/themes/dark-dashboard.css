@@ -37,3 +37,11 @@
 :root[data-theme="dark-dashboard"] :is(.sr-field, .sr-date-field) :is(input:not([type="checkbox"]), textarea, select) {
   border-color: #606b7d;
 }
+
+:root[data-theme="dark-dashboard"] .wb-footer-status::before {
+  background: var(--wb-footer-dot, #79c9ff);
+  box-shadow: 0 0 4px var(--wb-footer-dot, #79c9ff);
+}
+:root[data-theme="dark-dashboard"] .wb-footer-status[data-state="synced"] { --wb-footer-dot: #69e5a8; }
+:root[data-theme="dark-dashboard"] .wb-footer-status[data-state="offline"] { --wb-footer-dot: #ff9f77; }
+:root[data-theme="dark-dashboard"] .wb-footer-status[data-state="pending"] { --wb-footer-dot: #ffd66e; }

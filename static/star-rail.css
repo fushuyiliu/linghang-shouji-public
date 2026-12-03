@@ -1,10 +1,14 @@
+:root {
+  --wb-cjk-sans: "Microsoft YaHei", "PingFang SC", "Noto Sans CJK SC", "Noto Sans SC", sans-serif;
+}
+.wb-shell, .sr-dialog, #welcome { font-family: var(--wb-cjk-sans); }
+
 .wb-shell {
   min-height: 100svh;
   display: grid;
   grid-template-columns: 230px minmax(0, 1fr);
   background-color: var(--wb-canvas);
   color: var(--wb-accent-ink, var(--star-accent-ink-01));
-  font-family: "Microsoft YaHei UI", "PingFang SC", sans-serif;
 }
 .wb-shell [hidden], .wb-shell[hidden], .sr-dialog [hidden], #welcome [hidden] { display: none !important }
 
@@ -415,7 +419,7 @@ dialog.sr-dialog[aria-labelledby] {
 }
 .wb-footer-brand, .wb-footer-motto, .wb-footer-end { position: relative; z-index: 10 }
 .wb-footer-brand { display: flex; align-items: center; gap: 6px; color: var(--wb-footer-brand, var(--sr-ink)); font-weight: 700; overflow-wrap: anywhere }
-.wb-footer-motto { font-weight: 500 }
+.wb-footer-motto { font-weight: 400 }
 .wb-footer-motto-star { margin-inline-end: 6px; color: var(--wb-footer-star, var(--sr-muted)) }
 .wb-footer-end { display: flex; align-items: center; justify-self: end; gap: 10px }
 .wb-footer-status {

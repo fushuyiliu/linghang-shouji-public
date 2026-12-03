@@ -30,7 +30,7 @@
 
 写下每天的三件主线任务和心得，完成主线给像素卡带充能。星轨日历可以回看每日记录和补打卡。目标冲刺、日程、习惯、单双周课表、看板和账本可以按需添加、排序和管理。总览可快速填写日期、类别、内容与金额，进入账本后可通过绯红星轨月历按日查看账目。
 
-**当前版本 2.7.3**。记账页合并月消费概览，窄屏日历完整展示常见金额。总览保留「快速记账」。[记账改版说明](docs/workbench-ledger-calendar.md)
+**当前版本 2.8.0**。支持离线优先 LAN 同步与定制 Android APK。记账页合并月消费概览，窄屏日历完整展示常见金额。总览保留「快速记账」。[记账改版说明](docs/workbench-ledger-calendar.md)
 
 <img src="docs/screenshots/ledger-desktop.png" alt="领航手记 2.7.1 桌面记账" width="640">
 <img src="docs/screenshots/ledger-mobile.png" alt="领航手记 2.7.1 手机记账" width="200">
