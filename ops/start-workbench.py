@@ -99,7 +99,8 @@ def listen(host, requested_port):
             listener.bind((host, port))
         except OSError as error:
             listener.close()
-            if error.errno not in (errno.EADDRINUSE, 10013, 10048):
+            # On Windows Python may translate WSAEACCES to EACCES in errno.
+            if error.errno != errno.EADDRINUSE and getattr(error, 'winerror', None) not in (10013, 10048):
                 raise
         else:
             return listener, port

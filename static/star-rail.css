@@ -342,6 +342,7 @@ dialog.sr-dialog[aria-labelledby] {
   mask-image: linear-gradient(to top, rgba(0, 0, 0, 1) 0%, rgba(0, 0, 0, 0) 85%);
 }
 
+.wb-hero-comet { display: none }
 .wb-hero-orbits, .wb-hero-pixels {
   visibility: var(--wb-orbit-visibility);
   position: absolute;

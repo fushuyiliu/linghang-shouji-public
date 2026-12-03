@@ -89,6 +89,7 @@ export function StarRailBanner({title, kicker = '', description = '', aside = ''
             <path d="M-110 161C101 186 282-65 527 22c92 33 162 116 255 134M-110 173C101 198 282-53 527 34c92 33 162 116 255 134M381 179C488 102 620 81 756 94"
                 fill="none" stroke="white" stroke-opacity=".18" stroke-width=".8" vector-effect="non-scaling-stroke"/>
         </svg>
+        <span class="wb-hero-comet" aria-hidden="true"></span>
         <span class="wb-hero-pixels" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span>
         <svg class="wb-watermark" viewBox="0 0 520 96" preserveAspectRatio="xMidYMax slice" aria-hidden="true" focusable="false">
             <path d="M0 78H520 M16 76h83l42-25h86l35 25h104l49-30h94 M0 90H520 M22 65h67l45-28h99l38 26h85l52-32h111"
