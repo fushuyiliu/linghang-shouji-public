@@ -120,7 +120,8 @@
   touch-action: manipulation;
 }
 @media (pointer: coarse) {
-  :is([data-goal-toggle], .wb-reflection-toggle):active { filter: brightness(.94) }
+  [data-goal-toggle]:active { opacity: .94 }
+  .wb-reflection-toggle:active { filter: brightness(.94) }
 }
 
 .sr-badge {

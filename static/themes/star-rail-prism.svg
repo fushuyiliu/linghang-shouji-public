@@ -17,7 +17,8 @@
       <stop offset=".82" stop-color="#67e8f9" stop-opacity=".92"/>
       <stop offset="1" stop-color="#bae6fd" stop-opacity=".1"/>
     </linearGradient>
-    <filter id="blur" x="-.3" y="-.5" width="1.6" height="2"><feGaussianBlur stdDeviation="6"/></filter>
+    <path id="prism-halo-1" d="M136 185C245 219 290 100 389 84S514 28 606-39"/>
+    <path id="prism-halo-2" d="M516 188C576 171 633 169 703 114S792 49 872 37"/>
     <linearGradient id="fade">
       <stop stop-color="#fff" stop-opacity="0"/><stop offset=".22" stop-color="#fff"/>
       <stop offset=".79" stop-color="#fff"/><stop offset="1" stop-color="#fff" stop-opacity="0"/>
@@ -28,9 +29,17 @@
   </defs>
   <g mask="url(#edges)">
     <g fill="none" stroke-linecap="round">
-      <path d="M136 185C245 219 290 100 389 84S514 28 606-39" stroke="url(#ribbon)" stroke-width="43" opacity=".68" filter="url(#blur)"/>
+      <use href="#prism-halo-1" stroke="url(#ribbon)" stroke-width="63" opacity=".07"/>
+      <use href="#prism-halo-1" stroke="url(#ribbon)" stroke-width="54" opacity=".12"/>
+      <use href="#prism-halo-1" stroke="url(#ribbon)" stroke-width="44" opacity=".21"/>
+      <use href="#prism-halo-1" stroke="url(#ribbon)" stroke-width="35" opacity=".27"/>
+      <use href="#prism-halo-1" stroke="url(#ribbon)" stroke-width="27" opacity=".23"/>
       <path d="M130 192C244 207 303 98 397 87S507 29 611-39 M184 170C259 169 305 103 393 86S517 19 584-26" stroke="url(#ribbon)" stroke-width="11" opacity=".74"/>
-      <path d="M516 188C576 171 633 169 703 114S792 49 872 37" stroke="url(#ribbon)" stroke-width="16" opacity=".55" filter="url(#blur)"/>
+      <use href="#prism-halo-2" stroke="url(#ribbon)" stroke-width="34" opacity=".06"/>
+      <use href="#prism-halo-2" stroke="url(#ribbon)" stroke-width="26" opacity=".10"/>
+      <use href="#prism-halo-2" stroke="url(#ribbon)" stroke-width="19" opacity=".17"/>
+      <use href="#prism-halo-2" stroke="url(#ribbon)" stroke-width="13" opacity=".20"/>
+      <use href="#prism-halo-2" stroke="url(#ribbon)" stroke-width="8" opacity=".16"/>
       <path d="M185 185C288 179 329 111 413 94S531 29 603-32" stroke="url(#cyan-edge)" stroke-width="8"/>
       <path d="M205 187C298 173 339 110 419 97S533 35 608-29" stroke="url(#cyan-edge)" stroke-width="2"/>
       <path d="M480 187C538 175 585 155 630 121S681 72 722 63" stroke="url(#ribbon)" stroke-width="10" opacity=".66"/>
