@@ -6,6 +6,9 @@
       <stop offset=".72" stop-color="#ffeab7" stop-opacity=".9"/>
       <stop offset="1" stop-color="#fff" stop-opacity=".98"/>
     </linearGradient>
+    <filter id="tail-glow" x="-20%" y="-40%" width="140%" height="180%">
+      <feGaussianBlur stdDeviation="2.2"/>
+    </filter>
     <radialGradient id="outer">
       <stop stop-color="#fff4ce" stop-opacity=".65"/>
       <stop offset=".28" stop-color="#fef08a" stop-opacity=".33"/>
@@ -29,12 +32,9 @@
     </radialGradient>
     <path id="taper" d="M8 106 C73 100 132 76 175 43 C137 85 80 105 8 106Z"/>
   </defs>
-  <!-- Low-opacity gradient strokes soften the tail without a filter pass. -->
+  <!-- The tail alone gets blur. Its sharp edge shares the same taper. -->
   <g>
-    <use href="#taper" fill="none" stroke="url(#tail)" stroke-width="14" stroke-linejoin="round" opacity=".08"/>
-    <use href="#taper" fill="none" stroke="url(#tail)" stroke-width="10" stroke-linejoin="round" opacity=".14"/>
-    <use href="#taper" fill="none" stroke="url(#tail)" stroke-width="6" stroke-linejoin="round" opacity=".24"/>
-    <use href="#taper" fill="none" stroke="url(#tail)" stroke-width="3" stroke-linejoin="round" opacity=".34"/>
+    <use href="#taper" fill="url(#tail)" stroke="url(#tail)" stroke-width="5" filter="url(#tail-glow)" opacity=".72"/>
     <use href="#taper" fill="url(#tail)"/>
     <path d="M44 103 Q118 89 175 43" fill="none" stroke="url(#tail)" stroke-width="1.2"/>
   </g>
