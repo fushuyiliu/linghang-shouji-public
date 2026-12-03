@@ -86,12 +86,47 @@
       </div>
       <div id="content"></div>
       <footer class="wb-orbit-footer">
-        <svg class="wb-footer-waves wb-footer-waves--wide" viewBox="0 0 1200 60" preserveAspectRatio="none" aria-hidden="true" focusable="false">
-          <path fill="#DDD6FE" fill-opacity=".26" d="M0 39C225 39 363 30 595 29S954 37 1200 37V49C954 49 827 41 595 42S225 52 0 52Z"/>
-          <path fill="none" stroke="rgba(167, 139, 250, 0.18)" stroke-width="1" d="M0 39C225 39 363 30 595 29S954 37 1200 37"/>
+        <svg class="wb-footer-waves wb-footer-waves--wide" viewBox="0 0 1200 46" preserveAspectRatio="none" aria-hidden="true" focusable="false">
+          <defs>
+            <linearGradient id="footerWaveFillDesktop">
+              <stop offset="0%" stop-color="#DDD6FE" stop-opacity=".10"/>
+              <stop offset="55%" stop-color="#C4B5FD" stop-opacity=".18"/>
+              <stop offset="100%" stop-color="#EDE9FE" stop-opacity=".08"/>
+            </linearGradient>
+            <linearGradient id="footerWaveStrokeDesktop">
+              <stop offset="0%" stop-color="#A78BFA" stop-opacity=".28"/>
+              <stop offset="42%" stop-color="#8B5CF6" stop-opacity=".45"/>
+              <stop offset="72%" stop-color="#A78BFA" stop-opacity=".42"/>
+              <stop offset="100%" stop-color="#A78BFA" stop-opacity=".25"/>
+            </linearGradient>
+          </defs>
+          <path d="M0 28 C225 12 466 36 745 21 S1070 13 1200 19 V46 H0 Z" fill="url(#footerWaveFillDesktop)"/>
+          <g fill="none" stroke="url(#footerWaveStrokeDesktop)">
+            <path d="M0 25 C225 9 466 33 745 18 S1070 10 1200 16" stroke-width="1.35" opacity="1"/>
+            <path d="M0 32 C225 16 466 40 745 25 S1070 17 1200 23" stroke-width="1.15" opacity=".85"/>
+            <path d="M0 39 C225 23 466 47 745 32 S1070 24 1200 30" stroke-width="1" opacity=".76"/>
+          </g>
         </svg>
-        <svg class="wb-footer-waves wb-footer-waves--compact" viewBox="0 0 400 88" preserveAspectRatio="none" aria-hidden="true" focusable="false">
-          <path fill="#DDD6FE" fill-opacity=".24" d="M0 72C128 74 290 57 400 57V69C290 69 128 86 0 84Z"/>
+        <svg class="wb-footer-waves wb-footer-waves--compact" viewBox="0 0 390 80" preserveAspectRatio="none" aria-hidden="true" focusable="false">
+          <defs>
+            <linearGradient id="footerWaveFillMobile">
+              <stop offset="0%" stop-color="#DDD6FE" stop-opacity=".10"/>
+              <stop offset="55%" stop-color="#C4B5FD" stop-opacity=".18"/>
+              <stop offset="100%" stop-color="#EDE9FE" stop-opacity=".08"/>
+            </linearGradient>
+            <linearGradient id="footerWaveStrokeMobile">
+              <stop offset="0%" stop-color="#A78BFA" stop-opacity=".28"/>
+              <stop offset="42%" stop-color="#8B5CF6" stop-opacity=".45"/>
+              <stop offset="72%" stop-color="#A78BFA" stop-opacity=".42"/>
+              <stop offset="100%" stop-color="#A78BFA" stop-opacity=".25"/>
+            </linearGradient>
+          </defs>
+          <path d="M0 55 C110 43 243 61 390 50 V80 H0 Z" fill="url(#footerWaveFillMobile)"/>
+          <g fill="none" stroke="url(#footerWaveStrokeMobile)">
+            <path d="M0 52 C110 40 243 58 390 47" stroke-width="1.35" opacity="1"/>
+            <path d="M0 60 C110 48 243 66 390 55" stroke-width="1.15" opacity=".85"/>
+            <path d="M0 68 C110 56 243 74 390 63" stroke-width="1" opacity=".76"/>
+          </g>
         </svg>
         <span class="wb-footer-brand"><span class="wb-footer-checker" aria-hidden="true"></span><span aria-hidden="true">✦</span> {{brand.appName}}</span>
         <span class="wb-footer-motto"><span class="wb-footer-motto-star" aria-hidden="true">✦</span>把想做的事放在眼前，把走过的路留在身后。</span>
