@@ -546,7 +546,10 @@ async function verifyStickyNavInsets(browser, url) {
                         && brand.bottom <= line.top && motto.scrollWidth <= motto.clientWidth
                         && line.left >= footer.getBoundingClientRect().left
                         && line.right <= footer.getBoundingClientRect().right
-                        && line.height === parseFloat(getComputedStyle(motto).lineHeight);
+                        && parseFloat(getComputedStyle(motto).borderTopWidth) === 1
+                        && (innerWidth < 360 || motto.scrollHeight - parseFloat(getComputedStyle(motto).paddingTop)
+                            <= Math.ceil(parseFloat(getComputedStyle(motto).lineHeight)))
+                        && footer.querySelector('#footer-status').textContent === 'LOCAL';
                 }), `Mobile footer must fit in two lines at ${width}px`);
             }
             verify();

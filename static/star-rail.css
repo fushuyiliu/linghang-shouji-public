@@ -382,40 +382,100 @@ dialog.sr-dialog[aria-labelledby] {
 .wb-shell .wb-orbit-footer {
   position: relative;
   isolation: isolate;
-  display: flex;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
   align-items: center;
-  min-height: 44px;
+  gap: 16px;
+  min-height: 48px;
   margin-top: 26px;
-  padding: 5px 13px;
-  overflow: hidden;
-  border-radius: 7px;
-  background: linear-gradient(110deg, var(--wb-well, var(--star-well-13)), var(--wb-well, var(--star-well-14)));
-  color: var(--wb-subtle-ink, var(--star-subtle-ink-03));
+  padding: 8px 16px;
+  border: 1px solid var(--wb-footer-line, var(--wb-line, currentColor));
+  border-radius: 9px;
+  background: var(--wb-footer-surface, var(--wb-well, var(--wb-canvas)));
+  color: var(--wb-footer-ink, var(--sr-ink));
   text-align: left;
-  font-size: 12px;
-  line-height: 16px;
+  font-size: 14px;
+  line-height: 1.4;
 }
-.wb-orbit-footer svg {
-  visibility: var(--wb-orbit-visibility);
+.wb-footer-waves {
+  display: var(--wb-footer-waves-display, none);
   position: absolute;
-  inset: 0 0 0 auto;
-  width: min(520px, 80%);
+  inset: 0;
+  z-index: 0;
+  width: 100%;
   height: 100%;
-  color: var(--wb-subtle-ink, var(--star-subtle-ink-04));
-  opacity: .20;
-  z-index: -1;
+  overflow: hidden;
+  border-radius: inherit;
   pointer-events: none;
 }
-.wb-orbit-footer span[aria-hidden] { color: var(--wb-subtle-ink, var(--star-subtle-ink-05)) }
-.wb-footer-period { display: none }
-
-@media (max-width: 800px) {
-  .wb-shell .wb-orbit-footer { justify-content: flex-start; padding-block: 8px; text-align: left }
-  .wb-footer-copy { display: grid; gap: 2px }
-  .wb-footer-brand { font-weight: 700 }
-  .wb-footer-divider { display: none }
-  .wb-footer-motto { font-size: clamp(10px, 3.15vw, 12px); white-space: nowrap }
-  .wb-footer-period { display: inline }
+.wb-footer-brand, .wb-footer-motto, .wb-footer-end { position: relative; z-index: 10 }
+.wb-footer-brand { display: flex; align-items: center; gap: 6px; color: var(--wb-footer-brand, var(--sr-ink)); font-weight: 700; overflow-wrap: anywhere }
+.wb-footer-motto { font-weight: 500 }
+.wb-footer-motto-star { margin-inline-end: 6px; color: var(--wb-footer-star, var(--sr-muted)) }
+.wb-footer-end { display: flex; align-items: center; justify-self: end; gap: 10px }
+.wb-footer-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 8px;
+  border: 1px solid var(--wb-footer-line, var(--wb-line, currentColor));
+  border-radius: 999px;
+  background: var(--wb-footer-badge, var(--wb-surface, var(--wb-canvas)));
+  font: 600 10px/1.3 ui-monospace, Consolas, monospace;
+}
+.wb-footer-status::before {
+  content: "";
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--wb-footer-local, var(--wb-accent, currentColor));
+}
+.wb-footer-status[data-state="synced"]::before {
+  background: var(--wb-footer-synced, var(--wb-success-ink, currentColor));
+  box-shadow: 0 0 4px var(--wb-footer-synced, var(--wb-success-ink, currentColor));
+}
+.wb-footer-checker, .wb-footer-pixels { color: var(--wb-footer-pixel, var(--sr-muted)); flex: none }
+.wb-footer-checker {
+  width: 16px;
+  height: 12px;
+  background: conic-gradient(currentColor 25%, transparent 0 50%, currentColor 0 75%, transparent 0) 0 0 / 8px 8px;
+}
+.wb-footer-pixels {
+  width: 15px;
+  height: 15px;
+  background: radial-gradient(circle, currentColor 1px, transparent 1.5px) 0 0 / 5px 5px;
+}
+.wb-footer-plus { color: var(--wb-footer-plus, var(--wb-accent, currentColor)); font-weight: 800 }
+@media (width < 1024px) {
+  .wb-shell .wb-orbit-footer {
+    grid-template-columns: minmax(0, 1fr) auto;
+    column-gap: 8px;
+    row-gap: 8px;
+    padding-block: 12px;
+  }
+  .wb-orbit-footer::before {
+    position: absolute;
+    inset: 0 auto 0 4px;
+    z-index: 1;
+    width: 2.5px;
+    border-radius: 99px;
+    background: var(--wb-footer-stripe, var(--wb-accent, currentColor));
+    pointer-events: none;
+    content: "";
+  }
+  .wb-footer-checker, .wb-footer-plus, .wb-footer-motto-star { display: none }
+  .wb-footer-end { grid-area: 1 / 2; gap: 8px }
+  .wb-footer-pixels {
+    width: 10px;
+    height: 10px;
+    background: conic-gradient(currentColor 25%, transparent 0 50%, currentColor 0 75%, transparent 0);
+  }
+  .wb-footer-motto {
+    grid-column: 1 / -1;
+    padding-block-start: 8px;
+    border-block-start: 1px dashed var(--wb-footer-line, var(--wb-line, currentColor));
+    font-size: 12px;
+  }
 }
 
 @media (min-width: 801px) {

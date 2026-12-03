@@ -86,11 +86,15 @@
       </div>
       <div id="content"></div>
       <footer class="wb-orbit-footer">
-        <svg viewBox="0 0 380 44" preserveAspectRatio="xMaxYMid slice" aria-hidden="true" focusable="false">
-          <path d="M3 57C106 8 245-4 379 15M72 61C170 19 304 5 392 24M188 60C254 36 342 27 392 32"
-            fill="none" stroke="currentColor"/>
+        <svg class="wb-footer-waves" viewBox="0 0 1200 80" preserveAspectRatio="none" aria-hidden="true" focusable="false">
+          <path fill="#DDD6FE" fill-opacity=".46" d="M0 21C189-12 292 69 516 43S864-1 1200 29V56C905 15 721 55 518 69S191 13 0 44Z"/>
+          <path fill="#C4B5FD" fill-opacity=".36" d="M0 49C216 74 317 13 544 20S965 73 1200 46V63C979 91 760 38 543 38S204 92 0 65Z"/>
+          <path fill="#FFFFFF" fill-opacity=".46" d="M0 35C218 1 348 74 576 51S951 6 1200 33V41C937 17 799 51 580 61S216 12 0 44Z"/>
+          <path fill="none" stroke="#A78BFA" stroke-opacity=".35" stroke-width="1.2" d="M0 25C200-7 328 70 551 42S922 4 1200 31M0 64C207 82 351 21 552 29S986 78 1200 51"/>
         </svg>
-        <span class="wb-footer-copy"><span class="wb-footer-brand"><span aria-hidden="true">✦</span> {{brand.appName}}</span><span class="wb-footer-divider"> · </span><span class="wb-footer-motto">把想做的事放在眼前，把走过的路留在身后<span class="wb-footer-period">。</span></span></span>
+        <span class="wb-footer-brand"><span class="wb-footer-checker" aria-hidden="true"></span><span aria-hidden="true">✦</span> {{brand.appName}}</span>
+        <span class="wb-footer-motto"><span class="wb-footer-motto-star" aria-hidden="true">✦</span>把想做的事放在眼前，把走过的路留在身后。</span>
+        <span class="wb-footer-end"><span id="footer-status" class="wb-footer-status" data-state="pending">SYNCING</span><span class="wb-footer-pixels" aria-hidden="true"></span><span class="wb-footer-plus" aria-hidden="true">+</span></span>
       </footer>
     </main>
   </div>

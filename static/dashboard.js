@@ -55,6 +55,15 @@ function notice(message) {
 function status(message) {
     const element = $('#connection');
     if (element.textContent !== message) element.textContent = message;
+    const badge = $('#footer-status');
+    const synced = message === readyLabel || message === '已保存';
+    const pending = message === '正在保存' || message === '正在更新';
+    const state = local ? 'local' : synced ? 'synced' : pending ? 'pending' : 'unsynced';
+    const label = {local: 'LOCAL', synced: 'SYNCED', pending: 'SYNCING', unsynced: 'UNSYNCED'}[state];
+    if (badge.dataset.state !== state) {
+        badge.dataset.state = state;
+        badge.textContent = label;
+    }
 }
 function download() {
     const content = JSON.stringify({
