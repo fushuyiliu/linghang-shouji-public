@@ -2,6 +2,16 @@
 @import "/static/themes/preset-base.css";
 
 :root[data-theme="clean-saas"] {
+  --radar-tile-bg: #F8FAFC;
+  --radar-tile-border: #E2E8F0;
+  --radar-tile-current-border: #2563EB;
+  --radar-tile-text: #1e293b;
+  --radar-tile-subtext: #536174;
+  --radar-hot-bg: #DC2626;
+  --radar-hot-border: #DC2626;
+  --radar-hot-text: #fff;
+  --radar-alert-text: #af1d1d;
+  --radar-control-bg: #fff;
   --wb-canvas: #f6f7fb;
   --wb-sidebar: #fff;
   --wb-sidebar-active: #eef2fa;

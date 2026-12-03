@@ -10,6 +10,8 @@ import {defaultBudgetCents, defaultCategories, defaultColumns, expenseDateLabel,
     LedgerEntryForm, ledgerDate, ledgerForm, ledgerRecords, mountLedgerCalendar, readLedgerEntry, splitNames, toCents} from './workbench-planning.js';
 
 import {createWorkbenchStorage, newId as uid} from './workbench-storage.js';
+import {WeeklyPressureRadar, eventInWeek, maxPressureThreshold, pendingScheduleEvent, pressureThreshold,
+    pressureWeeks, validPressureThreshold} from './workbench-pressure.js';
 
 const $ = selector => document.querySelector(selector);
 const storage = createWorkbenchStorage($('meta[name="workbench-storage"]')?.content);
@@ -28,6 +30,8 @@ document.documentElement.toggleAttribute('data-native-android', nativeAndroid);
 let current = sessionStorage.getItem(viewKey) || 'overview';
 const timetableViews = new Map();
 const financeViews = new Map();
+const pressureViews = new Map();
+const pressureView = id => pressureViews.get(id) ?? {};
 let ledgerTarget = '';
 const emptyLedger = {id: '', records: [], categories: defaultCategories};
 const ledgerView = id => financeViews.get(id) ?? {date: activeDate};
@@ -293,8 +297,9 @@ function overview() {
     const record = day();
     const level = experience();
     const schedules = data.blocks.filter(b => b.type === 'schedule');
-    const events = schedules.flatMap(b => (b.events || []).map(e => ({...e, source: blockName(b)})))
-        .filter(e => !e.done && e.date >= activeDate && e.date <= shift(activeDate, 6))
+    const scheduleEvents = schedules.flatMap(b => (b.events || []).map(e => ({...e, source: blockName(b)})));
+    const lastUpcomingDate = shift(activeDate, 6);
+    const events = scheduleEvents.filter(e => e.date >= activeDate && e.date <= lastUpcomingDate && pendingScheduleEvent(e))
         .sort((a, b) => a.date.localeCompare(b.date));
     const tasks = record.tasks.map((task, i) => {
         const filled = Boolean(task.trim());
@@ -307,14 +312,14 @@ function overview() {
     return `<header class="wb-heading wb-overview-heading"><h1>今天，也向前一点。</h1>
           <span class="wb-editorial-rail" aria-hidden="true"><i></i> STARWARD · ✦</span>${MiniLevelBadge(level)}</header>${goalStack(goals)}
         <div class="wb-stack wb-section-grid"><div class="wb-grid wb-overview-grid">
-          ${StarRailCard({
+          <div class="wb-overview-main">${StarRailCard({
             title: '今日主线任务',
             children: `<p class="wb-muted">完成全部主线任务，获得 +10 经验值</p>
               <ul class="wb-list">${tasks}</ul>
               ${ReflectionList(record.note, '留给今天的心得', {collapsible: true})}
               <div class="wb-actions">${StarRailButton('填写今日主线任务与心得', {variant: 'primary', data: {action: 'edit-day'}})}</div>`,
-          })}
-          ${StarRailCard({
+          })}</div>
+          <div class="wb-overview-side"><div class="wb-overview-experience">${StarRailCard({
             title: '经验值',
             intro: '<p class="wb-muted">每完成一次今日主线 +10 EXP，满 70 升级</p>',
             action: StarRailButton('查看记录', {data: {action: 'history'}, arrow: true}),
@@ -330,14 +335,18 @@ function overview() {
                 </div>
                 <ol id="week-track" class="wb-week-track" role="list" aria-label="本周打卡状态">${weekTrack()}</ol>
               </div>`,
-          })}
-          </div>${overviewExpense()}
+          })}</div>
+          <div class="wb-overview-pressure">${StarRailCard({
+            title: '高压周雷达', compact: true,
+            children: pressureRadar(undefined, scheduleEvents),
+          })}</div></div>
+          ${overviewExpense()}
           <div class="wb-overview-upcoming">${StarRailCard({
             title: '未来 7 天', silhouetteVariant: 'right', compact: true,
             children: events.length ? events.map(e => scheduleEntry(e, {source: schedules.length > 1 ? e.source : ''})).join('')
                 : '<div class="wb-empty">未来 7 天暂无待完成的日程。</div>',
           })}</div>
-        </div>`;
+        </div></div>`;
 }
 
 function admin() {
@@ -448,7 +457,8 @@ function render() {
     $('#content').innerHTML = current === 'overview' ? overview()
         : current === 'admin' ? admin()
         : current.startsWith('manage:') ? manage(block(current.slice(7)))
-        : renderBlock(b, {activeDate, shift, diff}, b.type === 'timetable' ? timetableView(b.id) : ledgerView(b.id));
+        : renderBlock(b, {activeDate, shift, diff}, b.type === 'timetable' ? timetableView(b.id)
+            : b.type === 'schedule' ? schedulePressure(b) : ledgerView(b.id));
     reflectionObserver = mountReflection($('#content [data-collapsible-reflection]'), previousReflection);
     const nextForm = $('#content .wb-ledger-form');
     if (oldForm && nextForm?.dataset.target === oldForm.dataset.target) {
@@ -736,7 +746,7 @@ function manage(b) {
     const settings = StarRailCard({
         title: '板块设置', dense: true,
         children: `<div class="wb-actions">
-            ${[['rename', '修改名称'], ...actions].map(([action, label]) =>
+            ${[b.type === 'schedule' ? ['pressure-settings', '编辑设置'] : ['rename', '修改名称'], ...actions].map(([action, label]) =>
                 StarRailButton(label, {data: {action, id: b.id}})).join('')}
             </div>`,
     });
@@ -933,9 +943,81 @@ function timetableAction(action, b, {entry, parity, value}) {
     commitTimetable();
 }
 
+function pressureRadar(b, events, weeks = pressureWeeks(activeDate, events)) {
+    return WeeklyPressureRadar({
+        weeks, threshold: pressureThreshold(data.weeklyPressureThreshold),
+        overview: !b, canNavigate: Boolean(b) || data.blocks.some(item => item.type === 'schedule'),
+        ...(b && pressureView(b.id)),
+    });
+}
+
+function schedulePressure(b) {
+    const weeks = pressureWeeks(activeDate, b.events || []);
+    const selected = weeks.find(week => week.start === pressureView(b.id).start);
+    return {selected, radar: pressureRadar(b, b.events || [], weeks)};
+}
+
+function refreshPressureRadar() {
+    const radar = $('#content .wb-pressure');
+    if (!radar) return;
+    const b = block(current);
+    const open = radar.querySelector('details').open;
+    const step = document.activeElement?.dataset.step;
+    radar.outerHTML = b ? schedulePressure(b).radar
+        : pressureRadar(undefined, data.blocks.filter(item => item.type === 'schedule').flatMap(item => item.events || []));
+    const settings = $('#content .wb-pressure-settings');
+    settings.open = open;
+    if (step) (settings.querySelector(`[data-step="${step}"]:enabled`) || settings.querySelector('summary')).focus({preventScroll: true});
+}
+
 function editAction(action, id, el) {
     const b = block(id);
     switch (action) {
+        case 'pressure-week': {
+            const start = el.dataset.start;
+            if (current === 'overview') {
+                const schedules = data.blocks.filter(item => item.type === 'schedule');
+                const week = {start, end: shift(start, 6)};
+                const target = schedules.find(item => item.events?.some(event => !event.done && eventInWeek(event, week))) ?? schedules[0];
+                if (!target) return;
+                pressureViews.set(target.id, {start, collapsed: false});
+                changeView(target.id);
+            } else {
+                const view = pressureView(current);
+                pressureViews.set(current, {...view, start: view.start === start ? undefined : start});
+                render();
+            }
+            $(`[data-action="pressure-week"][data-start="${start}"]`)?.focus({preventScroll: true});
+            return;
+        }
+        case 'pressure-clear':
+        case 'pressure-collapse': {
+            const view = pressureView(current);
+            pressureViews.set(current, action === 'pressure-clear' ? {...view, start: undefined} : {...view, collapsed: !view.collapsed});
+            render();
+            $(action === 'pressure-clear' ? '[data-action="pressure-week"]' : '[data-action="pressure-collapse"]')?.focus({preventScroll: true});
+            return;
+        }
+        case 'pressure-step': {
+            const value = pressureThreshold(data.weeklyPressureThreshold) + Number(el.dataset.step);
+            if (!validPressureThreshold(value)) return;
+            data.weeklyPressureThreshold = value;
+            changed();
+            refreshPressureRadar();
+            return;
+        }
+        case 'pressure-settings':
+            return modal('编辑板块设置', input('name', '板块名称', b.name, 'text', 'required')
+                + input('weeklyPressureThreshold', '高压周阈值（全部日程共用）', pressureThreshold(data.weeklyPressureThreshold),
+                    'number', `required min="1" max="${maxPressureThreshold}" step="1"`), form => {
+                const name = textField(form, 'name', '请填写板块名称');
+                const threshold = Number(form.get('weeklyPressureThreshold'));
+                if (!validPressureThreshold(threshold)) throw Error('高压周阈值须为 1 至 20 的整数。');
+                b.name = name;
+                data.weeklyPressureThreshold = threshold;
+                changed();
+                render();
+            });
         case 'edit-history':
             historyEditDate = el.dataset.date;
             return editDay(historyEditDate);
@@ -1014,6 +1096,7 @@ function editAction(action, id, el) {
             if (!confirm('删除「' + blockName(b) + '」及其中的全部内容？')) return;
             data.blocks = data.blocks.filter(x => x.id !== id);
             timetableViews.delete(id);
+            pressureViews.delete(id);
             financeViews.delete(id);
             break;
         case 'move-up':
@@ -1192,6 +1275,7 @@ document.addEventListener('change', event => {
         event.done = field.checked;
         field.closest('.wb-row').classList.toggle('done', field.checked);
         changed();
+        refreshPressureRadar();
     }
 });
 document.addEventListener('submit', submitExpense);

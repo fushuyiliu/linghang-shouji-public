@@ -2,6 +2,16 @@
 @import "/static/themes/preset-base.css";
 
 :root[data-theme="dark-dashboard"] {
+  --radar-tile-bg: #1D222E;
+  --radar-tile-border: rgba(255, 255, 255, .08);
+  --radar-tile-current-border: #F5C518;
+  --radar-tile-text: #f1f4fb;
+  --radar-tile-subtext: #b9c0d0;
+  --radar-hot-bg: #B91C1C;
+  --radar-hot-border: #F87171;
+  --radar-hot-text: #fff;
+  --radar-alert-text: #fda4af;
+  --radar-control-bg: #282f3e;
   --wb-color-scheme: dark;
   --wb-canvas: #0e1015;
   --wb-sidebar: #131721;

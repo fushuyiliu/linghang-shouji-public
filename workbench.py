@@ -165,6 +165,9 @@ def validate_dashboard(data):
         abort(400, "Invalid dashboard")
     if type(data.get('schema')) is not int or data['schema'] != 1 or not isinstance(data.get('days'), dict):
         abort(400, '备份版本或内容不受支持，原数据未更改')
+    threshold = data.get('weeklyPressureThreshold', 3)
+    if type(threshold) is not int or not 1 <= threshold <= 20:
+        abort(400, '高压周阈值须为 1 至 20 的整数，原数据未更改')
     if not valid_entries(data.get('blocks'), lambda b:
             b['id'] not in ('overview', 'admin', 'legacy') and not b['id'].startswith('manage:')
             and valid_block(b)):

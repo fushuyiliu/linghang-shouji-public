@@ -77,6 +77,9 @@ export function validateDashboard(data) {
     if (!record(data) || data.schema !== 1 || !record(data.days)) {
         invalid('备份版本或内容不受支持，原数据未更改');
     }
+    if (Object.hasOwn(data, 'weeklyPressureThreshold') && !integer(data.weeklyPressureThreshold, 1, 20)) {
+        invalid('高压周阈值须为 1 至 20 的整数，原数据未更改');
+    }
     if (!entries(data.blocks, block => !['overview', 'admin', 'legacy'].includes(block.id)
         && !block.id.startsWith('manage:') && string(block.name) && Object.hasOwn(blocks, block.type)
         && blocks[block.type](block))) {

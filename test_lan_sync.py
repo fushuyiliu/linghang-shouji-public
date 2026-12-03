@@ -47,6 +47,7 @@ class LanSyncTests(unittest.TestCase):
                                              'content': name, 'category': 'Food', 'amountCents': 10}]
         pc['blocks'][2]['cards'][0]['title'] = 'PC edit'
         phone['days']['2026-12-03'].update(tasks=['A', 'B', 'C'], done=[True, True, True], note='Phone entry')
+        phone['weeklyPressureThreshold'] = 5
         self.workbench.save_dashboard(initial['version'], pc)
         clock = {}
         stamps(base, phone, clock, 1000)
@@ -57,6 +58,7 @@ class LanSyncTests(unittest.TestCase):
         self.assertEqual(len(data['blocks'][1]['records']), 2)
         self.assertEqual(data['blocks'][2]['cards'][0]['title'], 'PC edit')
         self.assertEqual(data['days']['2026-12-03'], phone['days']['2026-12-03'])
+        self.assertEqual(data['weeklyPressureThreshold'], 5)
         self.assertEqual(self.merge(base, phone, clock).json, response.json)
         with self.workbench.store.db() as db:
             self.assertEqual(db.execute('SELECT COUNT(*) FROM lan_sync_snapshots').fetchone()[0], 1)

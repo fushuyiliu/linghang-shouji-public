@@ -5,6 +5,7 @@ import {mkdtemp, mkdir, readFile, rm} from 'node:fs/promises';
 import {relative, resolve, extname, join} from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {chromium} from 'playwright';
+import {pressureBackup, verifyPressureInteractions, verifyPressureLayout} from './verify-workbench-pressure.mjs';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
 const tempRoot = resolve(process.env.WORKBENCH_TEST_ROOT || join(root, '.tmp'));
@@ -14,6 +15,7 @@ Object.assign(process.env, {TMPDIR: scratch, TMP: scratch, TEMP: scratch});
 const artifact = join(scratch, 'site');
 const desktop = {width: 1440, height: 900};
 const mobile = {width: 390, height: 844};
+const narrow = {width: 360, height: 800};
 const today = '2026-12-01';
 const yesterday = '2026-11-30';
 const oldNotes = [{id: '5e0c33c8-b504-4780-89e7-66ab7b61fa44', kind: 'note', title: '旧版记录验收',
@@ -97,7 +99,7 @@ async function launchServer() {
 }
 
 async function newPage(browser, viewport, local) {
-    const phone = viewport === mobile;
+    const phone = viewport.width <= mobile.width;
     const context = await browser.newContext({viewport, isMobile: phone, hasTouch: phone, timezoneId: 'Asia/Shanghai'});
     const problems = [], backend = [];
     const page = await context.newPage();
@@ -606,6 +608,29 @@ const chromeOptions = {executablePath: process.env.WORKBENCH_CHROMIUM || undefin
 try {
     browser = await chromium.launch(chromeOptions);
     host = await staticHost();
+    for (const viewport of [desktop, mobile, narrow]) {
+        const client = await newPage(browser, viewport, true);
+        const {page, context} = client;
+        await page.clock.setFixedTime(new Date('2026-12-04T04:00:00Z'));
+        await open(page, host.url);
+        await restore(page, pressureBackup);
+        await visible(page.getByText('备份已恢复', {exact: true}));
+        await open(page, host.url);
+        await nav(page, 'overview');
+        const deck = page.locator('[data-goal-stack]');
+        const cards = await page.locator('.wb-goal-cards').elementHandle();
+        assert.equal(await cards.evaluate(node => getComputedStyle(node).willChange), 'transform');
+        await deck.locator('[data-goal-toggle]').click();
+        assert.equal(await deck.getAttribute('data-expanded'), 'true');
+        assert(await cards.evaluate(node => node.isConnected));
+        await deck.locator('[data-goal-toggle]').click();
+        assert.equal(await deck.getAttribute('data-expanded'), 'false');
+        await verifyPressureLayout(page, {screenshots: process.env.WORKBENCH_PRESSURE_SCREENSHOTS});
+        if (viewport === narrow) await verifyPressureInteractions(page, {restore, download, saved, submit, visible});
+        client.verify();
+        await context.close();
+    }
+    console.log('Weekly pressure: desktop + 390px + 360px, layout, week filtering, threshold and backup');
     await verifyStickyNavInsets(browser, host.url);
     const localDesktop = await verifyPwa(browser, host.url, desktop);
     const localMobile = await verifyPwa(browser, host.url, mobile);
@@ -658,6 +683,41 @@ try {
     await verifyLedgerCalendar(serverMobile.page, process.env.WORKBENCH_LEDGER_SCREENSHOTS);
     await verifyDailyAmounts(serverMobile.page, process.env.WORKBENCH_LEDGER_SCREENSHOTS);
     assert(serverMobile.backend.some(url => url.endsWith('/events')));
+    await pc.clock.setFixedTime(new Date('2026-12-04T04:00:00Z'));
+    await serverMobile.page.clock.setFixedTime(new Date('2026-12-04T04:00:00Z'));
+    await restore(pc, pressureBackup);
+    await visible(pc.getByText('备份已恢复', {exact: true}));
+    await visible(serverMobile.page.locator('[data-nav="test-schedule"]'));
+    const themes = ['cream-forest', 'clean-saas', 'pink-journal', 'dark-dashboard', 'star-rail'];
+    for (const [page, viewports] of [[pc, [desktop]], [serverMobile.page, [mobile, narrow]]]) {
+        await page.reload();
+        await visible(page.locator('#workspace'));
+        for (const viewport of viewports) {
+            await page.setViewportSize(viewport);
+            for (const theme of themes) {
+                await page.evaluate(async theme => {
+                    const stylesheet = document.querySelector('link[href*="/themes/star-rail.css"], link[data-pressure-test-theme]');
+                    if (document.documentElement.dataset.theme === theme) return;
+                    stylesheet.dataset.pressureTestTheme = '';
+                    await new Promise((done, reject) => {
+                        stylesheet.onload = done;
+                        stylesheet.onerror = reject;
+                        stylesheet.href = '/static/themes/' + theme + '.css';
+                        document.documentElement.dataset.theme = theme;
+                    });
+                }, theme);
+                await verifyPressureLayout(page, {theme, screenshots: process.env.WORKBENCH_PRESSURE_SCREENSHOTS});
+            }
+        }
+    }
+    console.log('Weekly pressure: five themes verified at all three viewports');
+    await nav(pc, 'overview');
+    await pc.locator('.wb-pressure-settings summary').click();
+    await pc.getByRole('button', {name: '提高阈值'}).click();
+    await nav(serverMobile.page, 'test-schedule');
+    await visible(serverMobile.page.locator('.wb-pressure-settings summary').filter({hasText: /≥ 4 件/}));
+    await serverMobile.page.locator('[data-event="late-1"]').check();
+    await pc.waitForFunction(() => document.querySelector('[data-start="2026-12-21"] strong')?.textContent === '2');
     serverDesktop.verify();
     serverMobile.verify();
     console.log(`Server desktop + mobile: CRUD, SSE, two-way sync by ${lan.phone ? 'LAN IPv4' : 'loopback'}, two-way JSON migration, no console errors`);

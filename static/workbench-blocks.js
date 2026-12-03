@@ -1,6 +1,8 @@
 import {esc, StarRailBadge, StarRailBanner, StarRailButton, StarRailCard} from './star-rail.js';
 import {renderTimetable} from './workbench-timetable.js';
 import {financeCards, kanbanCards} from './workbench-planning.js';
+import {validDate} from './star-rail-calendar.js';
+import {eventInWeek} from './workbench-pressure.js';
 
 export const blockTypes = {goal: '目标冲刺', schedule: '日程清单', habit: '习惯打卡', timetable: '课表', kanban: '看板', finance: '记账'};
 export const blockName = block => block.name.trim() || '未命名' + blockTypes[block.type];
@@ -28,17 +30,9 @@ export function scheduleEntry(event, {source = '', blockId} = {}) {
         ${badges ? `<div class="wb-schedule-meta">${badges}</div>` : ''}</div>`;
 }
 
-function scheduleDateKey(date) {
-    const undated = '9999-12-32';
-    if (typeof date !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(date) || date.startsWith('0000-')) return undated;
-    const parsed = new Date(date + 'T00:00:00Z');
-    // Date can normalize invalid calendar dates, such as February 30.
-    return Number.isNaN(parsed.getTime()) || parsed.toISOString().slice(0, 10) !== date ? undated : date;
-}
-
 export function sortedScheduleEvents(events) {
     // Stable ties keep the saved order, including undated items.
-    return (events || []).map(event => ({event, dateKey: scheduleDateKey(event.date)}))
+    return (events || []).map(event => ({event, dateKey: validDate(event.date) ? event.date : '9999-12-32'}))
         .sort((a, b) => a.dateKey.localeCompare(b.dateKey))
         .map(({event}) => event);
 }
@@ -69,11 +63,13 @@ function goalCards(block) {
         </div>`;
 }
 
-function scheduleCards(block) {
-    const entries = sortedScheduleEvents(block.events);
+function scheduleCards(block, {radar = '', selected} = {}) {
+    const events = block.events || [];
+    const entries = sortedScheduleEvents(selected ? events.filter(event => eventInWeek(event, selected)) : events);
+    const rows = entries.map(e => scheduleEntry(e, {blockId: block.id})).join('');
     return `<div class="wb-stack wb-section-grid">${StarRailCard({
         title: '全部日程', compact: true,
-        children: entries.length ? entries.map(e => scheduleEntry(e, {blockId: block.id})).join('') : '<div class="wb-empty">还没有日程。</div>',
+        children: radar + (rows || `<div class="wb-empty">${selected ? '这周没有日程。' : '还没有日程。'}</div>`),
     })}</div>`;
 }
 
@@ -126,5 +122,5 @@ export function renderBlock(block, calendar, view) {
         aside: isGoal ? goalCountdown(block.date, calendar.activeDate, calendar.diff) : '',
         action: StarRailButton('编辑板块', {data: {action: 'manage', id: block.id}}),
     });
-    return banner + templates[block.type](block, calendar);
+    return banner + templates[block.type](block, block.type === 'schedule' ? view : calendar);
 }

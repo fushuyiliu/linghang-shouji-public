@@ -2,6 +2,16 @@
 @import "/static/themes/preset-base.css";
 
 :root[data-theme="cream-forest"] {
+  --radar-tile-bg: #F3EFE6;
+  --radar-tile-border: #d8cbb2;
+  --radar-tile-current-border: #C6A66A;
+  --radar-tile-text: #244333;
+  --radar-tile-subtext: #505e4e;
+  --radar-hot-bg: #9E4739;
+  --radar-hot-border: #9E4739;
+  --radar-hot-text: #fffaf2;
+  --radar-alert-text: #893c30;
+  --radar-control-bg: #fffaf1;
   --wb-canvas: #f5f1e8;
   --wb-sidebar: #1a2e1f;
   --wb-sidebar-line: #34483a;

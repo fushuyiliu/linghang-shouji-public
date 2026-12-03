@@ -2,6 +2,17 @@
 @import "/static/themes/preset-base.css";
 
 :root[data-theme="pink-journal"] {
+  --radar-tile-bg: #FFF7F9;
+  --radar-tile-border: #F8D7E0;
+  --radar-tile-current-border: #E88AA3;
+  --radar-tile-text: #613248;
+  --radar-tile-subtext: #794d60;
+  --radar-hot-bg: #D9536F;
+  --radar-hot-border: #b33e59;
+  --radar-hot-text: #fff;
+  --radar-alert-text: #a23653;
+  --radar-control-bg: #fff8fa;
+  --radar-tile-radius: 11px;
   --wb-canvas: #fff5f7;
   --wb-sidebar: #fbe9ee;
   --wb-sidebar-active: #f3ccd8;

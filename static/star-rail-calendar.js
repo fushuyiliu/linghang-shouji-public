@@ -11,10 +11,11 @@ const isoDate = date => String(date.getUTCFullYear()).padStart(4, '0') +
 export function localDate(date = new Date()) {
     return String(date.getFullYear()).padStart(4, '0') + '-' + pad(date.getMonth() + 1) + '-' + pad(date.getDate());
 }
-function validDate(date) {
-    return /^\d{4}-\d{2}-\d{2}$/.test(date) && date >= minDate && date <= maxDate && isoDate(toUTC(date)) === date;
+export function validDate(date) {
+    return typeof date === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(date)
+        && date >= minDate && date <= maxDate && isoDate(toUTC(date)) === date;
 }
-function addDays(date, amount) {
+export function addDays(date, amount) {
     const result = toUTC(date);
     result.setUTCDate(result.getUTCDate() + amount);
     const year = result.getUTCFullYear();

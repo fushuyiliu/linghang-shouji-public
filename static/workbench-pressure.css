@@ -1,0 +1,86 @@
+.wb-pressure { min-width: 0; font-size: 13px }
+.wb-pressure-bar { display: flex; align-items: center; justify-content: flex-end; gap: 8px; margin-bottom: 8px }
+.wb-pressure-bar h3 { margin: 0 auto 0 0; font-size: 18px; line-height: 1.2 }
+.wb-pressure-settings { position: relative; flex: none }
+.wb-pressure-settings[open] { z-index: 3 }
+.wb-pressure-settings summary {
+  list-style: none; cursor: pointer; white-space: nowrap; padding: 3px 8px;
+  border-radius: 999px; background: var(--radar-tile-bg); color: var(--radar-tile-text);
+}
+.wb-pressure-settings summary::-webkit-details-marker { display: none }
+.wb-pressure-stepper {
+  position: absolute; inset: calc(100% + 5px) 0 auto auto; display: flex; align-items: center; gap: 8px;
+  padding: 5px; border: 1px solid var(--radar-tile-border); border-radius: 8px;
+  background: var(--radar-control-bg); color: var(--radar-tile-text); box-shadow: var(--wb-card-shadow);
+}
+.wb-pressure button { font: inherit; cursor: pointer }
+.wb-pressure-stepper button {
+  min-width: 30px; height: 28px; padding: 0; border: 1px solid var(--radar-tile-border); border-radius: 5px;
+  color: inherit; background: var(--radar-tile-bg); font-weight: 700;
+}
+.wb-pressure-stepper button:disabled { opacity: .5; cursor: default }
+.wb-pressure-stepper output { min-width: 2ch; text-align: center; font-variant-numeric: tabular-nums }
+.wb-pressure-grid { display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 6px }
+.wb-pressure button.wb-pressure-tile {
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px;
+  height: 60px; min-width: 0; padding: 0; border: 1px solid var(--radar-tile-border);
+  border-radius: var(--radar-tile-radius, 7px); background: var(--radar-tile-bg); color: var(--radar-tile-text);
+  line-height: 1;
+}
+.wb-pressure-tile strong { font-size: 20px; line-height: 1.15; font-variant-numeric: tabular-nums }
+.wb-pressure button.wb-pressure-tile:disabled { cursor: default }
+.wb-pressure-tile > span { color: var(--radar-tile-subtext); white-space: nowrap; font-size: 11px }
+.wb-pressure-tile[data-zero] > * { opacity: .64 }
+.wb-pressure button.wb-pressure-tile[data-current] {
+  border-color: var(--radar-tile-current-border);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--radar-tile-current-border) 13%, transparent);
+}
+.wb-pressure button.wb-pressure-tile[data-hot] {
+  border-color: var(--radar-hot-border); background: var(--radar-hot-bg); color: var(--radar-hot-text);
+}
+.wb-pressure button.wb-pressure-tile[data-hot][data-current] { border-color: var(--radar-tile-current-border) }
+.wb-pressure-tile[data-hot] > span { color: inherit }
+.wb-pressure button.wb-pressure-tile[aria-pressed="true"] { outline: 2px solid var(--radar-tile-current-border); outline-offset: 1px }
+.wb-pressure :is(button, summary):focus-visible { outline: 2px solid var(--radar-tile-current-border); outline-offset: 2px }
+.wb-pressure button:is(.wb-pressure-collapse, [data-action="pressure-clear"]) {
+  padding: 0; border: 0; color: var(--radar-tile-text); background: transparent; white-space: nowrap;
+}
+.wb-pressure-filter { margin-top: 8px; color: var(--radar-tile-subtext) }
+.wb-pressure-filter button { text-decoration: underline; text-underline-offset: 2px }
+.wb-pressure-note { margin-top: 8px; color: var(--radar-tile-subtext); line-height: 1.3 }
+.wb-pressure-note.is-hot { color: var(--radar-alert-text) }
+.wb-pressure--schedule {
+  padding-bottom: 14px; margin-bottom: 5px; border-bottom: 1px dashed var(--radar-tile-border);
+}
+.wb-pressure--schedule .wb-pressure-grid { gap: 12px }
+.wb-pressure--schedule button.wb-pressure-tile { height: 88px }
+.wb-pressure--schedule .wb-pressure-tile strong { font-size: 27px }
+.wb-pressure--schedule .wb-pressure-tile > span { font-size: 13px }
+.wb-overview-pressure > .sr-card { padding: 20px 12px 30px }
+.wb-pressure-narrow { display: none }
+
+@media (max-width: 1023px) {
+  .wb-overview-pressure > .sr-card { padding: 12px 10px 10px }
+  :root[data-theme]:not([data-theme="star-rail"]) .wb-overview-pressure .wb-card-title {
+    position: absolute; inset: 12px auto auto 10px; margin: 0;
+  }
+  .wb-overview-pressure .wb-card-title::after { display: none }
+  :root[data-theme="star-rail"] .wb-overview-pressure > .sr-card { padding-top: 15px }
+  .wb-pressure { font-size: 12px }
+  .wb-pressure-wide { display: none }
+  .wb-pressure-narrow { display: inline }
+  .wb-pressure-bar { gap: 7px; margin-bottom: 5px; min-height: 22px }
+  .wb-pressure-bar h3 { font-size: 13px; white-space: nowrap }
+  .wb-pressure-settings summary { line-height: 16px; padding: 2px 6px }
+  .wb-pressure-grid, .wb-pressure--schedule .wb-pressure-grid { gap: 4px }
+  .wb-pressure button.wb-pressure-tile { gap: 2px; height: 44px }
+  .wb-pressure--schedule button.wb-pressure-tile { height: 42px }
+  .wb-pressure-tile strong, .wb-pressure--schedule .wb-pressure-tile strong { font-size: 13px }
+  .wb-pressure-tile strong.wb-pressure-count-large { font-size: 10px }
+  .wb-pressure-tile > span, .wb-pressure--schedule .wb-pressure-tile > span {
+    font-size: 9.5px; line-height: 1; letter-spacing: -.025em;
+  }
+  .wb-pressure-note { margin-top: 6px }
+  .wb-pressure--schedule { padding-bottom: 10px; margin-bottom: 3px }
+  .wb-pressure-grid--collapsed { display: none }
+}

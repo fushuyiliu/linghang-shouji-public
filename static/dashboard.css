@@ -176,12 +176,22 @@ dialog.sr-dialog.wb-day-keyboard {
   .sr-card:has(.wb-checkin-summary) .wb-card-content { display: flex; flex-direction: column }
   .wb-checkin-summary { margin-block: 16px auto }
 }
+.wb-overview-grid .wb-overview-main > .sr-card { background: var(--wb-quest-surface, var(--wb-card-surface)) }
+.wb-overview-grid .wb-overview-experience > .sr-card { background: var(--wb-experience-surface, var(--wb-card-surface)) }
+.wb-overview-side, .wb-overview-main, .wb-overview-experience, .wb-overview-pressure { min-width: 0 }
 @media (min-width: 1024px) {
   .wb-overview-grid { align-items: start }
-  .wb-overview-grid > .sr-card:has(.wb-checkin-summary) {
-    position: sticky;
-    top: 24px;
-  }
+  .wb-overview-side { display: flex; flex-direction: column; gap: 24px }
+  .wb-overview-main > .sr-card:has(.wb-reflection) { padding-bottom: var(--wb-card-compact-bottom) }
+}
+@media (max-width: 1023px) {
+  .wb-overview-grid { grid-template-columns: minmax(0, 1fr) }
+  .wb-overview-side { display: contents }
+  .wb-overview-main { order: 1 }
+  .wb-overview-experience { order: 2 }
+  .wb-overview-expense { order: 3 }
+  .wb-overview-pressure { order: 4 }
+  .wb-overview-upcoming { order: 5 }
 }
 
 @media (max-width: 800px) {
