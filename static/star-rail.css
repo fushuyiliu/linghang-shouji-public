@@ -455,8 +455,8 @@ dialog.sr-dialog[aria-labelledby] {
   .wb-shell .wb-orbit-footer {
     grid-template-columns: minmax(0, 1fr) auto;
     column-gap: 8px;
-    row-gap: 8px;
-    padding-block: 12px;
+    row-gap: 5px;
+    padding-block: 8px;
   }
   .wb-orbit-footer::before {
     position: absolute;
@@ -477,7 +477,7 @@ dialog.sr-dialog[aria-labelledby] {
   }
   .wb-footer-motto {
     grid-column: 1 / -1;
-    padding-block-start: 8px;
+    padding-block-start: 5px;
     border-block-start: 1px dashed var(--wb-footer-line, var(--wb-line, currentColor));
     font-size: 12px;
   }
