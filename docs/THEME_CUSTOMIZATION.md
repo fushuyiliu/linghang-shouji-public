@@ -18,7 +18,7 @@
 | `loadingSplash.delayMs` / `minVisibleMs` | 两个字段可用 0–5000 的整数。默认为等待 300 毫秒后显示，显示后至少停留 450 毫秒。 |
 | `theme` | 预置主题名称或自定义主题文件名，不带扩展名。编辑器可通过 [配置 schema](../brand.config.schema.json) 提示预置值。 |
 
-安装前问题 4 可选默认星轨二次元杂志风（`star-rail`）、A 奶油墨绿杂志风（`cream-forest`）、B 清爽 SaaS 风（`clean-saas`）、C 粉色手账风（`pink-journal`）、D 深色仪表盘风（`dark-dashboard`），也可以上传参考图或模板。
+安装前第三问可选默认星轨二次元杂志风（`star-rail`）、A 奶油墨绿杂志风（`cream-forest`）、B 清爽 SaaS 风（`clean-saas`）、C 粉色手账风（`pink-journal`）、D 深色仪表盘风（`dark-dashboard`），也可以上传参考图或模板。
 
 把图片放在 `static/brand/` 下，文件名用英文、数字、短横线或下划线。个人素材放入已忽略的 `static/brand/local/`。启动图建议使用 WebP 或 PNG，保持主体居中，过渡层会以圆角方形裁切。以下是 `brand.local.json` 示例。
 
@@ -38,7 +38,7 @@
 
 1. 从参考图识别画布与侧栏、横幅、卡面、标题、控件状态、字号层级和装饰。检查手机宽度的阅读顺序与信息密度。
 2. 从最接近的预置主题复制一份到 `static/themes/custom.css`。个人专用主题放到 `static/themes/local/custom.css`。把选择器改成 `:root[data-theme="custom"]`。首行使用单行 JSON 注释，两个颜色都用六位十六进制。加载器会将它们用于浏览器主题色和 PWA 清单。从 A 到 D 复制时保留对 `/static/themes/preset-base.css` 的导入。复制到个人目录后，按需更新贴纸等相对路径。
-3. 使用下表变量改变共享视觉。组件的业务逻辑、存储和备份格式继续沿用。新 CSS 用于共用视觉规则，在共享组件上检查后再扩展。
+3. 使用下表变量改变共享视觉。组件的业务逻辑、存储和备份格式继续沿用。应用品牌并验收后，再构建安卓包或生成桌面图标。新 CSS 用于共用视觉规则，在共享组件上检查后再扩展。
 4. 将 `theme` 设成 `custom`。服务器可直接刷新，静态版重新构建。
 
 ```css
