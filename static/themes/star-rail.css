@@ -357,19 +357,47 @@
       url("./star-rail-prism.svg#mobile-trails") center / cover no-repeat;
   }
   :root[data-theme="star-rail"] .wb-hero-comet::before { left: 51%; width: min(184px, 49%); }
-  :root[data-theme="star-rail"] .wb-goal-stack .sr-banner:has(.wb-counter) .wb-hero-comet::before {
-    left: 64%;
-    width: min(162px, 46%);
+  :root[data-theme="star-rail"] .sr-layout .wb-goal-stack:not(.wb-goal-stack--empty) .sr-banner:has(.wb-counter) {
+    --goal-counter-width: 128px;
+    --goal-end-padding: 10px;
+    --goal-divider: calc(100% - var(--goal-end-padding) - var(--goal-counter-width));
+    column-gap: 35px;
+    padding-inline-end: var(--goal-end-padding);
   }
-  :root[data-theme="star-rail"] .wb-goal-stack .sr-banner:has(.wb-counter) .wb-hero-comet {
+  :root[data-theme="star-rail"] .wb-goal-stack:not(.wb-goal-stack--empty) .sr-banner:has(.wb-counter) .sr-banner-copy,
+  :root[data-theme="star-rail"] .wb-goal-stack:not(.wb-goal-stack--empty) .sr-banner .wb-counter {
+    position: relative;
+    z-index: 10;
+  }
+  :root[data-theme="star-rail"] .sr-layout .wb-goal-stack:not(.wb-goal-stack--empty) .sr-banner .wb-counter {
+    flex: 0 0 var(--goal-counter-width);
+    max-width: none;
+    padding-inline-start: 11px;
+    white-space: nowrap;
+    font-variant-numeric: tabular-nums;
+  }
+  :root[data-theme="star-rail"] .wb-goal-stack:not(.wb-goal-stack--empty) .wb-counter strong {
+    font-size: clamp(25px, 7.2vw, 28px);
+  }
+  :root[data-theme="star-rail"] .wb-goal-stack:not(.wb-goal-stack--empty) .wb-counter-label::after {
+    width: 11px;
+    margin-inline-start: 3px;
+  }
+  :root[data-theme="star-rail"] .wb-goal-stack:not(.wb-goal-stack--empty) .sr-banner:has(.wb-counter) .wb-hero-comet::before {
+    top: 43%;
+    left: calc(var(--goal-divider) - 17px);
+    width: 108px;
+  }
+  :root[data-theme="star-rail"] .wb-goal-stack:not(.wb-goal-stack--empty) .sr-banner:has(.wb-counter) .wb-hero-comet {
     mask-image: linear-gradient(to bottom, transparent, #000 8px, #000 calc(100% - 16px), transparent),
-      linear-gradient(to right, transparent 51%, #000 64%);
+      linear-gradient(to right, transparent calc(var(--goal-divider) - 52px),
+        #000 calc(var(--goal-divider) - 26px) calc(var(--goal-divider) - 5px), transparent var(--goal-divider));
     mask-composite: intersect;
-    opacity: .85;
+    opacity: .9;
   }
-  :root[data-theme="star-rail"] .wb-goal-stack .sr-banner:has(.wb-counter) .wb-hero-orbits {
-    background-image: linear-gradient(90deg, #201344f2, #201344cf 37%, #2013445c 55%, transparent 70%),
-      radial-gradient(ellipse 42% 115% at right center, #261344f0, #261344a8 58%, transparent),
+  :root[data-theme="star-rail"] .wb-goal-stack:not(.wb-goal-stack--empty) .sr-banner:has(.wb-counter) .wb-hero-orbits {
+    background-image: linear-gradient(90deg, #201344f2, #201344c9 calc(var(--goal-divider) - 36px),
+        #20134438 calc(var(--goal-divider) - 17px), #261344ee var(--goal-divider), #261344f5),
       url("./star-rail-prism.svg#mobile-trails");
   }
   :root[data-theme="star-rail"] .wb-goal-stack--empty .wb-hero-comet::before { left: 64%; }
