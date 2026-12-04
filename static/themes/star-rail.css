@@ -396,8 +396,7 @@
   :root[data-theme="star-rail"] :is(.wb-goal-stack:not(.wb-goal-stack--empty) .sr-banner:has(.wb-counter), .sr-banner:has(h1)) {
     background: linear-gradient(112deg, #332070, #493394 56%, #5943a2);
   }
-  :root[data-theme="star-rail"] .wb-goal-stack:not(.wb-goal-stack--empty) .sr-banner:has(.wb-counter) .wb-hero-orbits { background: none; }
-  :root[data-theme="star-rail"] .sr-banner:has(h1) .wb-hero-orbits {
+  :root[data-theme="star-rail"] :is(.wb-goal-stack:not(.wb-goal-stack--empty) .sr-banner:has(.wb-counter), .sr-banner:has(h1)) .wb-hero-orbits {
     background: url("./star-rail-section-orbits.svg") center / 100% 100% no-repeat;
   }
   :root[data-theme="star-rail"] :is(.wb-goal-stack:not(.wb-goal-stack--empty) .sr-banner:has(.wb-counter), .sr-banner:has(h1))::before {
