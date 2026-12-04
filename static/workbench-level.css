@@ -100,7 +100,6 @@
   min-height: 0;
   padding: 0;
   border-radius: 9px;
-  -webkit-tap-highlight-color: transparent;
   cursor: pointer;
 }
 .wb-cartridge-button:focus-visible { outline: 2px solid var(--wb-focus, var(--star-focus-03)); outline-offset: 3px }

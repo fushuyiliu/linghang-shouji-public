@@ -1,5 +1,11 @@
 # 领航手记星轨设计系统
 
+## 移动端触控防回归铁律
+
+- 所有主题共用基础样式 `static/star-rail.css`。根节点与全页元素及伪元素统一禁用 `-webkit-tap-highlight-color`，交互控件默认禁选字并启用 `touch-action: manipulation`。正文与可编辑控件保留选择能力，键盘焦点使用 `:focus-visible`。
+- 新交互优先使用原生按钮。非原生可点击容器须声明 `role="button"` 并提供键盘操作，或复用 `.wb-touch-control` 与对应原生键盘入口。主题只定制按压反馈，不覆盖全局触控规则。
+- 弹窗的外部关闭监听须排除触发器引用和弹窗内部。原生 `details/summary` 由浏览器负责切换，外部监听排除整个 `details`。
+
 大学工作台的新页面、板块和功能优先复用本设计系统。共享画布、横幅、卡片、按钮、标签和表单控件的样式集中在 `static/star-rail.css`。业务样式放在 `static/dashboard.css` 或对应模块，禁止复制组件皮肤到各页面。
 
 组件共享的语义变量集中在 [主题 Token](static/themes/tokens.css)。下文描述的是默认星轨主题的表现，其他主题通过同一组变量替换画布、卡面、按钮、星轨月历与装饰。新增样式和主题参照 [主题定制规范](docs/THEME_CUSTOMIZATION.md)。

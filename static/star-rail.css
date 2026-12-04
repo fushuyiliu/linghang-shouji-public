@@ -116,12 +116,26 @@
 .sr-layout button.sr-button[aria-pressed="true"] { background: var(--wb-accent, var(--star-accent-04)); color: var(--wb-on-accent, var(--star-on-accent-02)); border-color: var(--wb-accent, var(--star-accent-04)) }
 .sr-layout .sr-button:disabled, .sr-dialog .sr-button:disabled, #welcome .sr-button:disabled { opacity: .5; cursor: default }
 .sr-button:focus-visible, .sr-field :is(input, textarea, select):focus-visible { outline: 2px solid var(--wb-focus, var(--star-focus-01)); outline-offset: 2px }
-:is(button, a, [role="button"], [data-goal-stack]) { -webkit-tap-highlight-color: transparent }
-.sr-button:focus:not(:focus-visible) { outline: none }
-:is([data-goal-stack], [data-goal-stack] .sr-banner, [data-goal-toggle], .wb-reflection-toggle) {
+/* Workbench interaction defaults, shared by every theme. */
+html, body, *, *::before, *::after { -webkit-tap-highlight-color: transparent }
+:is(button, a, [role="button"], summary, input[type="button"], input[type="submit"],
+    [tabindex]:not([tabindex="-1"]), .wb-touch-control) {
   -webkit-user-select: none;
   user-select: none;
   touch-action: manipulation;
+  -webkit-touch-callout: none;
+}
+:is(input:not([type="button"], [type="submit"], [type="reset"]), textarea, [contenteditable]:not([contenteditable="false"])) {
+  -webkit-user-select: text;
+  user-select: text;
+  -webkit-touch-callout: default;
+}
+:is(button, a, [role="button"], summary, input[type="button"], input[type="submit"],
+    [tabindex]:not([tabindex="-1"]), .wb-touch-control):focus:not(:focus-visible) { outline: none }
+:is(button, a, [role="button"], summary, input[type="button"], input[type="submit"],
+    [tabindex]:not([tabindex="-1"]), .wb-touch-control):focus-visible {
+  outline: 2px solid var(--wb-focus, currentColor);
+  outline-offset: 2px;
 }
 @media (pointer: coarse) {
   :is([data-goal-toggle], .wb-reflection-toggle):active { filter: brightness(.94) }

@@ -268,7 +268,7 @@ function goalStack(goals) {
     });
     if (goals.length < 2) return `<section class="wb-goal-stack${goals.length ? '' : ' wb-goal-stack--empty'}">${banner(goals[0])}</section>`;
     const hint = goalStackOpen ? '收起目标' : `1 / ${goals.length} · 点击展开`;
-    return `<section class="wb-goal-stack wb-goal-stack--multi" data-goal-stack
+    return `<section class="wb-goal-stack wb-goal-stack--multi wb-touch-control" data-goal-stack
         data-expanded="${goalStackOpen}" data-depth="${Math.min(goals.length, 3)}">
         <div class="wb-goal-deck">${banner(goals[0])}</div>
         <div id="wb-goal-more" class="wb-goal-more" ${goalStackOpen ? '' : 'inert'}>
@@ -1204,6 +1204,9 @@ async function loadSaved() {
 }
 document.addEventListener('click', event => {
     if (replacing) return;
+    const settings = $('#content .wb-pressure-settings[open]');
+    // Native summary toggles on click. Leave both the trigger and its stepper alone.
+    if (settings && !event.composedPath().includes(settings)) settings.open = false;
     const stack = event.target.closest('[data-goal-stack]');
     const control = event.target.closest('a, button, input, select, textarea');
     if (stack && (!control || control.matches('[data-goal-toggle]'))) {

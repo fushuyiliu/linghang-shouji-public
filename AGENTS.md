@@ -46,3 +46,7 @@
 - 只提交代码、公开素材和合成测试数据。数据库、个人 JSON 备份、设备邀请、凭据与部署私有配置留在源码仓库之外。
 - 从开发版同步更新时逐项审查文件差异，在此仓库独立提交。运行 `python -m unittest -q test_workbench` 和 `npm run test:workbench` 后再发布。
 - 公开品牌读 `brand.config.json`。个人覆写留在未跟踪的 `brand.local.json`、`static/brand/local/` 和 `static/themes/local/`。换图运行 `python scripts/apply_brand.py`，自定义主题先读 [主题定制规范](docs/THEME_CUSTOMIZATION.md)。
+
+## 移动端触控防回归铁律
+
+- 遵循 [设计系统的触控规则](DESIGN_SYSTEM.md#移动端触控防回归铁律)。复用全局透明点击高亮和控件触控规则，保留正文选择及键盘焦点。非原生控件须具备按钮语义和键盘操作，或复用通用触控类与原生键盘入口。浮层外部关闭监听须排除触发器。

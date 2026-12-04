@@ -13,7 +13,9 @@
   background: var(--radar-btn-bg); color: var(--radar-btn-text);
 }
 .wb-pressure :is(button, summary).wb-pressure-pill { font-weight: 600; cursor: pointer }
-.wb-pressure :is(button, summary).wb-pressure-pill:hover { background: var(--radar-btn-hover-bg) }
+@media (hover: hover) {
+  .wb-pressure :is(button, summary).wb-pressure-pill:hover { background: var(--radar-btn-hover-bg) }
+}
 .wb-pressure-settings summary.wb-pressure-pill { display: flex; list-style: none }
 .wb-pressure-settings summary::-webkit-details-marker { display: none }
 .wb-pressure-button-icon { width: 13px; height: 13px; flex: none; color: var(--radar-btn-icon) }
@@ -29,6 +31,7 @@
   color: inherit; background: var(--radar-tile-bg); font-weight: 700;
 }
 .wb-pressure-stepper button:disabled { opacity: .5; cursor: default }
+.wb-pressure :is(button:not(:disabled), summary):active { filter: brightness(.91) }
 .wb-pressure-stepper output { min-width: 2ch; text-align: center; font-variant-numeric: tabular-nums }
 .wb-pressure-grid { display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 6px }
 .wb-pressure button.wb-pressure-tile {

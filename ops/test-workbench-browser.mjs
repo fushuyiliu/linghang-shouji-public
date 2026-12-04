@@ -5,7 +5,8 @@ import {mkdtemp, mkdir, readFile, rm} from 'node:fs/promises';
 import {relative, resolve, extname, join} from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {chromium} from 'playwright';
-import {pressureBackup, verifyCustomPressureHeader, verifyPressureInteractions, verifyPressureLayout} from './verify-workbench-pressure.mjs';
+import {pressureBackup, verifyCustomPressureHeader, verifyPressureInteractions, verifyPressureLayout,
+    verifyRadarTouch, verifyTouchControls} from './verify-workbench-pressure.mjs';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
 const tempRoot = resolve(process.env.WORKBENCH_TEST_ROOT || join(root, '.tmp'));
@@ -454,6 +455,34 @@ async function sampleWorkflow(page, fullCrud = false) {
     await visible(page.getByText('整理课件', {exact: true}));
     await addInlineExpense(page, '午饭', '16.50', '吃饭');
 
+    if (page.viewportSize().width === mobile.width) {
+        for (const view of await page.locator('#navigation [data-nav]').evaluateAll(nodes => nodes.map(node => node.dataset.nav))) {
+            await nav(page, view);
+            await verifyTouchControls(page);
+        }
+        await nav(page, 'overview');
+        const selectable = await page.getByText('心得第二段', {exact: true}).evaluate(node => {
+            const selection = getSelection();
+            selection.removeAllRanges();
+            const range = document.createRange();
+            range.selectNodeContents(node);
+            selection.addRange(range);
+            const text = selection.toString();
+            selection.removeAllRanges();
+            return [getComputedStyle(node).userSelect, text];
+        });
+        assert.notEqual(selectable[0], 'none');
+        assert.equal(selectable[1], '心得第二段');
+        await action(page, 'edit-day').tap();
+        const note = field(page, 'note');
+        await note.selectText();
+        assert.equal(await note.evaluate(node => node.selectionEnd - node.selectionStart), (await note.inputValue()).length);
+        await note.press('End');
+        await note.press('X');
+        assert.match(await note.inputValue(), /x$/i);
+        await page.locator('#edit-close').tap();
+    }
+
     if (fullCrud) {
         for (const [name, add, fields, text] of [
             ['验收目标乙', 'add-progress', {name: '临时进度', percent: '10'}, '临时进度'],
@@ -626,6 +655,14 @@ try {
         await deck.locator('[data-goal-toggle]').click();
         assert.equal(await deck.getAttribute('data-expanded'), 'false');
         await verifyPressureLayout(page, {screenshots: process.env.WORKBENCH_PRESSURE_SCREENSHOTS});
+        if (viewport === mobile) {
+            const collapse = action(page, 'pressure-collapse');
+            await collapse.tap();
+            await collapse.tap();
+            await verifyRadarTouch(page);
+            await nav(page, 'overview');
+            await verifyRadarTouch(page);
+        }
         if (viewport === narrow) await verifyPressureInteractions(page, {restore, download, saved, submit, visible});
         const customSchedule = await addBlock(page, 'schedule', '自定义复习日程');
         await verifyCustomPressureHeader(page, customSchedule);
@@ -712,6 +749,7 @@ try {
                     });
                 }, theme);
                 await verifyPressureLayout(page, {theme, screenshots: process.env.WORKBENCH_PRESSURE_SCREENSHOTS});
+                if (viewport === mobile) await verifyRadarTouch(page);
                 await verifyCustomPressureHeader(page, customSchedule, theme);
             }
         }

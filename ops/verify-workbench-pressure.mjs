@@ -51,6 +51,51 @@ export const pressureBackup = {
 };
 
 export const pressureTiles = page => page.locator('.wb-pressure-tile');
+export async function verifyTouchControls(page) {
+    const controls = await page.locator('button, a, [role="button"], summary, input[type="button"], input[type="submit"], [tabindex]:not([tabindex="-1"]), .wb-touch-control')
+        .evaluateAll(nodes => nodes.filter(node => node.checkVisibility({visibilityProperty: true})
+            && !node.closest('[inert]')).map(node => [node.outerHTML.split('>')[0], getComputedStyle(node).webkitTapHighlightColor]));
+    assert(controls.length > 0);
+    assert.deepEqual(controls.filter(([, color]) => color !== 'rgba(0, 0, 0, 0)'), []);
+}
+
+export async function verifyRadarTouch(page) {
+    assert.equal(page.viewportSize().width, 390);
+    assert.equal(await page.evaluate(() => navigator.maxTouchPoints > 0), true);
+    const trigger = page.locator('.wb-pressure-settings summary');
+    const settings = page.locator('.wb-pressure-settings');
+    await verifyTouchControls(page);
+    await trigger.scrollIntoViewIfNeeded();
+    const {x, y, width, height} = await trigger.boundingBox();
+    for (let i = 0; i < 6; i++) {
+        await page.touchscreen.tap(x + width / 2, y + height / 2);
+        assert.equal(await settings.evaluate(node => node.open), i % 2 === 0, `Radar tap ${i + 1}`);
+        assert.equal(await page.evaluate(() => window.getSelection()?.toString()), '');
+    }
+    await trigger.tap();
+    await verifyTouchControls(page);
+    await page.locator('.wb-pressure-heading').tap();
+    assert.equal(await settings.evaluate(node => node.open), false);
+
+    const cdp = await page.context().newCDPSession(page);
+    try {
+        await cdp.send('DOM.enable');
+        await cdp.send('CSS.enable');
+        const {root} = await cdp.send('DOM.getDocument');
+        const {nodeId} = await cdp.send('DOM.querySelector', {nodeId: root.nodeId, selector: '.wb-pressure-settings summary'});
+        const before = await trigger.evaluate(node => getComputedStyle(node).backgroundColor);
+        await cdp.send('CSS.forcePseudoState', {nodeId, forcedPseudoClasses: ['active']});
+        const pressed = await trigger.evaluate(node => {
+            const style = getComputedStyle(node);
+            return [style.filter, style.backgroundColor, style.webkitTapHighlightColor];
+        });
+        assert.deepEqual(pressed, ['brightness(0.91)', before, 'rgba(0, 0, 0, 0)']);
+        await cdp.send('CSS.forcePseudoState', {nodeId, forcedPseudoClasses: []});
+    } finally {
+        await cdp.detach();
+    }
+}
+
 export const pressureCounts = page => pressureTiles(page).locator('strong').allTextContents();
 const schedule = page => page.locator('[data-nav="test-schedule"]').click();
 const overview = page => page.locator('[data-nav="overview"]').click();
