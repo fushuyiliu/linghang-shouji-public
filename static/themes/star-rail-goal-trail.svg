@@ -11,10 +11,31 @@
       <stop offset=".66" stop-color="#bbe8f4" stop-opacity=".16"/>
       <stop offset="1" stop-color="#e7f9ff" stop-opacity=".18"/>
     </linearGradient>
+    <linearGradient id="dispersion" x1="49" y1="72" x2="172" y2="29" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#38bdf8" stop-opacity="0"/>
+      <stop offset=".48" stop-color="#67e8f9"/>
+      <stop offset=".72" stop-color="#fde68a"/>
+      <stop offset=".9" stop-color="#f472b6" stop-opacity=".24"/>
+      <stop offset="1" stop-color="#f472b6" stop-opacity="0"/>
+    </linearGradient>
+    <linearGradient id="glass-edge" x2=".7" y2="1">
+      <stop stop-color="#bae6fd" stop-opacity=".52"/>
+      <stop offset="1" stop-color="#ddd6fe" stop-opacity=".22"/>
+    </linearGradient>
+    <radialGradient id="glass-light">
+      <stop stop-color="#67e8f9" stop-opacity=".22"/>
+      <stop offset=".55" stop-color="#a78bfa" stop-opacity=".08"/>
+      <stop offset="1" stop-color="#a78bfa" stop-opacity="0"/>
+    </radialGradient>
   </defs>
-  <rect x="36" y="12" width="103" height="63" rx="9" transform="rotate(-8 87 43)" stroke="#ded8ff" stroke-opacity=".13"/>
+  <ellipse cx="91" cy="15" rx="58" ry="15" fill="url(#glass-light)" transform="rotate(-8 91 15)"/>
+  <path d="M31 42C62 8 145 6 164 29S147 64 114 72" stroke="#d9d3ff" stroke-opacity=".2" stroke-width=".45"/>
+  <rect x="36" y="12" width="103" height="63" rx="9" transform="rotate(-8 87 43)" fill="#bae6fd" fill-opacity=".05" stroke="url(#glass-edge)"/>
+  <path d="M155 58h2v2h-2z M159 58h2v2h-2z M157 60h2v2h-2z M155 62h2v2h-2z M159 62h2v2h-2z"
+        fill="#ddd6fe" opacity=".5"/>
   <path d="M20 66C88 75 139 61 174 27C144 65 87 78 20 66Z" fill="url(#arc)"/>
   <path d="M36 72C96 75 145 63 174 27" stroke="url(#thread)" stroke-width="1.25" stroke-linecap="round"/>
+  <path d="M36 73C96 77 145 65 174 28" stroke="url(#dispersion)" stroke-width="1.25" stroke-linecap="round" opacity=".42"/>
   <g fill="#fff2d4">
     <circle cx="87" cy="70" r=".55" opacity=".27"/>
     <circle cx="106" cy="66" r=".65" opacity=".34"/>
