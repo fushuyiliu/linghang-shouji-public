@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 360 100" preserveAspectRatio="none" fill="none">
+  <defs>
+    <linearGradient id="orbit" x1="44" y1="0" x2="350" y2="0" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#c1c6ff" stop-opacity="0"/>
+      <stop offset=".35" stop-color="#d7d2ff" stop-opacity=".42"/>
+      <stop offset=".68" stop-color="#bdeafb" stop-opacity=".29"/>
+      <stop offset="1" stop-color="#e7d7ff" stop-opacity=".04"/>
+    </linearGradient>
+  </defs>
+  <g stroke="url(#orbit)" stroke-width=".75" vector-effect="non-scaling-stroke">
+    <path d="M19 54C108 -4 230 -3 355 56"/>
+    <path d="M31 60C136 -1 247 13 354 71"/>
+    <path d="M77 91C163 88 222 51 263 25C284 13 309 15 316 26S301 56 280 68"/>
+  </g>
+  <g fill="#e5ddff">
+    <path opacity=".34" d="M106 38h2v2h-2zm4 0h2v2h-2zm-2 2h2v2h-2zm-2 2h2v2h-2zm4 0h2v2h-2z"/>
+    <path opacity=".53" d="M267 64h2v2h-2zm4 0h2v2h-2zm-2 2h2v2h-2zm-2 2h2v2h-2zm4 0h2v2h-2z"/>
+    <path opacity=".2" d="M321 77h2v2h-2zm4 0h2v2h-2zm-2 2h2v2h-2zm-2 2h2v2h-2zm4 0h2v2h-2z"/>
+  </g>
+  <path d="M168 14h2.5v2.5H168zM236 21h2v2h-2z" fill="#ffe6ad" opacity=".68"/>
+  <path d="M258 34h2v2h-2zM310 43h2v2h-2z" fill="#c0e8fc" opacity=".39"/>
+</svg>
