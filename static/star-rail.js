@@ -74,7 +74,7 @@ export function StarRailCard({
 
 export function StarRailBanner({title, kicker = '', description = '', aside = '', action = '', titleAction = '', subheading = false}) {
     const heading = subheading ? 'h2' : 'h1';
-    const headingMarkup = `<${heading}>${esc(title)}</${heading}>`;
+    const headingMarkup = `<${heading}${subheading ? '' : ` title="${esc(title)}"`}>${esc(title)}</${heading}>`;
     return `<header class="wb-hero sr-banner${action && !aside ? ' sr-banner--side-actions' : ''}">
         <div class="sr-banner-copy">
           <div class="sr-banner-text">
