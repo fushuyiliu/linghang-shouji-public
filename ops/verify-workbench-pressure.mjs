@@ -10,6 +10,13 @@ const themePalette = {
     'pink-journal': ['rgb(255, 247, 249)', 'rgb(232, 138, 163)', 'rgb(217, 83, 111)'],
     'dark-dashboard': ['rgb(29, 34, 46)', 'rgb(245, 197, 24)', 'rgb(185, 28, 28)'],
 };
+const buttonPalette = {
+    'star-rail': ['F3EEFF', 'C4B5FD', '5B21B6', '5B21B6', 'EDE3FF'],
+    'cream-forest': ['EAEFE9', 'B6C5BC', '1E3A2F', '1E3A2F', 'DDE7DE'],
+    'clean-saas': ['EFF6FF', 'BFDBFE', '1D4ED8', '1D4ED8', 'DBEAFE'],
+    'pink-journal': ['FDEBF0', 'F3B8C8', '9D3B56', '9D3B56', 'FADDE6'],
+    'dark-dashboard': ['252B3B', '475569', 'F1F5F9', 'F5C518', '30394D'],
+};
 const date = '2026-12-04';
 const entry = (id, date, title, kind = '学习', done = false) => ({id, date, title, kind, done});
 const goal = (id, name) => ({id, name, type: 'goal', title: name, date: '2026-12-25', progress: [], notes: []});
@@ -78,6 +85,7 @@ export async function verifyPressureLayout(page, {theme = 'star-rail', screensho
     }
     await verifyPressureTiles(page, phone ? 44 : 60);
     await verifyPressureColors(page, theme);
+    await verifyPressureHeader(page, theme, true);
     await capture('overview', card);
     await schedule(page);
     const section = page.locator('.wb-pressure');
@@ -85,13 +93,9 @@ export async function verifyPressureLayout(page, {theme = 'star-rail', screensho
     if (phone) {
         const box = await section.boundingBox();
         assert(box.height + 3 >= 78 && box.height + 3 <= 88, `Schedule ${width} ${theme}: ${box.height + 3}px`);
-        const centers = await section.locator('.wb-pressure-bar > *').evaluateAll(nodes => nodes.map(node => {
-            const {top, height} = node.getBoundingClientRect();
-            return top + height / 2;
-        }));
-        assert(Math.max(...centers) - Math.min(...centers) < 2);
         assert((await page.locator('.wb-schedule-row').nth(1).boundingBox()).y < page.viewportSize().height);
     }
+    await verifyPressureHeader(page, theme);
     await verifyPressureTiles(page, phone ? 42 : 88);
     await verifyPressureColors(page, theme);
     assert.deepEqual(await pressureCounts(page), ['2', '1', '0', '3', '0', '0', '0', '1']);
@@ -115,6 +119,79 @@ export async function verifyPressureLayout(page, {theme = 'star-rail', screensho
             else window.scrollTo(0, 0);
         }, surface === 'overview');
         await page.screenshot({path: join(screenshots, `${theme}-${width}-${surface}.png`), animations: 'disabled'});
+    }
+}
+
+async function verifyPressureHeader(page, theme, overview = false) {
+    const phone = page.viewportSize().width < 1024;
+    const bar = page.locator('.wb-pressure-bar');
+    const heading = bar.locator('.wb-pressure-heading');
+    const button = bar.locator('summary');
+    const collapse = bar.locator('[data-action="pressure-collapse"]');
+    if (overview) {
+        assert.equal(await heading.innerText(), phone ? '周一计' : '周一至周日');
+    } else {
+        assert.equal(await heading.locator('h3').innerText(), phone ? '未来 8 周' : '未来 8 周分布');
+        assert.equal(await heading.locator('.wb-pressure-cycle').isVisible(), !phone);
+        if (!phone) assert.equal(await heading.locator('.wb-pressure-cycle').innerText(), '周一至周日');
+    }
+    assert.doesNotMatch(await bar.innerText(), /·\s*≥|⚙/);
+    assert.match(await button.innerText(), phone && !overview ? /^满 \d+ 件$/ : /^满 \d+ 件标红$/);
+    assert.equal(await button.locator('svg').getAttribute('aria-hidden'), 'true');
+    assert.equal((await button.locator('svg').boundingBox()).width, 13);
+    await verifyPressurePill(button, theme, true);
+    assert.equal(await collapse.isVisible(), phone && !overview);
+    if (phone && !overview) {
+        assert.equal(await collapse.innerText(), '收起');
+        await verifyPressurePill(collapse, theme);
+        assert.equal((await collapse.boundingBox()).height, (await button.boundingBox()).height);
+    }
+    const fit = await bar.evaluate(node => {
+        const bounds = node.getBoundingClientRect();
+        const boxes = [...node.children].filter(child => child.getClientRects().length)
+            .map(child => child.getBoundingClientRect());
+        const [first] = boxes;
+        return node.scrollWidth <= node.clientWidth && boxes.every((box, i) =>
+            Math.abs((box.top + box.bottom) - (first.top + first.bottom)) < 4
+            && box.right <= bounds.right + 1 && (!i || box.left >= boxes[i - 1].right));
+    });
+    assert(fit, `Unaligned radar header at ${page.viewportSize().width}px in ${theme}`);
+}
+
+async function verifyPressurePill(pill, theme, sliders = false) {
+    const rgb = hex => `rgb(${hex.match(/../g).map(part => parseInt(part, 16)).join(', ')})`;
+    const [bg, border, text, icon, hover] = buttonPalette[theme];
+    const style = await pill.evaluate((node, sliders) => {
+        const styles = getComputedStyle(node);
+        return [styles.backgroundColor, styles.borderTopColor, styles.color,
+            sliders ? getComputedStyle(node.querySelector('svg')).color : styles.color,
+            styles.getPropertyValue('--radar-btn-hover-bg').trim().toUpperCase()];
+    }, sliders);
+    assert.deepEqual(style, [rgb(bg), rgb(border), rgb(text), rgb(sliders ? icon : text), '#' + hover]);
+}
+
+export async function verifyCustomPressureHeader(page, id, theme = 'star-rail') {
+    await page.locator(`[data-nav="${id}"]`).click();
+    await verifyPressureHeader(page, theme);
+    const phone = page.viewportSize().width < 1024;
+    await verifyPressureTiles(page, phone ? 42 : 88);
+    await pressureTiles(page).nth(3).click();
+    const filter = page.locator('.wb-pressure-filter');
+    assert.equal(await filter.locator('span').innerText(), '仅看 12/21~12/27');
+    const clear = filter.getByRole('button', {name: '显示全部'});
+    await verifyPressurePill(clear, theme);
+    await clear.click();
+    assert.equal(await filter.count(), 0);
+    if (phone) {
+        const collapse = page.locator('[data-action="pressure-collapse"]');
+        await collapse.click();
+        assert.equal(await collapse.innerText(), '展开');
+        assert.equal(await page.locator('.wb-pressure-settings').isVisible(), false);
+        assert.equal(await pressureTiles(page).first().isVisible(), false);
+        assert.equal(await page.locator('.wb-pressure-heading h3').innerText(), '未来 8 周 · 暂无高压周');
+        await verifyPressurePill(collapse, theme);
+        await collapse.click();
+        await verifyPressureTiles(page, 42);
     }
 }
 
@@ -175,17 +252,17 @@ export async function verifyPressureInteractions(page, {restore, download, saved
     await visible(page.getByText('未来 8 周节奏平稳，暂无高压周'));
     await saved(page);
     await page.reload();
-    await visible(page.locator('.wb-pressure-settings summary').filter({hasText: /≥ 4 件/}));
+    await visible(page.locator('.wb-pressure-settings summary').filter({hasText: /满 4 件/}));
     const snapshot = await download(page);
     assert.deepEqual(snapshot.dashboard, {...pressureBackup.dashboard, weeklyPressureThreshold: 4});
     await restore(page, pressureBackup);
     await visible(page.getByText('备份已恢复', {exact: true}));
     await schedule(page);
-    await visible(settings.locator('summary').filter({hasText: /≥ 3 件/}));
+    await visible(settings.locator('summary').filter({hasText: /满 3 件/}));
     await restore(page, snapshot);
     await visible(page.getByText('备份已恢复', {exact: true}));
     await schedule(page);
-    await visible(settings.locator('summary').filter({hasText: /≥ 4 件/}));
+    await visible(settings.locator('summary').filter({hasText: /满 4 件/}));
     await page.locator('[data-action="manage"]').click();
     await page.locator('[data-action="pressure-settings"]').click();
     const input = page.locator('#edit-fields [name="weeklyPressureThreshold"]');

@@ -5,7 +5,7 @@ import {mkdtemp, mkdir, readFile, rm} from 'node:fs/promises';
 import {relative, resolve, extname, join} from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {chromium} from 'playwright';
-import {pressureBackup, verifyPressureInteractions, verifyPressureLayout} from './verify-workbench-pressure.mjs';
+import {pressureBackup, verifyCustomPressureHeader, verifyPressureInteractions, verifyPressureLayout} from './verify-workbench-pressure.mjs';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
 const tempRoot = resolve(process.env.WORKBENCH_TEST_ROOT || join(root, '.tmp'));
@@ -627,6 +627,8 @@ try {
         assert.equal(await deck.getAttribute('data-expanded'), 'false');
         await verifyPressureLayout(page, {screenshots: process.env.WORKBENCH_PRESSURE_SCREENSHOTS});
         if (viewport === narrow) await verifyPressureInteractions(page, {restore, download, saved, submit, visible});
+        const customSchedule = await addBlock(page, 'schedule', '自定义复习日程');
+        await verifyCustomPressureHeader(page, customSchedule);
         client.verify();
         await context.close();
     }
@@ -688,6 +690,9 @@ try {
     await restore(pc, pressureBackup);
     await visible(pc.getByText('备份已恢复', {exact: true}));
     await visible(serverMobile.page.locator('[data-nav="test-schedule"]'));
+    const customSchedule = await addBlock(pc, 'schedule', '自定义复习日程');
+    await saved(pc);
+    await visible(serverMobile.page.locator(`[data-nav="${customSchedule}"]`));
     const themes = ['cream-forest', 'clean-saas', 'pink-journal', 'dark-dashboard', 'star-rail'];
     for (const [page, viewports] of [[pc, [desktop]], [serverMobile.page, [mobile, narrow]]]) {
         await page.reload();
@@ -707,6 +712,7 @@ try {
                     });
                 }, theme);
                 await verifyPressureLayout(page, {theme, screenshots: process.env.WORKBENCH_PRESSURE_SCREENSHOTS});
+                await verifyCustomPressureHeader(page, customSchedule, theme);
             }
         }
     }
@@ -715,7 +721,7 @@ try {
     await pc.locator('.wb-pressure-settings summary').click();
     await pc.getByRole('button', {name: '提高阈值'}).click();
     await nav(serverMobile.page, 'test-schedule');
-    await visible(serverMobile.page.locator('.wb-pressure-settings summary').filter({hasText: /≥ 4 件/}));
+    await visible(serverMobile.page.locator('.wb-pressure-settings summary').filter({hasText: /满 4 件/}));
     await serverMobile.page.locator('[data-event="late-1"]').check();
     await pc.waitForFunction(() => document.querySelector('[data-start="2026-12-21"] strong')?.textContent === '2');
     serverDesktop.verify();

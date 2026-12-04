@@ -1,19 +1,29 @@
 .wb-pressure { min-width: 0; font-size: 13px }
-.wb-pressure-bar { display: flex; align-items: center; justify-content: flex-end; gap: 8px; margin-bottom: 8px }
-.wb-pressure-bar h3 { margin: 0 auto 0 0; font-size: 18px; line-height: 1.2 }
+.wb-pressure-bar { display: flex; align-items: center; gap: 8px; margin-bottom: 8px }
+.wb-pressure-heading { display: flex; align-items: baseline; gap: 8px; margin-inline-end: auto; white-space: nowrap }
+.wb-pressure-bar h3 { margin: 0; font-size: 18px; line-height: 1.2 }
+.wb-pressure-cycle { color: var(--radar-tile-subtext) }
 .wb-pressure-settings { position: relative; flex: none }
 .wb-pressure-settings[open] { z-index: 3 }
-.wb-pressure-settings summary {
-  list-style: none; cursor: pointer; white-space: nowrap; padding: 3px 8px;
-  border-radius: 999px; background: var(--radar-tile-bg); color: var(--radar-tile-text);
+.wb-pressure button { font: inherit; cursor: pointer }
+.wb-pressure :is(button, summary, span).wb-pressure-pill {
+  display: inline-flex; align-items: center; justify-content: center; flex: none; gap: 4px;
+  box-sizing: border-box; height: 26px; padding: 0 8px; line-height: 1;
+  white-space: nowrap; border: 1px solid var(--radar-btn-border); border-radius: 999px;
+  background: var(--radar-btn-bg); color: var(--radar-btn-text);
 }
+.wb-pressure :is(button, summary).wb-pressure-pill { font-weight: 600; cursor: pointer }
+.wb-pressure :is(button, summary).wb-pressure-pill:hover { background: var(--radar-btn-hover-bg) }
+.wb-pressure-settings summary.wb-pressure-pill { display: flex; list-style: none }
 .wb-pressure-settings summary::-webkit-details-marker { display: none }
+.wb-pressure-button-icon { width: 13px; height: 13px; flex: none; color: var(--radar-btn-icon) }
+.wb-pressure-chevron { width: 10px; height: 10px; color: currentColor }
+.wb-pressure button.wb-pressure-collapse { display: none }
 .wb-pressure-stepper {
   position: absolute; inset: calc(100% + 5px) 0 auto auto; display: flex; align-items: center; gap: 8px;
   padding: 5px; border: 1px solid var(--radar-tile-border); border-radius: 8px;
   background: var(--radar-control-bg); color: var(--radar-tile-text); box-shadow: var(--wb-card-shadow);
 }
-.wb-pressure button { font: inherit; cursor: pointer }
 .wb-pressure-stepper button {
   min-width: 30px; height: 28px; padding: 0; border: 1px solid var(--radar-tile-border); border-radius: 5px;
   color: inherit; background: var(--radar-tile-bg); font-weight: 700;
@@ -42,11 +52,7 @@
 .wb-pressure-tile[data-hot] > span { color: inherit }
 .wb-pressure button.wb-pressure-tile[aria-pressed="true"] { outline: 2px solid var(--radar-tile-current-border); outline-offset: 1px }
 .wb-pressure :is(button, summary):focus-visible { outline: 2px solid var(--radar-tile-current-border); outline-offset: 2px }
-.wb-pressure button:is(.wb-pressure-collapse, [data-action="pressure-clear"]) {
-  padding: 0; border: 0; color: var(--radar-tile-text); background: transparent; white-space: nowrap;
-}
-.wb-pressure-filter { margin-top: 8px; color: var(--radar-tile-subtext) }
-.wb-pressure-filter button { text-decoration: underline; text-underline-offset: 2px }
+.wb-pressure-filter { display: flex; align-items: center; gap: 6px; margin-top: 8px }
 .wb-pressure-note { margin-top: 8px; color: var(--radar-tile-subtext); line-height: 1.3 }
 .wb-pressure-note.is-hot { color: var(--radar-alert-text) }
 .wb-pressure--schedule {
@@ -71,7 +77,12 @@
   .wb-pressure-narrow { display: inline }
   .wb-pressure-bar { gap: 7px; margin-bottom: 5px; min-height: 22px }
   .wb-pressure-bar h3 { font-size: 13px; white-space: nowrap }
-  .wb-pressure-settings summary { line-height: 16px; padding: 2px 6px }
+  .wb-pressure :is(button, summary, span).wb-pressure-pill { height: 22px; padding-inline: 6px }
+  .wb-pressure--schedule .wb-pressure-cycle, .wb-pressure-bar--collapsed .wb-pressure-settings { display: none }
+  .wb-pressure button.wb-pressure-collapse { display: inline-flex }
+  :root[data-theme]:not([data-theme="star-rail"]) .wb-pressure--overview .wb-pressure-heading {
+    padding-inline-start: 88px;
+  }
   .wb-pressure-grid, .wb-pressure--schedule .wb-pressure-grid { gap: 4px }
   .wb-pressure button.wb-pressure-tile { gap: 2px; height: 44px }
   .wb-pressure--schedule button.wb-pressure-tile { height: 42px }

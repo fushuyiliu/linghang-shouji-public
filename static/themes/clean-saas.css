@@ -2,6 +2,11 @@
 @import "/static/themes/preset-base.css";
 
 :root[data-theme="clean-saas"] {
+  --radar-btn-bg: #EFF6FF;
+  --radar-btn-border: #BFDBFE;
+  --radar-btn-text: #1D4ED8;
+  --radar-btn-icon: #1D4ED8;
+  --radar-btn-hover-bg: #DBEAFE;
   --radar-tile-bg: #F8FAFC;
   --radar-tile-border: #E2E8F0;
   --radar-tile-current-border: #2563EB;

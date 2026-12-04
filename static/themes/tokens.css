@@ -1,5 +1,10 @@
 /* Shared semantic tokens and the original Star Rail palette. */
 :root[data-theme] {
+  --radar-btn-bg: #F3EEFF;
+  --radar-btn-border: #C4B5FD;
+  --radar-btn-text: #5B21B6;
+  --radar-btn-icon: #5B21B6;
+  --radar-btn-hover-bg: #EDE3FF;
   --radar-tile-bg: rgba(246, 242, 255, .78);
   --radar-tile-border: #d8cbed;
   --radar-tile-current-border: #F59E0B;

@@ -2,6 +2,11 @@
 @import "/static/themes/preset-base.css";
 
 :root[data-theme="cream-forest"] {
+  --radar-btn-bg: #EAEFE9;
+  --radar-btn-border: #B6C5BC;
+  --radar-btn-text: #1E3A2F;
+  --radar-btn-icon: #1E3A2F;
+  --radar-btn-hover-bg: #DDE7DE;
   --radar-tile-bg: #F3EFE6;
   --radar-tile-border: #d8cbb2;
   --radar-tile-current-border: #C6A66A;

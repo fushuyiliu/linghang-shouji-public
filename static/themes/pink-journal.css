@@ -2,6 +2,11 @@
 @import "/static/themes/preset-base.css";
 
 :root[data-theme="pink-journal"] {
+  --radar-btn-bg: #FDEBF0;
+  --radar-btn-border: #F3B8C8;
+  --radar-btn-text: #9D3B56;
+  --radar-btn-icon: #9D3B56;
+  --radar-btn-hover-bg: #FADDE6;
   --radar-tile-bg: #FFF7F9;
   --radar-tile-border: #F8D7E0;
   --radar-tile-current-border: #E88AA3;

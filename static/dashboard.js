@@ -995,7 +995,9 @@ function editAction(action, id, el) {
             const view = pressureView(current);
             pressureViews.set(current, action === 'pressure-clear' ? {...view, start: undefined} : {...view, collapsed: !view.collapsed});
             render();
-            $(action === 'pressure-clear' ? '[data-action="pressure-week"]' : '[data-action="pressure-collapse"]')?.focus({preventScroll: true});
+            const focusAction = action === 'pressure-clear' && !(view.collapsed && matchMedia('(max-width: 1023px)').matches)
+                ? 'pressure-week' : 'pressure-collapse';
+            $(`[data-action="${focusAction}"]`)?.focus({preventScroll: true});
             return;
         }
         case 'pressure-step': {

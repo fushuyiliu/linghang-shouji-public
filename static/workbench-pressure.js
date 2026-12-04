@@ -24,9 +24,19 @@ export function pressureWeeks(today, events) {
 
 const shortDate = date => date.slice(5).split('-').map(Number).join('/');
 const range = week => `${shortDate(week.start)}~${shortDate(week.end)}`;
+const sliders = `<svg class="wb-pressure-button-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+    stroke-width="2" stroke-linecap="round" aria-hidden="true" focusable="false">
+    <path d="M3 5h4m4 0h10M3 12h10m4 0h4M3 19h4m4 0h10"/>
+    <circle cx="9" cy="5" r="2"/><circle cx="15" cy="12" r="2"/><circle cx="9" cy="19" r="2"/>
+</svg>`;
+const chevron = down => `<svg class="wb-pressure-button-icon wb-pressure-chevron" viewBox="0 0 12 12" fill="none" stroke="currentColor"
+    stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
+    <path d="${down ? 'M3 4.5 6 7.5 9 4.5' : 'M3 7.5 6 4.5 9 7.5'}"/>
+</svg>`;
 
 export function WeeklyPressureRadar({weeks, threshold, overview = false, canNavigate = true, start, collapsed = false}) {
     const hotWeeks = weeks.filter(week => week.count >= threshold);
+    const collapsedTitle = hotWeeks.length ? `${hotWeeks.length} 个高压周` : '暂无高压周';
     const selected = weeks.find(week => week.start === start);
     const firstHot = hotWeeks[0];
     const hot = firstHot && (firstHot === weeks[0]
@@ -43,11 +53,14 @@ export function WeeklyPressureRadar({weeks, threshold, overview = false, canNavi
         </button>`;
     }).join('');
     return `<section class="wb-pressure${overview ? ' wb-pressure--overview' : ' wb-pressure--schedule'}" aria-label="未来 8 周分布">
-        <div class="wb-pressure-bar">
-            ${overview ? '' : `<h3><span class="wb-pressure-wide">未来 8 周分布</span><span class="wb-pressure-narrow">未来 8 周${collapsed ? ` · ${hotWeeks.length} 个高压周` : ''}</span></h3>`}
+        <div class="wb-pressure-bar${collapsed ? ' wb-pressure-bar--collapsed' : ''}">
+            <div class="wb-pressure-heading">
+                ${overview ? '' : `<h3><span class="wb-pressure-wide">未来 8 周分布</span><span class="wb-pressure-narrow">未来 8 周${collapsed ? ` · ${collapsedTitle}` : ''}</span></h3>`}
+                <span class="wb-pressure-cycle"><span class="wb-pressure-wide">周一至周日</span>${overview ? '<span class="wb-pressure-narrow">周一计</span>' : ''}</span>
+            </div>
             <details class="wb-pressure-settings">
-                <summary title="调整高压周阈值（周一至周日）" aria-label="高压周阈值 ${threshold} 件，点击调整">
-                    <span class="wb-pressure-wide">周一至周日 · </span>${overview ? '<span class="wb-pressure-narrow">周一计 · </span>' : ''}≥ ${threshold} 件<span class="wb-pressure-wide">标红</span> ⚙
+                <summary class="wb-pressure-pill" title="调整高压周阈值（周一至周日）" aria-label="高压周阈值 ${threshold} 件，点击调整">
+                    ${sliders}<span>满 ${threshold} 件${overview ? '标红' : '<span class="wb-pressure-wide">标红</span>'}</span>
                 </summary>
                 <div class="wb-pressure-stepper" aria-label="高压周阈值">
                     <button type="button" data-action="pressure-step" data-step="-1" aria-label="降低阈值" ${threshold === 1 ? 'disabled' : ''}>−</button>
@@ -55,11 +68,12 @@ export function WeeklyPressureRadar({weeks, threshold, overview = false, canNavi
                     <button type="button" data-action="pressure-step" data-step="1" aria-label="提高阈值" ${threshold === maxPressureThreshold ? 'disabled' : ''}>+</button>
                 </div>
             </details>
-            ${overview ? '' : `<button type="button" class="wb-pressure-narrow wb-pressure-collapse" data-action="pressure-collapse"
-                aria-controls="wb-pressure-weeks" aria-expanded="${!collapsed}">${collapsed ? '展开 ⌄' : '收起 ⌃'}</button>`}
+            ${overview ? '' : `<button type="button" class="wb-pressure-pill wb-pressure-collapse" data-action="pressure-collapse"
+                aria-controls="wb-pressure-weeks" aria-expanded="${!collapsed}">${collapsed ? '展开' : '收起'}${chevron(collapsed)}</button>`}
         </div>
         <div id="wb-pressure-weeks" class="wb-pressure-grid${collapsed ? ' wb-pressure-grid--collapsed' : ''}">${tiles}</div>
         ${overview ? `<div class="wb-pressure-note${hot ? ' is-hot' : ''}">${hot || '未来 8 周节奏平稳，暂无高压周'}</div>` : ''}
-        ${selected ? `<div class="wb-pressure-filter"><span>仅看 ${range(selected)}</span><span aria-hidden="true"> · </span><button type="button" data-action="pressure-clear">显示全部</button></div>` : ''}
+        ${selected ? `<div class="wb-pressure-filter"><span class="wb-pressure-pill">仅看 ${range(selected)}</span>
+            <button type="button" class="wb-pressure-pill" data-action="pressure-clear">显示全部</button></div>` : ''}
     </section>`;
 }
