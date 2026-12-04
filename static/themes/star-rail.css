@@ -395,10 +395,24 @@
     mask-composite: intersect;
     opacity: .9;
   }
-  :root[data-theme="star-rail"] .wb-goal-stack:not(.wb-goal-stack--empty) .sr-banner:has(.wb-counter) .wb-hero-orbits {
-    background-image: linear-gradient(90deg, #201344f2, #201344c9 calc(var(--goal-divider) - 36px),
-        #20134438 calc(var(--goal-divider) - 17px), #261344ee var(--goal-divider), #261344f5),
-      url("./star-rail-prism.svg#mobile-trails");
+  :root[data-theme="star-rail"] .wb-goal-stack:not(.wb-goal-stack--empty) .sr-banner:has(.wb-counter) {
+    background: linear-gradient(112deg, #332070, #493394 56%, #5943a2);
+  }
+  :root[data-theme="star-rail"] .wb-goal-stack:not(.wb-goal-stack--empty) .sr-banner:has(.wb-counter) .wb-hero-orbits { background: none; }
+  :root[data-theme="star-rail"] .wb-goal-stack:not(.wb-goal-stack--empty) .sr-banner:has(.wb-counter)::before {
+    position: absolute;
+    z-index: -1;
+    top: calc(43% - 27px);
+    left: calc(var(--goal-divider) - 191px);
+    width: 180px;
+    height: 86px;
+    background: url("./star-rail-goal-trail.svg") center / contain no-repeat;
+    mix-blend-mode: screen;
+    pointer-events: none;
+    content: "";
+  }
+  :root[data-theme="star-rail"] .wb-goal-stack:not(.wb-goal-stack--empty) .sr-banner .wb-counter small {
+    text-shadow: 0 1px 2px #1a0e4259;
   }
   :root[data-theme="star-rail"] .wb-goal-stack--empty .wb-hero-comet::before { left: 64%; }
   :root[data-theme="star-rail"] .wb-goal-stack--empty .wb-hero-comet {
