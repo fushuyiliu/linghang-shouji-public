@@ -6,7 +6,7 @@ import {relative, resolve, extname, join} from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {chromium} from 'playwright';
 import {pressureBackup, verifyCustomPressureHeader, verifyPressureInteractions, verifyPressureLayout,
-    verifyRadarTouch, verifyTouchControls} from './verify-workbench-pressure.mjs';
+    verifyOverviewSticky, verifyRadarTouch, verifyTouchControls} from './verify-workbench-pressure.mjs';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
 const tempRoot = resolve(process.env.WORKBENCH_TEST_ROOT || join(root, '.tmp'));
@@ -654,6 +654,13 @@ try {
         assert(await cards.evaluate(node => node.isConnected));
         await deck.locator('[data-goal-toggle]').click();
         assert.equal(await deck.getAttribute('data-expanded'), 'false');
+        if (viewport === desktop) {
+            for (const size of [desktop, {width: 1280, height: 720}]) {
+                await page.setViewportSize(size);
+                await verifyOverviewSticky(page, {screenshots: process.env.WORKBENCH_STICKY_SCREENSHOTS});
+            }
+            await page.setViewportSize(desktop);
+        }
         await verifyPressureLayout(page, {screenshots: process.env.WORKBENCH_PRESSURE_SCREENSHOTS});
         if (viewport === mobile) {
             const collapse = action(page, 'pressure-collapse');
@@ -748,6 +755,7 @@ try {
                         document.documentElement.dataset.theme = theme;
                     });
                 }, theme);
+                if (viewport === desktop) await verifyOverviewSticky(page, {theme});
                 await verifyPressureLayout(page, {theme, screenshots: process.env.WORKBENCH_PRESSURE_SCREENSHOTS});
                 if (viewport === mobile) await verifyRadarTouch(page);
                 await verifyCustomPressureHeader(page, customSchedule, theme);

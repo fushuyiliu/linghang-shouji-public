@@ -225,6 +225,30 @@
 
 
 @media (width >= 640px) {
+  :root[data-theme="star-rail"] { --wb-timetable-banner: var(--wb-banner-background); }
+  :root[data-theme="star-rail"] .wb-hero-desktop-prism {
+    display: block;
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    z-index: -1;
+    pointer-events: none;
+  }
+  :root[data-theme="star-rail"] .wb-hero-orbits {
+    background: linear-gradient(90deg, #201344e8, #2013448c 26%, transparent 42% 74%, #291448b8 93%);
+  }
+  :root[data-theme="star-rail"] .wb-hero-comet::before { content: none; }
+  :root[data-theme="star-rail"] .wb-hero-desktop-comet {
+    display: block;
+    position: absolute;
+    top: 47%;
+    left: 73%;
+    width: min(330px, 59%);
+    aspect-ratio: 220 / 112;
+    transform: translate(-79.55%, -38.39%);
+    overflow: visible;
+  }
   :root[data-theme="star-rail"] .sr-layout .sr-banner.wb-hero {
     align-items: center;
     min-height: 116px;
@@ -430,5 +454,5 @@
   :root[data-theme="star-rail"] .sr-banner .wb-counter strong { color: CanvasText; background: none; filter: none; }
   :root[data-theme="star-rail"] :is(.wb-main, .wb-side, .wb-nav-bar, .wb-orbit-footer, .wb-top)::before,
   :root[data-theme="star-rail"] :is(.wb-top, .wb-side, .wb-side nav button.active, .wb-orbit-footer, .sr-card, .wb-exp-value)::after,
-  :root[data-theme="star-rail"] :is(.wb-editorial-rail, .wb-hero-comet) { display: none; }
+  :root[data-theme="star-rail"] :is(.wb-editorial-rail, .wb-hero-comet, .wb-hero-desktop-prism) { display: none; }
 }

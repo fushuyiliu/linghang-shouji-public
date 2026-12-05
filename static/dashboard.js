@@ -312,6 +312,7 @@ function overview() {
     return `<header class="wb-heading wb-overview-heading"><h1>今天，也向前一点。</h1>
           <span class="wb-editorial-rail" aria-hidden="true"><i></i> STARWARD · ✦</span>${MiniLevelBadge(level)}</header>${goalStack(goals)}
         <div class="wb-stack wb-section-grid"><div class="wb-grid wb-overview-grid">
+          <div class="wb-overview-columns">
           <div class="wb-overview-main">${StarRailCard({
             title: '今日主线任务',
             children: `<p class="wb-muted">完成全部主线任务，获得 +10 经验值</p>
@@ -339,7 +340,7 @@ function overview() {
           <div class="wb-overview-pressure">${StarRailCard({
             title: '高压周雷达', compact: true,
             children: pressureRadar(undefined, scheduleEvents),
-          })}</div></div>
+          })}</div></div></div>
           ${overviewExpense()}
           <div class="wb-overview-upcoming">${StarRailCard({
             title: '未来 7 天', silhouetteVariant: 'right', compact: true,

@@ -100,6 +100,70 @@ export const pressureCounts = page => pressureTiles(page).locator('strong').allT
 const schedule = page => page.locator('[data-nav="test-schedule"]').click();
 const overview = page => page.locator('[data-nav="overview"]').click();
 
+export async function verifyOverviewSticky(page, {theme = 'star-rail', screenshots} = {}) {
+    await page.locator('[data-nav="overview"]').click();
+    const reflection = page.locator('.wb-reflection-toggle');
+    const initial = await reflection.getAttribute('aria-expanded');
+    if (initial === 'false') await reflection.click();
+    await page.locator('.wb-reflection-viewport').evaluate(async node => {
+        await Promise.all(node.getAnimations().map(animation => animation.finished));
+    });
+
+    const measure = y => page.evaluate(scrollY => {
+        window.scrollTo({top: scrollY, behavior: 'instant'});
+        const bounds = selector => document.querySelector(selector).getBoundingClientRect().toJSON();
+        const side = document.querySelector('.wb-overview-side');
+        const ancestors = [];
+        for (let parent = side.parentElement; parent; parent = parent.parentElement) {
+            const {overflowX, overflowY, contain} = getComputedStyle(parent);
+            ancestors.push([parent.className || parent.tagName, overflowX, overflowY, contain]);
+        }
+        return {
+            scroll: window.scrollY, viewport: window.innerHeight, ancestors,
+            position: getComputedStyle(side).position,
+            experience: bounds('.wb-overview-experience'), radar: bounds('.wb-overview-pressure'),
+            left: bounds('.wb-overview-main'), expense: bounds('.wb-overview-expense'),
+            upcoming: bounds('.wb-overview-upcoming'), footer: bounds('.wb-orbit-footer'),
+        };
+    }, y);
+    const start = await measure(0);
+    assert.equal(start.position, 'sticky');
+    assert.deepEqual(start.ancestors.filter(([, x, y, contain]) =>
+        !['visible', 'clip'].includes(x) || !['visible', 'clip'].includes(y)
+        || /paint|strict|content/.test(contain)), []);
+    const gap = state => state.radar.top - state.experience.bottom;
+    const height = start.radar.bottom - start.experience.top;
+    const travel = start.left.height - height;
+    assert(travel >= 40, `Expanded reflection must provide scroll room: ${travel}px`);
+    assert(Math.abs(gap(start) - 24) <= 1);
+
+    const middle = await measure(start.experience.top - 24 + travel / 2);
+    assert(Math.abs(middle.experience.top - 24) <= 1);
+    assert(Math.abs(gap(middle) - gap(start)) <= 1);
+    assert(middle.radar.bottom <= middle.viewport);
+    await screenshot('sticky');
+
+    const end = await measure(start.left.bottom - height + 20);
+    assert(end.experience.top < 23);
+    assert(Math.abs(gap(end) - gap(start)) <= 1);
+    assert(end.radar.bottom <= end.left.bottom + 1);
+    assert(end.radar.bottom <= Math.min(end.expense.top, end.upcoming.top, end.footer.top) + 1);
+    await screenshot('leaving');
+
+    const footer = await measure(start.footer.top);
+    assert(footer.radar.bottom <= Math.min(footer.expense.top, footer.upcoming.top, footer.footer.top) + 1);
+    if (initial === 'false') await reflection.click();
+    await measure(0);
+    console.log(`Overview ${theme} ${page.viewportSize().width}×${middle.viewport}: pinned at ${middle.experience.top}px, gap ${gap(middle)}px, pair height ${height}px, exit clearance ${(end.expense.top - end.radar.bottom).toFixed(1)}px`);
+
+    async function screenshot(stage) {
+        if (!screenshots) return;
+        await mkdir(screenshots, {recursive: true});
+        await page.screenshot({path: join(screenshots, `${theme}-${page.viewportSize().width}-${stage}.png`),
+            animations: 'disabled', scale: 'device'});
+    }
+}
+
 export async function verifyPressureLayout(page, {theme = 'star-rail', screenshots} = {}) {
     await overview(page);
     await page.evaluate(() => document.fonts.ready);
