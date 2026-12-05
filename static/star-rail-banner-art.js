@@ -1,9 +1,10 @@
 const meteorGradients = [
-    ['halo', -330, 72, [[0, '#c4b5fd', 0], [.32, '#a5c5ff', .14], [.64, '#cfc5ff', .31], [1, '#ffe2a6', .28]]],
-    ['wake', -310, 85, [[0, '#8fa9f8', 0], [.31, '#a5d9ff', .26], [.56, '#c5f3ff', .69], [.78, '#e2edff', .66], [1, '#fff6d4', .53]]],
-    ['wake-core', -288, 76, [[0, '#a0c7ff', 0], [.35, '#c0ecff', .28], [.57, '#defaff', .57], [.84, '#fff4d7', .72], [1, '#fff9da', .8]]],
-    ['body', -310, 62, [[0, '#c4b5fd', 0], [.28, '#e8caff', .22], [.58, '#ffe198', .63], [.79, '#fff0b9', .95], [1, '#fffcf0', .97]]],
-    ['core', -276, 51, [[0, '#ffe5af', 0], [.39, '#fff1bb', .3], [.67, '#fff4c4', .84], [.86, '#fffbe4', .98], [1, '#fffdf2', 1]]],
+    ['halo', -373, 96, [[0, '#c4b5fd', 0], [.28, '#bbacff', .15], [.61, '#dfbeff', .28], [1, '#ffdca1', .30]]],
+    ['wake', -349, 98, [[0, '#8aa5ed', 0], [.29, '#a1ceff', .29], [.52, '#bdf2ed', .69], [.75, '#e5f4df', .69], [1, '#fff0bd', .48]]],
+    ['wake-core', -333, 93, [[0, '#a0c7ff', 0], [.34, '#b7e4ff', .36], [.59, '#e1ffef', .75], [.85, '#fff4cc', .70], [1, '#fff4c0', .76]]],
+    ['body', -370, 91, [[0, '#c4b5fd', 0], [.26, '#d8c5fe', .24], [.54, '#ffdda1', .70], [.77, '#ffeaa8', .94], [1, '#fff6d5', .97]]],
+    ['core', -351, 87, [[0, '#e4d3ff', 0], [.36, '#ffecc1', .35], [.60, '#fff1ba', .90], [.84, '#fff9dc', 1], [1, '#fffdf2', 1]]],
+    ['gold-edge', -391, 104, [[0, '#d4bcff', 0], [.32, '#e9c4e6', .18], [.56, '#ffe0a5', .61], [.82, '#ffefb5', .94], [1, '#fff2bb', .84]]],
     ['silk', -330, 70, [[0, '#c3caff', 0], [.3, '#d1d8ff', .19], [.63, '#e9e9ff', .59], [.84, '#fff7cf', .75], [1, '#fff8de', .67]]],
 ];
 
@@ -85,7 +86,7 @@ export function DesktopBannerArtwork() {
   <defs>
     ${meteorGradients.map(gradient => meteorGradient(uid, gradient)).join('')}
     <radialGradient id="${uid}-wake-light" gradientUnits="userSpaceOnUse" cx="0" cy="0" r="1"
-        gradientTransform="translate(-118 30) rotate(-17) scale(113 17)">
+        gradientTransform="translate(-145 20) rotate(-13) scale(144 19)">
       <stop stop-color="#ffce7d" stop-opacity=".28"/>
       <stop offset=".46" stop-color="#ffdb91" stop-opacity=".14"/>
       <stop offset="1" stop-color="#ffdb91" stop-opacity="0"/>
@@ -113,16 +114,17 @@ export function DesktopBannerArtwork() {
     </radialGradient>
   </defs>
   <g class="star-rail-meteor-tail" transform="translate(175 43) scale(.66)">
-    <rect x="-230" y="-28" width="263" height="96" fill="url(#${uid}-wake-light)"/>
-    <path d="M-331 125C-241 55-118 5 0 0C-110 19-184 91-229 131Z" fill="url(#${uid}-halo)"/>
-    <path d="M-320 125C-222 66-125 26 0 2C-110 33-185 89-236 132Z" fill="url(#${uid}-wake)"/>
-    <path d="M-297 123C-212 70-112 30-2 3C-105 31-189 83-267 127Z" fill="url(#${uid}-wake-core)"/>
-    <path d="M-323 112C-222 47-121 7 0 0C-101 17-204 66-303 121Z" fill="url(#${uid}-body)"/>
-    <path d="M-291 107C-210 54-100 9 0 0C-94 15-200 61-280 114Z" fill="url(#${uid}-core)"/>
+    <rect x="-300" y="-42" width="330" height="115" fill="url(#${uid}-wake-light)"/>
+    <path d="M-384 118C-272 44-121-3 0 0C-103 17-224 77-273 132Z" fill="url(#${uid}-halo)"/>
+    <path d="M-356 128C-252 64-146 25 0 1C-113 33-212 88-268 135Z" fill="url(#${uid}-wake)"/>
+    <path d="M-345 126C-249 70-129 20-2 2C-125 26-228 81-327 129Z" fill="url(#${uid}-wake-core)"/>
+    <path d="M-376 114C-265 48-130 4 0 0C-120 20-246 66-346 123Z" fill="url(#${uid}-body)"/>
+    <path d="M-352 114C-250 56-130 7 0 0C-115 16-242 67-339 118Z" fill="url(#${uid}-core)"/>
     <g fill="none" stroke="url(#${uid}-silk)" stroke-linecap="round">
-      <path d="M-338 112C-234 48-112 3 0 0" stroke-width="1.2" opacity=".67"/>
-      <path d="M-319 128C-220 65-97 9 0 1" stroke-width="1.35" opacity=".78"/>
-      <path d="M-269 136C-170 71-96 25-8 4" stroke-width="1.15" opacity=".55"/>
+      <path d="M-391 104C-283 37-138-6 0 0" stroke="url(#${uid}-gold-edge)" stroke-width="2.9"/>
+      <path d="M-383 102C-276 41-136 1 0 0" stroke-width="1.25" opacity=".73"/>
+      <path d="M-372 126C-256 60-123 15 0 1" stroke-width="1.35" opacity=".78"/>
+      <path d="M-310 139C-216 78-112 24-8 4" stroke-width="1.15" opacity=".55"/>
     </g>
     <g fill="#fff4ce">
       <circle cx="-41" cy="-9" r="1.4" opacity=".81"/>
@@ -136,7 +138,11 @@ export function DesktopBannerArtwork() {
       <circle cx="-214" cy="45" r="1.9" opacity=".84"/>
       <circle cx="-235" cy="62" r="2.2" opacity=".73"/>
       <circle cx="-245" cy="37" r="1.15" opacity=".70"/>
-      <circle cx="-274" cy="68" r="1.75" opacity=".57"/>
+      <circle cx="-274" cy="68" r="1.75" opacity=".75"/>
+      <circle cx="-288" cy="48" r="1.9" opacity=".88"/>
+      <circle cx="-314" cy="62" r="1.1" opacity=".60"/>
+      <circle cx="-332" cy="65" r="2.25" opacity=".85"/>
+      <circle cx="-267" cy="25" r="2.75" opacity=".89"/>
     </g>
   </g>
   <!-- The original four-point star is drawn over the desktop tail. -->
