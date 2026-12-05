@@ -13,13 +13,14 @@
   --wb-gold-glow: drop-shadow(0 0 2px #facc1566);
   --wb-pixel-checker: conic-gradient(#6d28d9 25%, #c4b5fd 0 50%, #6d28d9 0 75%, #c4b5fd 0);
   --wb-cityscape: url("./star-rail-city.svg");
+  --wb-canvas-chart: url("./star-rail-chart.svg");
   --wb-canvas-pattern-size: 16px 16px, min(100%, 1250px) auto, 100% 520px, 100% 520px, 100% 520px;
 }
 
 :root[data-theme="star-rail"] .wb-shell .wb-main {
   position: relative;
   background-image: radial-gradient(#8b5cf625 1.05px, transparent 1.2px),
-    url("./star-rail-chart.svg"),
+    var(--wb-canvas-chart),
     radial-gradient(ellipse at 20% 8%, #f9a8d446, transparent 70%),
     radial-gradient(ellipse at 73% 10%, #7dd3fc54, #bae6fd45 32%, transparent 70%),
     radial-gradient(ellipse at 95% 0%, #c4b5fd38, transparent 72%);
@@ -225,7 +226,11 @@
 
 
 @media (width >= 640px) {
-  :root[data-theme="star-rail"] { --wb-timetable-banner: var(--wb-banner-background); }
+  /* Keep the desktop canvas clear between the banner and the cards. */
+  :root[data-theme="star-rail"] {
+    --wb-canvas-chart: none;
+    --wb-timetable-banner: var(--wb-banner-background);
+  }
   :root[data-theme="star-rail"] .wb-hero-desktop-prism {
     display: block;
     position: absolute;
