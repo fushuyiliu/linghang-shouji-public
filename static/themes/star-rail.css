@@ -238,6 +238,7 @@
   :root[data-theme="star-rail"] .wb-hero-orbits {
     background: linear-gradient(90deg, #201344e8, #2013448c 26%, transparent 42% 74%, #291448b8 93%);
   }
+  :root[data-theme="star-rail"] .wb-hero-comet { mask-image: none; }
   :root[data-theme="star-rail"] .wb-hero-comet::before { content: none; }
   :root[data-theme="star-rail"] .wb-hero-desktop-comet {
     display: block;
