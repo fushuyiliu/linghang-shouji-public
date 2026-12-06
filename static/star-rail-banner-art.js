@@ -81,7 +81,7 @@ export function DesktopBannerArtwork() {
     </g>
   </g>
 </svg>`,
-        comet: `<svg class="wb-hero-desktop-comet" viewBox="0 0 220 112" shape-rendering="geometricPrecision"
+        comet: `<span class="wb-hero-desktop-tail"><svg class="wb-hero-desktop-comet" viewBox="0 0 220 112" shape-rendering="geometricPrecision"
     aria-hidden="true" focusable="false">
   <defs>
     ${meteorGradients.map(gradient => meteorGradient(uid, gradient)).join('')}
@@ -90,27 +90,6 @@ export function DesktopBannerArtwork() {
       <stop stop-color="#ffce7d" stop-opacity=".28"/>
       <stop offset=".46" stop-color="#ffdb91" stop-opacity=".14"/>
       <stop offset="1" stop-color="#ffdb91" stop-opacity="0"/>
-    </radialGradient>
-    <radialGradient id="${uid}-outer">
-      <stop stop-color="#fff4ce" stop-opacity=".65"/>
-      <stop offset=".28" stop-color="#fef08a" stop-opacity=".33"/>
-      <stop offset=".62" stop-color="#f59e0b" stop-opacity=".16"/>
-      <stop offset="1" stop-color="#f59e0b" stop-opacity="0"/>
-    </radialGradient>
-    <radialGradient id="${uid}-inner">
-      <stop stop-color="#fff" stop-opacity=".7"/>
-      <stop offset=".35" stop-color="#fef08a" stop-opacity=".32"/>
-      <stop offset="1" stop-color="#facc15" stop-opacity="0"/>
-    </radialGradient>
-    <radialGradient id="${uid}-needle">
-      <stop stop-color="#fff"/>
-      <stop offset=".35" stop-color="#fef08a" stop-opacity=".96"/>
-      <stop offset=".8" stop-color="#facc15" stop-opacity=".8"/>
-      <stop offset="1" stop-color="#f59e0b" stop-opacity=".2"/>
-    </radialGradient>
-    <radialGradient id="${uid}-filament" gradientUnits="userSpaceOnUse" cx="0" cy="0" r="29">
-      <stop stop-color="#fff" stop-opacity=".94"/>
-      <stop offset="1" stop-color="#fff" stop-opacity="0"/>
     </radialGradient>
   </defs>
   <g class="star-rail-meteor-tail" transform="translate(175 43) scale(.66)">
@@ -145,7 +124,32 @@ export function DesktopBannerArtwork() {
       <circle cx="-267" cy="25" r="2.75" opacity=".89"/>
     </g>
   </g>
-  <!-- The original four-point star is drawn over the desktop tail. -->
+</svg></span>
+<svg class="wb-hero-desktop-comet" viewBox="0 0 220 112" shape-rendering="geometricPrecision"
+    aria-hidden="true" focusable="false">
+  <defs>
+    <radialGradient id="${uid}-outer">
+      <stop stop-color="#fff4ce" stop-opacity=".65"/>
+      <stop offset=".28" stop-color="#fef08a" stop-opacity=".33"/>
+      <stop offset=".62" stop-color="#f59e0b" stop-opacity=".16"/>
+      <stop offset="1" stop-color="#f59e0b" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="${uid}-inner">
+      <stop stop-color="#fff" stop-opacity=".7"/>
+      <stop offset=".35" stop-color="#fef08a" stop-opacity=".32"/>
+      <stop offset="1" stop-color="#facc15" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="${uid}-needle">
+      <stop stop-color="#fff"/>
+      <stop offset=".35" stop-color="#fef08a" stop-opacity=".96"/>
+      <stop offset=".8" stop-color="#facc15" stop-opacity=".8"/>
+      <stop offset="1" stop-color="#f59e0b" stop-opacity=".2"/>
+    </radialGradient>
+    <radialGradient id="${uid}-filament" gradientUnits="userSpaceOnUse" cx="0" cy="0" r="29">
+      <stop stop-color="#fff" stop-opacity=".94"/>
+      <stop offset="1" stop-color="#fff" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
   <g transform="translate(175 43)">
     <circle r="34" fill="url(#${uid}-outer)"/>
     <circle r="15" fill="url(#${uid}-inner)"/>

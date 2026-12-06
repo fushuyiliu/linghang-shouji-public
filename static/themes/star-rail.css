@@ -254,6 +254,13 @@
   }
   :root[data-theme="star-rail"] .wb-hero-comet { mask-image: none; }
   :root[data-theme="star-rail"] .wb-hero-comet::before { content: none; }
+  :root[data-theme="star-rail"] .wb-hero-desktop-tail {
+    position: absolute;
+    inset: 0;
+  }
+  :root[data-theme="star-rail"] .sr-banner:not(:has(.wb-counter)) .wb-hero-desktop-tail {
+    mask-image: linear-gradient(to bottom, #000 82%, transparent);
+  }
   :root[data-theme="star-rail"] .wb-hero-desktop-comet {
     display: block;
     position: absolute;
