@@ -13,18 +13,28 @@
         if (screen.dataset.image && !art.src) art.src = screen.dataset.image;
     }
 
-    art.addEventListener('load', () => { art.hidden = false; });
-    art.addEventListener('error', () => { art.hidden = true; });
+    const defaultArtwork = screen.dataset.image &&
+        new URL(screen.dataset.image, location.href).pathname.endsWith('/static/brand/default/splash.webp');
+    art.addEventListener('load', () => {
+        art.hidden = false;
+        screen.classList.toggle('wb-launch--artwork', Boolean(defaultArtwork));
+    });
+    art.addEventListener('error', () => {
+        art.hidden = true;
+        screen.classList.remove('wb-launch--artwork');
+    });
     retry.addEventListener('click', () => location.reload());
 
     function start() {
         if (pending) return;
         pending = true;
+        screen.classList.remove('wb-launch--retry');
         shownAt = undefined;
         showTimer = setTimeout(show, delay);
         safetyTimer = setTimeout(() => {
             if (shownAt === undefined) show();
             document.querySelector('#boot-message').textContent = '连接时间较长，请重新加载或检查网络。';
+            screen.classList.add('wb-launch--retry');
             retry.hidden = false;
         }, 15000);
     }
@@ -47,6 +57,7 @@
     }
 
     window.workbenchBoot = {start, finish};
+    if (screen.dataset.image) art.src = screen.dataset.image;
     start();
     if (isSecureContext && 'serviceWorker' in navigator &&
         document.querySelector('meta[name="workbench-storage"]').content === 'server') {
