@@ -15,9 +15,100 @@ const types = {'.html':'text/html', '.js':'text/javascript', '.css':'text/css', 
     '.webmanifest':'application/manifest+json', '.png':'image/png', '.webp':'image/webp'};
 const localDate = '2026-12-03';
 const themes = ['star-rail', 'cream-forest', 'clean-saas', 'pink-journal', 'dark-dashboard'];
+
+async function verifyNativeBoot(browser, mode, shape) {
+    const page = await browser.newPage({viewport, isMobile: true, hasTouch: true, serviceWorkers: 'block', offline: true});
+    const appOrigin = 'https://localhost';
+    const errors = [], networkRequests = [];
+    page.on('console', message => {
+        if (message.type() === 'error') errors.push(message.text());
+    });
+    page.on('pageerror', error => errors.push(error.message));
+    // Serve the bundled files in-process like the Android shell, with networking disabled.
+    await page.route('**/*', async route => {
+        const url = new URL(route.request().url());
+        if (url.origin !== appOrigin || url.pathname.startsWith('/api/')) {
+            networkRequests.push(url.href);
+            return route.abort();
+        }
+        const filename = url.pathname === '/' ? '/index.html' : url.pathname;
+        let body = await readFile(join(assets, filename));
+        if (filename === '/index.html' && mode === 'local-lan-sync') {
+            body = body.toString().replace('name="workbench-storage" content="local"',
+                'name="workbench-storage" content="local-lan-sync"');
+        }
+        return route.fulfill({body, contentType: types[extname(filename)] || 'application/octet-stream'});
+    });
+    try {
+        await page.addInitScript(shape => {
+            window.nativeListeners = {registered: [], removed: []};
+            window.Capacitor = {
+                isNativePlatform: () => true,
+                Plugins: {
+                    App: {
+                        addListener(event) {
+                            window.nativeListeners.registered.push(event);
+                            if (shape === 'throw') throw Error('Native registration failed');
+                            if (shape === 'undefined') return;
+                            const remove = () => {
+                                window.nativeListeners.removed.push(event);
+                                throw Error('Native removal failed');
+                            };
+                            if (shape === 'sync') return {remove};
+                            return Promise.resolve({remove: async () => { remove(); }});
+                        },
+                        getLaunchUrl: () => undefined,
+                    },
+                    CapacitorHttp: {request: () => { throw Error('No network'); }},
+                    LanScanner: {scan: async () => ({code: ''})},
+                },
+            };
+        }, shape);
+        await page.clock.setFixedTime(new Date(localDate + 'T04:00:00Z'));
+        await page.goto(appOrigin);
+        await page.locator('#boot-screen').waitFor({state: 'hidden'});
+        const quick = page.locator('#workspace .wb-overview-expense');
+        await quick.waitFor();
+        assert.equal(await page.locator('meta[name="workbench-storage"]').getAttribute('content'), mode);
+        const expectedEvents = mode === 'local-lan-sync' ? ['appUrlOpen', 'appStateChange'] : [];
+        assert.deepEqual(await page.evaluate(() => window.nativeListeners.registered), expectedEvents);
+        assert.equal(await page.locator('#welcome').isVisible(), false);
+        assert.equal(await page.locator('#welcome-error').textContent(), '');
+
+        await quick.locator('[name=amount]').fill('12.34');
+        await quick.locator('[name=content]').fill('Bridge regression');
+        await quick.locator('button[type=submit]').click();
+        await page.locator('#expense-toast').waitFor();
+        await page.reload();
+        await page.locator('#boot-screen').waitFor({state: 'hidden'});
+        await quick.getByRole('button', {name: /本月已花.*12\.34/}).waitFor();
+        assert.equal(await page.locator('#welcome').isVisible(), false);
+        assert.equal(await page.locator('#welcome-error').textContent(), '');
+
+        await page.evaluate(() => window.dispatchEvent(new PageTransitionEvent('pagehide', {persisted: true})));
+        if (mode === 'local-lan-sync' && ['sync', 'promise'].includes(shape)) {
+            await page.waitForFunction(() => window.nativeListeners.removed.length === 2);
+            assert.deepEqual(await page.evaluate(() => window.nativeListeners.removed), expectedEvents);
+        }
+        await page.evaluate(() => window.dispatchEvent(new PageTransitionEvent('pageshow', {persisted: true})));
+        assert.deepEqual(await page.evaluate(() => window.nativeListeners.registered), [...expectedEvents, ...expectedEvents]);
+        assert.deepEqual(networkRequests, []);
+        assert.deepEqual(errors, []);
+        console.log('Native bridge boot and persistence:', mode, shape);
+    } finally {
+        await page.close();
+    }
+}
+
 let child, browser, staticServer;
 try {
     execFileSync(process.execPath, [join(root, 'ops/build-workbench-static.mjs'), assets], {cwd: root});
+    browser = await chromium.launch({executablePath: process.env.WORKBENCH_CHROMIUM || undefined, args:['--no-proxy-server']});
+    for (const mode of ['local', 'local-lan-sync']) {
+        for (const shape of ['sync', 'promise', 'undefined', 'throw']) {
+            await verifyNativeBoot(browser, mode, shape);
+        }
+    }
     staticServer = createServer(async (req, res) => {
         const url = new URL(req.url, 'http://localhost');
         const filename = url.pathname === '/' ? '/index.html' : url.pathname;
@@ -57,7 +148,6 @@ try {
         child.stdout.once('data', data => { clearTimeout(timer); resolve(String(data).trim()); });
     });
     const serverUrl = new URL(invite).origin;
-    browser = await chromium.launch({executablePath: process.env.WORKBENCH_CHROMIUM || undefined, args:['--no-proxy-server']});
     const desktop = await browser.newPage({viewport:{width:1440,height:900}});
     await desktop.clock.setFixedTime(new Date(localDate + 'T04:00:00Z'));
     await desktop.goto(invite);

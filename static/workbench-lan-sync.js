@@ -1,4 +1,5 @@
 import {validateDashboard} from './workbench-backup.js';
+import {bindCapacitorListener} from './capacitor-listener.js';
 
 export const emptyDashboard = {schema: 1, blocks: [], days: {}};
 const entityLists = new Set(['blocks', 'events', 'records', 'cards', 'progress', 'notes', 'habits', 'periods', 'courses']);
@@ -68,7 +69,7 @@ async function requestPeer(origin, path, pair, data) {
     const method = data === undefined ? 'GET' : 'POST';
     if (data !== undefined) headers['Content-Type'] = 'application/json';
     const timeout = data === undefined ? 1500 : 10000;
-    const native = globalThis.Capacitor?.isNativePlatform() && globalThis.Capacitor.Plugins.CapacitorHttp;
+    const native = nativePlugins()?.CapacitorHttp;
     if (native) {
         const response = await native.request({url, method, headers, data, disableRedirects: true,
             connectTimeout: timeout, readTimeout: timeout});
@@ -79,6 +80,11 @@ async function requestPeer(origin, path, pair, data) {
         cache: 'no-store', signal: AbortSignal.timeout(timeout), body: JSON.stringify(data)});
     if (!response.ok) throw Error('LAN request failed');
     return response.json();
+}
+
+function nativePlugins() {
+    const bridge = globalThis.Capacitor;
+    return bridge?.isNativePlatform?.() ? bridge.Plugins : undefined;
 }
 
 export function enableLanSync(storage) {
@@ -191,24 +197,40 @@ export function enableLanSync(storage) {
             window.addEventListener('focus', sync);
             window.addEventListener('pageshow', sync);
             document.addEventListener('visibilitychange', sync);
-            navigator.connection?.addEventListener('change', sync);
+            navigator.connection?.addEventListener?.('change', sync);
             setInterval(sync, 8000);
-            const app = globalThis.Capacitor?.isNativePlatform() && globalThis.Capacitor.Plugins.App;
+            queue();
+            const plugins = nativePlugins();
+            const app = plugins?.App;
             if (app) {
-                const consume = ({url} = {}) => {
-                    if (url?.startsWith('navigator-workbench://pair#')) hooks.offerPair(url);
+                const consume = result => {
+                    if (result?.url?.startsWith('navigator-workbench://pair#')) hooks.offerPair(result.url);
                 };
-                app.addListener('appUrlOpen', consume).catch(() => {});
-                app.addListener('appStateChange', ({isActive}) => {
-                    if (isActive) queue();
-                }).catch(() => {});
-                app.getLaunchUrl().then(consume).catch(() => {});
-                hooks.scanCode(async () => {
-                    const result = await globalThis.Capacitor.Plugins.LanScanner.scan();
-                    return result.code;
+                let dispose = [];
+                const bindApp = () => {
+                    dispose = [
+                        bindCapacitorListener(app, 'appUrlOpen', consume),
+                        bindCapacitorListener(app, 'appStateChange', state => {
+                            if (state?.isActive) queue();
+                        }),
+                    ];
+                };
+                bindApp();
+                window.addEventListener('pagehide', () => {
+                    for (const remove of dispose) remove();
+                    dispose = [];
+                });
+                window.addEventListener('pageshow', event => {
+                    if (event.persisted && !dispose.length) bindApp();
+                });
+                Promise.resolve().then(() => app.getLaunchUrl?.()).then(consume).catch(error => {
+                    console.warn('Capacitor launch URL unavailable:', error);
                 });
             }
-            queue();
+            const scanner = plugins?.LanScanner;
+            if (typeof scanner?.scan === 'function') {
+                hooks.scanCode(async () => (await scanner.scan()).code);
+            }
         },
     };
 }

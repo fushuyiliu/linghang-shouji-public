@@ -2,6 +2,12 @@ import {emptyDashboard, stampChanges} from './workbench-lan-sync.js';
 import {defaultBudgetCents, defaultCategories} from './workbench-planning.js';
 import {validateDashboard, validateExpense, validateLegacyItems} from './workbench-backup.js';
 
+export class LocalStorageError extends Error {
+    constructor(cause) {
+        super('IndexedDB operation failed', {cause});
+    }
+}
+
 export function openLocalStorage(newId, lan = false) {
     // Distinguish projects hosted under sibling paths on the same Pages origin.
     const scope = new URL('.', location.href).pathname;
@@ -21,7 +27,7 @@ export function openLocalStorage(newId, lan = false) {
                     resolve(db);
                 };
                 request.onerror = () => reject(request.error);
-            }).catch(error => { opened = undefined; throw error; });
+            }).catch(error => { opened = undefined; throw new LocalStorageError(error); });
         }
         return opened;
     }
@@ -29,9 +35,15 @@ export function openLocalStorage(newId, lan = false) {
     async function transact(update) {
         const db = await start();
         return new Promise((resolve, reject) => {
-            const transaction = db.transaction(storeName, update ? 'readwrite' : 'readonly');
-            const records = transaction.objectStore(storeName);
-            const request = records.get(key);
+            let transaction, records, request;
+            try {
+                transaction = db.transaction(storeName, update ? 'readwrite' : 'readonly');
+                records = transaction.objectStore(storeName);
+                request = records.get(key);
+            } catch (error) {
+                reject(new LocalStorageError(error));
+                return;
+            }
             let result, failure, changed = false;
             request.onsuccess = () => {
                 const snapshot = request.result ?? {
@@ -47,7 +59,11 @@ export function openLocalStorage(newId, lan = false) {
                             stampChanges(snapshot.dashboard.data ?? emptyDashboard, result.dashboard.data, clock, Date.now());
                             result.lan = {...previous, clock};
                         }
-                        records.put(result, key);
+                        try {
+                            records.put(result, key);
+                        } catch (error) {
+                            throw new LocalStorageError(error);
+                        }
                         changed = true;
                     }
                 } catch (error) {
@@ -56,10 +72,14 @@ export function openLocalStorage(newId, lan = false) {
                 }
             };
             transaction.oncomplete = () => {
-                if (changed) channel?.postMessage('changed');
                 resolve(result);
+                try {
+                    if (changed) channel?.postMessage('changed');
+                } catch (error) {
+                    console.warn('Workbench change notification unavailable:', error);
+                }
             };
-            transaction.onabort = () => reject(failure ?? transaction.error ?? new Error('本机存储事务已中止'));
+            transaction.onabort = () => reject(failure ?? new LocalStorageError(transaction.error));
         });
     }
 

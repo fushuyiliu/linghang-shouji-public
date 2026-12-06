@@ -36,7 +36,7 @@ python scripts/build_android_apk.py --mode cloud --server-url https://your-domai
 python scripts/serve_apk.py dist-apk/领航手记-定制版.apk
 ```
 
-电脑和手机连在同一 Wi-Fi。扫描终端二维码，下载 APK 后按安卓提示允许当前浏览器安装。首次打包会固定 `.local/android-signing.keystore` 和对应密码文件。把两份文件离线备份。扫码下载页与工作台配对码是两个入口。预填配对的私有包先实测连通再交付。升级时保留 **相同 application ID、签名、运行模式和 WebView 本地存储地址**，并提高 versionCode。2.8.1 是工作台版本，APK 的版本码由构建参数 --version-code 控制。异签名旧包或旧壳存储地址不同，先导出 JSON，再由用户选择迁移方式。
+电脑和手机连在同一 Wi-Fi。扫描终端二维码，下载 APK 后按安卓提示允许当前浏览器安装。首次打包会固定 `.local/android-signing.keystore` 和对应密码文件。把两份文件离线备份。扫码下载页与工作台配对码是两个入口。预填配对的私有包先实测连通再交付。升级时保留 **相同 application ID、签名、运行模式和 WebView 本地存储地址**，并提高 versionCode。2.8.2 是工作台版本，APK 的版本码由构建参数 --version-code 控制。异签名旧包或旧壳存储地址不同，先导出 JSON，再由用户选择迁移方式。
 
 ## GitHub Actions 云打包
 

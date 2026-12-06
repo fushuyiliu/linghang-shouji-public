@@ -10,6 +10,7 @@ import {defaultBudgetCents, defaultCategories, defaultColumns, expenseDateLabel,
     LedgerEntryForm, ledgerDate, ledgerForm, ledgerRecords, mountLedgerCalendar, readLedgerEntry, splitNames, toCents} from './workbench-planning.js';
 
 import {createWorkbenchStorage, newId as uid} from './workbench-storage.js';
+import {LocalStorageError} from './workbench-storage-local.js';
 import {WeeklyPressureRadar, eventInWeek, maxPressureThreshold, pendingScheduleEvent, pressureThreshold,
     pressureWeeks, validPressureThreshold} from './workbench-pressure.js';
 
@@ -180,6 +181,7 @@ async function boot() {
     window.workbenchBoot.start();
     const pairButton = $('#pair-form button[type=submit]');
     pairButton.disabled = $('#pair-retry').disabled = true;
+    let loadingData = true;
     try {
         const invite = token;
         token = null;
@@ -196,23 +198,35 @@ async function boot() {
                 applySnapshot(await storage.read());
             }
         }
+        loadingData = false;
         $('#welcome').hidden = true;
         $('#workspace').hidden = false;
         status(readyLabel);
         render();
-        storage.subscribe(refresh, () => {
-            if (activeDate !== today() && !$('#edit-dialog').open && !replacing) render();
-        }, {canApply: canRefresh, status: setLanStatus, offerPair, scanCode: enableLanScanner});
+        Promise.resolve().then(() => {
+            storage.subscribe(refresh, () => {
+                if (activeDate !== today() && !$('#edit-dialog').open && !replacing) render();
+            }, {canApply: canRefresh, status: setLanStatus, offerPair, scanCode: enableLanScanner});
+        }).catch(error => {
+            console.warn('Workbench background updates unavailable:', error);
+        });
     } catch (e) {
         $('#workspace').hidden = true;
         $('#welcome').hidden = false;
         $('#pair-form').hidden = local;
         const pairArt = $('#pair-art'), picture = $('#boot-screen').dataset.image;
         if (picture && !pairArt.src) pairArt.src = picture;
-        $('#welcome-error').textContent = local
-            ? '暂时无法打开本机存储。请允许此站点保存数据后重试。'
-            : (e.status === 401 ? e.message + '。请使用有效的一次性设备链接。' : '暂时无法连接工作台，请重试。');
-        $('#pair-retry').hidden = !local && e.status === 401;
+        const needsPairing = loadingData && !local && e?.status === 401;
+        let message = '工作台启动遇到异常，请重试。';
+        if (local && e instanceof LocalStorageError) {
+            message = '暂时无法打开本机存储，请重试。';
+        } else if (needsPairing) {
+            message = e.message + '。请使用有效的一次性设备链接。';
+        } else if (loadingData && !local) {
+            message = '暂时无法连接工作台，请重试。';
+        }
+        $('#welcome-error').textContent = message;
+        $('#pair-retry').hidden = needsPairing;
     } finally {
         await window.workbenchBoot.finish();
         booting = false;
