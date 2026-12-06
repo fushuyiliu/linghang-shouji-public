@@ -226,10 +226,19 @@
 
 
 @media (width >= 640px) {
-  /* Keep the desktop canvas clear between the banner and the cards. */
   :root[data-theme="star-rail"] {
     --wb-canvas-chart: none;
     --wb-timetable-banner: var(--wb-banner-background);
+  }
+  :root[data-theme="star-rail"] .wb-shell .wb-main { isolation: isolate; }
+  :root[data-theme="star-rail"] .wb-main::after {
+    content: "";
+    position: absolute;
+    inset: 0 0 auto;
+    height: var(--wb-chart-limit, 0px);
+    z-index: -1;
+    pointer-events: none;
+    background: url("./star-rail-chart.svg") center top / min(100%, 1250px) auto no-repeat;
   }
   :root[data-theme="star-rail"] .wb-hero-desktop-prism {
     display: block;
@@ -459,6 +468,6 @@
 @media (forced-colors: active) {
   :root[data-theme="star-rail"] .sr-banner .wb-counter strong { color: CanvasText; background: none; filter: none; }
   :root[data-theme="star-rail"] :is(.wb-main, .wb-side, .wb-nav-bar, .wb-orbit-footer, .wb-top)::before,
-  :root[data-theme="star-rail"] :is(.wb-top, .wb-side, .wb-side nav button.active, .wb-orbit-footer, .sr-card, .wb-exp-value)::after,
+  :root[data-theme="star-rail"] :is(.wb-main, .wb-top, .wb-side, .wb-side nav button.active, .wb-orbit-footer, .sr-card, .wb-exp-value)::after,
   :root[data-theme="star-rail"] :is(.wb-editorial-rail, .wb-hero-comet, .wb-hero-desktop-prism) { display: none; }
 }

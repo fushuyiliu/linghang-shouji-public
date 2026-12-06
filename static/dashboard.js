@@ -436,6 +436,14 @@ function nav() {
     }
     updateNavEdges();
 }
+const desktopChart = matchMedia('(min-width: 640px)');
+function fitCanvasChart() {
+    const main = $('.wb-main');
+    if (!desktopChart.matches || document.documentElement.dataset.theme !== 'star-rail') return;
+    const banner = $('#content .wb-hero');
+    const bottom = banner ? banner.getBoundingClientRect().bottom : main.getBoundingClientRect().bottom;
+    main.style.setProperty('--wb-chart-limit', Math.max(0, bottom - main.getBoundingClientRect().top) + 'px');
+}
 let reflectionObserver;
 function render() {
     if (!data) return;
@@ -460,6 +468,7 @@ function render() {
         : current.startsWith('manage:') ? manage(block(current.slice(7)))
         : renderBlock(b, {activeDate, shift, diff}, b.type === 'timetable' ? timetableView(b.id)
             : b.type === 'schedule' ? schedulePressure(b) : ledgerView(b.id));
+    if (desktopChart.matches) requestAnimationFrame(fitCanvasChart);
     reflectionObserver = mountReflection($('#content [data-collapsible-reflection]'), previousReflection);
     const nextForm = $('#content .wb-ledger-form');
     if (oldForm && nextForm?.dataset.target === oldForm.dataset.target) {
@@ -1330,6 +1339,7 @@ window.visualViewport?.addEventListener('resize', fitDayDialog);
 window.visualViewport?.addEventListener('scroll', fitDayDialog);
 $('#navigation').addEventListener('scroll', updateNavEdges, {passive: true});
 new ResizeObserver(updateNavEdges).observe($('#navigation'));
+new ResizeObserver(fitCanvasChart).observe($('#content'));
 window.addEventListener('resize', () => {
     document.querySelectorAll(autosizeFields).forEach(fitTextarea);
     fitDayDialog();
