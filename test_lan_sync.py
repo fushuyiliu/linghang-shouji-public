@@ -1,10 +1,12 @@
 import copy
+import json
 import tempfile
 import unittest
+from unittest.mock import patch
 
 from app import create_app
 from lan_merge import stamps
-from lan_sync import EMPTY
+from lan_sync import EMPTY, LanSync
 
 
 def fixture():
@@ -61,9 +63,85 @@ class LanSyncTests(unittest.TestCase):
         self.assertEqual(data['weeklyPressureThreshold'], 5)
         self.assertEqual(self.merge(base, phone, clock).json, response.json)
         with self.workbench.store.db() as db:
-            self.assertEqual(db.execute('SELECT COUNT(*) FROM lan_sync_snapshots').fetchone()[0], 1)
+            self.assertEqual(db.execute('SELECT COUNT(*) FROM lan_sync_snapshots').fetchone()[0], 2)
         self.sync.rollback()
         self.assertEqual(self.workbench.dashboard()['data'], pc)
+        with self.workbench.store.db() as db:
+            backup = db.execute('SELECT * FROM lan_sync_snapshots ORDER BY revision DESC LIMIT 1').fetchone()
+            self.assertEqual(backup['reason'], '回滚前自动备份')
+            self.assertTrue(backup['createdAt'])
+            self.assertIn('"expensesCount": 2', backup['summary'])
+        self.sync.rollback()
+        self.assertEqual(self.workbench.dashboard()['data'], data)
+
+    def test_peer_presence_requires_acknowledged_revision(self):
+        def heartbeat(**payload):
+            return self.client.post('/api/lan-sync/heartbeat', headers=self.auth, json={
+                'serverId': self.sync.server_id, 'deviceId': 'test-phone', **payload,
+            }).json
+
+        with self.workbench.store.db() as db:
+            self.assertEqual(self.sync.status(db)['state'], 'local')
+        self.assertEqual(heartbeat(syncing=True)['state'], 'syncing')
+        data = fixture()
+        version = self.workbench.save_dashboard(0, data)['version']
+        self.assertEqual(heartbeat(revision=0)['state'], 'offline')
+        ack = heartbeat(revision=version, merged=True)
+        self.assertEqual(ack['state'], 'synced')
+        self.assertTrue(ack['lastSyncedAt'])
+        with patch('lan_sync.time.time', return_value=ack['lastPeerSeenAt'] + 41):
+            with self.workbench.store.db() as db:
+                self.assertEqual(self.sync.status(db)['state'], 'offline')
+        self.assertEqual(heartbeat(revision=version)['state'], 'synced')
+        self.assertEqual(heartbeat(offline=True)['state'], 'offline')
+
+    def test_migrates_legacy_backup_and_pair_identity(self):
+        with self.workbench.store.db() as db:
+            db.execute('DROP TABLE lan_sync_snapshots')
+            db.execute('CREATE TABLE lan_sync_snapshots (revision INTEGER PRIMARY KEY, payload TEXT, clock TEXT)')
+            db.execute('INSERT INTO lan_sync_snapshots VALUES (63, ?, ?)', (json.dumps(fixture()), '{}'))
+        reloaded = LanSync(self.workbench)
+        self.assertEqual((reloaded.server_id, reloaded.token), (self.sync.server_id, self.sync.token))
+        with self.workbench.store.db() as db:
+            backup = db.execute('SELECT * FROM lan_sync_snapshots WHERE revision=63').fetchone()
+            self.assertIsNone(backup['createdAt'])
+            self.assertIsNone(backup['summary'])
+            self.assertEqual(reloaded.status(db)['state'], 'offline')
+        reloaded.rollback(63)
+        self.assertEqual(self.workbench.dashboard()['data'], fixture())
+
+    def test_events_stream_pushes_heartbeat_merge_and_timeout(self):
+        self.assertEqual(self.client.post('/api/workbench/redeem',
+                                         json={'token': self.workbench.invite()}).status_code, 200)
+        stream = self.client.get('/api/workbench/events', buffered=False)
+        self.addCleanup(stream.close)
+        self.assertEqual(stream.mimetype, 'text/event-stream')
+        frames = iter(stream.response)
+
+        def next_status():
+            for frame in frames:
+                if frame.startswith(b'event: lan-status\n'):
+                    return json.loads(frame.splitlines()[1].removeprefix(b'data: '))
+            self.fail('LAN status event missing')
+
+        def heartbeat(**extra):
+            result = self.client.post('/api/lan-sync/heartbeat', headers=self.auth, json={
+                'serverId': self.sync.server_id, 'deviceId': 'sse-phone', **extra,
+            })
+            self.assertEqual(result.status_code, 200)
+
+        self.assertEqual(next_status()['state'], 'local')
+        heartbeat(syncing=True)
+        self.assertEqual(next_status()['state'], 'syncing')
+        merged = self.merge(EMPTY, fixture(), {})
+        self.assertEqual(merged.status_code, 200)
+        heartbeat(merged=True, revision=merged.json['version'])
+        synced = next_status()
+        self.assertEqual(synced['state'], 'synced')
+        with patch('lan_sync.time.time', return_value=synced['lastPeerSeenAt'] + 41):
+            self.assertEqual(next_status()['state'], 'offline')
+        heartbeat(revision=merged.json['version'])
+        self.assertEqual(next_status()['state'], 'synced')
 
     def test_fresh_pair_cannot_resurrect_old_entry_and_ties_are_stable(self):
         base = fixture()

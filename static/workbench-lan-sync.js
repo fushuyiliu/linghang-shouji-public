@@ -52,11 +52,13 @@ function localUrl(value) {
     return url.origin;
 }
 
-export function parsePairCode(input) {
+export function parsePairingPayload(input) {
     const key = input.trim();
-    const data = JSON.parse(key.startsWith('navigator-workbench://pair#')
-        ? decodeURIComponent(key.split('#')[1]) : key);
-    if (!/^[a-f0-9]{32}$/.test(data.serverId) || !/^[a-zA-Z0-9_-]{43}$/.test(data.syncToken) ||
+    const [format, serverId, syncToken, ...addresses] = key.split('|');
+    const data = format === 'N1'
+        ? {serverId, syncToken, lanUrls: addresses.map(address => 'http://' + address)}
+        : JSON.parse(key.startsWith('navigator-workbench://pair#') ? decodeURIComponent(key.split('#')[1]) : key);
+    if (!data || !/^[a-f0-9]{32}$/.test(data.serverId) || !/^[a-zA-Z0-9_-]{43}$/.test(data.syncToken) ||
         !Array.isArray(data.lanUrls) || !data.lanUrls.length || data.lanUrls.length > 4) {
         throw Error('配对码无效。请从电脑重新复制。');
     }
@@ -87,27 +89,48 @@ function nativePlugins() {
     return bridge?.isNativePlatform?.() ? bridge.Plugins : undefined;
 }
 
-export function enableLanSync(storage) {
+export function enableLanSync(storage, newId) {
     let pair = null;
     try {
         const saved = localStorage.getItem(pairKey);
         const embedded = document.querySelector('meta[name="workbench-lan-pair"]')?.content;
-        if (saved && saved !== 'unpaired') pair = parsePairCode(saved);
+        if (saved && saved !== 'unpaired') pair = parsePairingPayload(saved);
         else if (saved === null && embedded) {
-            pair = parsePairCode(embedded);
+            pair = parsePairingPayload(embedded);
             localStorage.setItem(pairKey, JSON.stringify(pair));
         }
     } catch { /* An invalid pairing must never prevent opening the local records. */ }
     let running, state = pair ? 'offline' : 'local', notify = () => {}, refresh = () => {};
     let canApply = () => true, timer;
+    let deviceId, activeOrigin, pendingCandidate, foreground = true;
+    let continuePairing;
+
+    function heartbeat(origin, activePair, revision, extra = {}) {
+        if (!deviceId) {
+            deviceId = localStorage.getItem(pairKey + ':device') || newId();
+            localStorage.setItem(pairKey + ':device', deviceId);
+        }
+        return requestPeer(origin, 'heartbeat', activePair, {
+            deviceId, serverId: activePair.serverId, revision, ...extra,
+        });
+    }
+
+    function disconnect() {
+        if (pair && activeOrigin) void heartbeat(activeOrigin, pair, null, {offline: true}).catch(() => {});
+        if (pair) update('offline');
+    }
 
     function update(next) {
         state = next;
         notify(next);
     }
 
-    async function exchange(activePair) {
-        if (!activePair || !canApply()) return;
+    async function exchange(activePair, force, candidate) {
+        if (!activePair) return;
+        const current = () => candidate ? pendingCandidate === activePair : pair === activePair;
+        const available = () => current() && foreground && !document.hidden;
+        const previousState = state;
+        let origin;
         const snapshot = await storage.read();
         if (!snapshot.dashboard.data) return;
         try {
@@ -116,35 +139,80 @@ export function enableLanSync(storage) {
                 if (health.serverId !== activePair.serverId) throw Error('Unknown computer');
                 return origin;
             });
-            const origin = await Promise.any(candidates);
-            if (pair !== activePair) return;
+            origin = await Promise.any(candidates);
+            if (!available()) return;
+            if (!candidate) activeOrigin = origin;
+            const previous = snapshot.lan?.serverId === activePair.serverId ? snapshot.lan : null;
+            const revision = previous?.serverVersion ?? null;
+            const dirty = !previous || Object.keys(previous.clock).length > 0;
+            if (!canApply()) {
+                if (!candidate) {
+                    await heartbeat(origin, activePair, null);
+                    if (current()) update('offline');
+                }
+                return;
+            }
+            if (!force && !dirty) {
+                const peer = await heartbeat(origin, activePair, revision);
+                if (peer.serverRevision === revision) {
+                    if (available()) update('synced');
+                    return;
+                }
+            }
+            if (!available()) return;
             update('syncing');
+            await heartbeat(origin, activePair, null, {syncing: true});
+            if (!available()) return;
             const response = await requestPeer(origin, 'merge', activePair, {
                 serverId: activePair.serverId,
-                base: snapshot.lan?.serverId === activePair.serverId ? snapshot.lan.base : emptyDashboard,
+                base: previous?.base ?? emptyDashboard,
                 data: snapshot.dashboard.data,
                 clock: snapshot.lan?.clock ?? {},
             });
             if (response.serverId !== activePair.serverId) throw Error('Unknown computer');
             validateDashboard(response.data);
-            if (pair !== activePair) return;
+            if (!available()) return;
             const accepted = await storage.acceptSync(snapshot.dashboard.version, activePair.serverId, response,
-                () => pair === activePair && canApply());
-            if (pair !== activePair) return;
+                () => available() && canApply());
+            if (!available()) return;
             if (!accepted) {
-                queue();
+                if (!candidate) queue();
                 return;
             }
             await refresh();
+            if (!available()) return;
+            const peer = await heartbeat(origin, activePair, response.version, {merged: true});
+            if (!available()) return;
+            if (peer.serverRevision !== response.version) {
+                if (!candidate) queue();
+                return;
+            }
+            if (candidate) {
+                localStorage.setItem(pairKey, JSON.stringify(activePair));
+                if (pair && pair.serverId !== activePair.serverId) disconnect();
+                pair = activePair;
+                pendingCandidate = null;
+                activeOrigin = origin;
+            }
             update('synced');
         } catch {
-            if (pair === activePair) update('offline');
+            if (current() && !candidate) disconnect();
+        } finally {
+            if (candidate && pendingCandidate === activePair) {
+                if (origin && pair?.serverId !== activePair.serverId) {
+                    await heartbeat(origin, activePair, null, {offline: true}).catch(() => {});
+                }
+                update(pair ? (foreground && !document.hidden ? previousState : 'offline') : 'local');
+            }
         }
     }
 
-    function sync() {
-        if (running || !pair || document.hidden) return running;
-        running = exchange(pair).catch(() => update(pair ? 'offline' : 'local')).finally(() => { running = null; });
+    function sync(force = false, candidate = null) {
+        const activePair = candidate || pair;
+        if (running || !activePair || document.hidden || !foreground) return running;
+        running = exchange(activePair, force === true, candidate).catch(() => {
+            if (!candidate && pair === activePair) update('offline');
+        }).finally(() => { running = null; });
         return running;
     }
 
@@ -154,19 +222,46 @@ export function enableLanSync(storage) {
         timer = setTimeout(sync, 350);
     }
 
+    async function retryCandidate() {
+        const candidate = pendingCandidate;
+        if (!candidate) return false;
+        clearTimeout(timer);
+        await running;
+        if (!foreground || document.hidden) {
+            await new Promise(resolve => {
+                const timeout = setTimeout(finish, 3500);
+                function finish() {
+                    clearTimeout(timeout);
+                    continuePairing = null;
+                    resolve();
+                }
+                continuePairing = finish;
+            });
+        }
+        if (candidate !== pendingCandidate) return false;
+        await running;
+        if (candidate !== pendingCandidate) return false;
+        await sync(true, candidate);
+        return pair === candidate && state === 'synced';
+    }
+
     return {
         ...storage, mode: 'local-lan-sync', sync,
         get syncState() { return state; },
-        get paired() { return Boolean(pair); },
+        get isPaired() { return Boolean(pair); },
+        get pairedAddress() { return pair?.lanUrls[0]; },
+        get pendingCandidate() { return pendingCandidate?.lanUrls[0]; },
         setPair(code) {
-            const parsed = parsePairCode(code);
-            localStorage.setItem(pairKey, JSON.stringify(parsed));
-            pair = parsed;
-            queue();
+            pendingCandidate = parsePairingPayload(code);
+            return retryCandidate();
         },
+        retryCandidate,
+        discardCandidate() { pendingCandidate = null; },
         unpair() {
             localStorage.setItem(pairKey, 'unpaired');
-            pair = null;
+            disconnect();
+            pair = pendingCandidate = null;
+            activeOrigin = null;
             update('local');
         },
         async save(payload) {
@@ -187,18 +282,26 @@ export function enableLanSync(storage) {
             update(state);
             window.addEventListener('storage', event => {
                 if (event.key !== pairKey) return;
+                activeOrigin = null;
+                pendingCandidate = null;
                 try {
-                    pair = event.newValue && event.newValue !== 'unpaired' ? parsePairCode(event.newValue) : null;
+                    pair = event.newValue && event.newValue !== 'unpaired' ? parsePairingPayload(event.newValue) : null;
                 } catch { pair = null; }
                 update(pair ? 'offline' : 'local');
                 queue();
             });
             window.addEventListener('online', sync);
+            window.addEventListener('offline', disconnect);
             window.addEventListener('focus', sync);
             window.addEventListener('pageshow', sync);
-            document.addEventListener('visibilitychange', sync);
+            document.addEventListener('visibilitychange', () => {
+                if (document.hidden) disconnect();
+                else if (foreground && continuePairing) continuePairing();
+                else sync();
+            });
+            window.addEventListener('pagehide', disconnect);
             navigator.connection?.addEventListener?.('change', sync);
-            setInterval(sync, 8000);
+            setInterval(sync, 16000);
             queue();
             const plugins = nativePlugins();
             const app = plugins?.App;
@@ -211,7 +314,10 @@ export function enableLanSync(storage) {
                     dispose = [
                         bindCapacitorListener(app, 'appUrlOpen', consume),
                         bindCapacitorListener(app, 'appStateChange', state => {
-                            if (state?.isActive) queue();
+                            foreground = state?.isActive !== false;
+                            if (!foreground) disconnect();
+                            else if (!document.hidden && continuePairing) continuePairing();
+                            else queue();
                         }),
                     ];
                 };
@@ -226,10 +332,6 @@ export function enableLanSync(storage) {
                 Promise.resolve().then(() => app.getLaunchUrl?.()).then(consume).catch(error => {
                     console.warn('Capacitor launch URL unavailable:', error);
                 });
-            }
-            const scanner = plugins?.LanScanner;
-            if (typeof scanner?.scan === 'function') {
-                hooks.scanCode(async () => (await scanner.scan()).code);
             }
         },
     };

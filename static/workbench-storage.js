@@ -41,11 +41,14 @@ function serverStorage() {
         lanRollback: revision => request('lan-rollback', 'POST', {revision}),
         invite: () => request('invite', 'POST', {}),
         logout: () => request('logout', 'POST', {}),
-        subscribe(refresh, tick) {
+        subscribe(refresh, tick, hooks = {}) {
             let stream;
             const openStream = () => {
                 stream = new EventSource('/api/workbench/events');
                 stream.onmessage = refresh;
+                if (hooks.lanStatus) {
+                    stream.addEventListener('lan-status', event => hooks.lanStatus(JSON.parse(event.data)));
+                }
             };
             openStream();
             window.addEventListener('pagehide', () => stream.close());
@@ -55,6 +58,9 @@ function serverStorage() {
             setInterval(() => {
                 if (!document.hidden) {
                     if (stream.readyState === EventSource.CLOSED) openStream();
+                    if (hooks.lanStatus && stream.readyState !== EventSource.OPEN) {
+                        request('lan-status').then(hooks.lanStatus).catch(() => {});
+                    }
                     tick();
                     refresh();
                 }
@@ -64,6 +70,6 @@ function serverStorage() {
 }
 
 export function createWorkbenchStorage(mode) {
-    if (mode === 'local-lan-sync') return enableLanSync(openLocalStorage(newId, true));
+    if (mode === 'local-lan-sync') return enableLanSync(openLocalStorage(newId, true), newId);
     return mode === 'local' ? openLocalStorage(newId) : serverStorage();
 }

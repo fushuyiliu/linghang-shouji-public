@@ -83,7 +83,7 @@ def create_app(root, secure_cookie=False, *, legacy_archive=False, workbench=Fal
             if request.blueprint == 'lan_sync':
                 return
             if request.blueprint != 'workbench' and not (
-                    lan_sync and request.endpoint in ('workbench_lan_pair', 'workbench_lan_qr', 'workbench_lan_snapshots', 'workbench_lan_rollback')):
+                    lan_sync and request.endpoint in ('workbench_lan_pair', 'workbench_lan_qr', 'workbench_lan_snapshots', 'workbench_lan_rollback', 'workbench_lan_status')):
                 abort(404, '此入口已停用')
         if not legacy_archive and (request.path in retired or request.path.startswith(retired_prefixes)
                                    or request.endpoint == 'source_visibility'):
@@ -174,7 +174,7 @@ def create_app(root, secure_cookie=False, *, legacy_archive=False, workbench=Fal
         with store.db() as db:
             if workbench:
                 db.execute('SELECT revision FROM workbench_state').fetchone()
-                response = jsonify(ok=True, service='wechat-hub', version='2.8.2', workbench_ready=True)
+                response = jsonify(ok=True, service='wechat-hub', version='2.8.3', workbench_ready=True)
                 instance = app.config.get('WORKBENCH_LOCAL_INSTANCE')
                 if instance and request.host.split(':', 1)[0] == '127.0.0.1':
                     response.headers['X-Workbench-Local-Instance'] = instance

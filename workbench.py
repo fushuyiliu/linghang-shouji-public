@@ -259,6 +259,7 @@ class Workbench:
 
     def events(self, token_hash):
         last_revision = None
+        last_lan_status = None
         deadline = time.monotonic() + 25
         while time.monotonic() < deadline:
             with self.changed:
@@ -266,8 +267,12 @@ class Workbench:
                     if not self.account._session(db, token_hash):
                         return
                     revision = self.revision(db)
-                if revision == last_revision and self.changed.wait(timeout=2):
+                    lan_status = self.lan.status(db) if getattr(self, 'lan', None) else None
+                if revision == last_revision and lan_status == last_lan_status and self.changed.wait(timeout=2):
                     continue
+            if lan_status != last_lan_status:
+                last_lan_status = lan_status
+                yield f'event: lan-status\ndata: {json.dumps(lan_status)}\n\n'
             if revision == last_revision:
                 yield ': keep-alive\n\n'
                 continue

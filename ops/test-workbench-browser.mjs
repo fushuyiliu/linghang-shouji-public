@@ -86,7 +86,7 @@ async function launchServer() {
         assert.notEqual(result.port, requested);
         const origin = 'http://127.0.0.1:' + result.port;
         const health = await fetch(origin + '/api/health').then(response => response.json());
-        assert.equal(health.version, '2.8.2');
+        assert.equal(health.version, '2.8.3');
         assert.equal(health.workbench_ready, true);
         assert.equal((await fetch(origin + '/api/workbench/dashboard')).status, 401);
         return {...result, child, origin};
@@ -127,7 +127,8 @@ const action = (page, value) => page.locator(`[data-action="${value}"]`);
 const nav = (page, value) => page.locator(`[data-nav="${value}"]`).click();
 const field = (page, name) => page.locator(`#edit-fields [name="${name}"]`);
 const visible = locator => locator.waitFor({state: 'visible'});
-const saved = page => page.waitForFunction(() => ['已同步', '已保存'].includes(document.querySelector('#connection').textContent));
+const saved = page => page.waitForFunction(() =>
+    ['已同步', '已保存', '本机模式'].includes(document.querySelector('#connection').textContent));
 const accept = dialog => dialog.accept();
 
 async function submit(page) {

@@ -2,6 +2,13 @@
 @import "/static/themes/preset-base.css";
 
 :root[data-theme="dark-dashboard"] {
+  --status-ready-bg: #163129;
+  --status-ready-dot: #75ebbb;
+  --status-ready-text: #bbf2dc;
+  --status-ready-border: #356b56;
+  --status-warning-bg: #392b20;
+  --status-warning-text: #ffd6a5;
+  --status-warning-border: #815c39;
   --radar-btn-bg: #252B3B;
   --radar-btn-border: #475569;
   --radar-btn-text: #F1F5F9;

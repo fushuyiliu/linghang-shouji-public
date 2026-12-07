@@ -150,6 +150,10 @@ def prepare(output, mode, app_id, server_url='', pair_file=None, public=False):
     application.set(android('usesCleartextTraffic'), 'true' if mode == 'lan-sync' else 'false')
     if mode == 'lan-sync':
         variables = output / 'android/variables.gradle'
+        ET.SubElement(tree.getroot(), 'uses-permission', {android('name'): 'android.permission.CAMERA'})
+        ET.SubElement(tree.getroot(), 'uses-feature', {
+            android('name'): 'android.hardware.camera', android('required'): 'false',
+        })
         variables.write_text(variables.read_text(encoding='utf8').replace('minSdkVersion = 22', 'minSdkVersion = 24'), encoding='utf8')
         application.set(android('networkSecurityConfig'), '@xml/network_security_config')
         network = main / 'res/xml/network_security_config.xml'
@@ -165,11 +169,13 @@ def prepare(output, mode, app_id, server_url='', pair_file=None, public=False):
     main_activity = (SHELL / 'MainActivity.java').read_text(encoding='utf-8-sig')
     if mode != 'lan-sync':
         main_activity = main_activity.replace('        registerPlugin(LanScanner.class);\n', '')
+        main_activity = main_activity.replace('        enableLanCameraPermissions();\n', '')
     else:
         scanner = (SHELL / 'LanScanner.java').read_text(encoding='utf-8-sig')
         (package_dir / 'LanScanner.java').write_text(scanner.replace('package navigator.shell;', 'package ' + app_id + ';'), encoding='utf8')
         gradle = output / 'android/app/build.gradle'
         source = gradle.read_text(encoding='utf8').replace('dependencies {', "dependencies {\n    implementation 'com.journeyapps:zxing-android-embedded:4.3.0'", 1)
+        source += "\ntasks.withType(JavaCompile).configureEach { options.encoding = 'UTF-8' }\n"
         gradle.write_text(source, encoding='utf8')
     (package_dir / 'MainActivity.java').write_text(main_activity.replace('package navigator.shell;', 'package ' + app_id + ';'), encoding='utf8')
     native_resources(main / 'res', brand, colors, server_url)

@@ -14,7 +14,7 @@
   <link rel="stylesheet" href="/static/style.css?v=1.0.10">
   <link rel="stylesheet" href="/static/experience.css?v=1.0.17">
   <link rel="stylesheet" href="/static/login-b.css?v=1.0.19">
-  <link rel="stylesheet" href="/static/workbench.css?v=2.0.0">
+  <link rel="stylesheet" href="/static/workbench.css?v=2.8.3">
   <link rel="stylesheet" href="/static/star-rail.css">
   <link rel="stylesheet" href="/static/dashboard.css">
   <link rel="stylesheet" href="/static/workbench-history.css">
@@ -190,25 +190,76 @@
     <button type="button" class="sr-button" id="create-lan-pair" hidden>手机同 Wi-Fi 配对二维码</button>
   </dialog>
   <dialog id="lan-desktop-dialog" class="sr-dialog" aria-labelledby="lan-desktop-title">
-    <div class="dialog-head"><h2 id="lan-desktop-title">手机同 Wi-Fi 配对</h2><button type="button" class="sr-button" data-close="lan-desktop-dialog">关闭</button></div>
-    <p>在安卓应用中扫描二维码，或复制配对码到手机。配对码仅发给自己的设备。</p>
-    <img id="lan-desktop-qr" width="240" height="240" alt="局域网配对二维码">
-    <label>配对码<textarea id="lan-desktop-code" readonly rows="3"></textarea></label>
-    <button type="button" id="lan-desktop-copy" class="sr-button">复制配对码</button>
-    <label>同步前快照<select id="lan-snapshots"></select></label>
-    <button type="button" id="lan-rollback" class="sr-button" disabled>恢复所选快照</button>
-    <p id="lan-desktop-message" role="status"></p>
+    <div class="dialog-head"><h2 id="lan-desktop-title">✦ 手机同 Wi-Fi 配对</h2><button type="button" class="sr-button" data-close="lan-desktop-dialog">关闭</button></div>
+    <p>手机和电脑连接同一 Wi-Fi，扫码即可自动双向同步。</p>
+    <div class="lan-desktop-grid">
+      <figure class="lan-qr">
+        <div class="lan-qr-card">
+          <span class="lan-pill">推荐 · 扫码最快</span>
+          <img id="lan-desktop-qr" width="200" height="200" alt="局域网配对二维码">
+        </div>
+        <figcaption>手机端点击扫码对准此处</figcaption>
+      </figure>
+      <div class="lan-guide">
+        <ol>
+          <li>连接同一 Wi-Fi</li>
+          <li>手机点击「扫码配对」</li>
+          <li>扫码后自动合并同步</li>
+        </ol>
+        <p id="lan-host-address" class="lan-pill"></p>
+        <div class="lan-code-card">
+          <strong>备用：手动配对码</strong>
+          <div class="lan-code-row"><span aria-hidden="true">••••••••••••</span><button type="button" id="lan-desktop-copy" class="sr-button">复制配对码</button></div>
+        </div>
+      </div>
+    </div>
+    <details id="lan-backups">
+      <summary>同步前自动备份（防误覆盖 · 最近 5 份）</summary>
+      <p>每次手机与电脑合并数据前，系统都会自动存一份电脑端原数据（保留最近 5 份）。仅在同步异常或误删数据时用于撤回。</p>
+      <p id="lan-backups-empty">首次与手机同步时将自动生成安全备份</p>
+      <div id="lan-backup-controls" class="lan-code-row" hidden>
+        <label class="sr-field"><select id="lan-snapshots" aria-label="选择备份"></select></label>
+        <button type="button" id="lan-rollback" class="sr-button">回滚到此备份</button>
+      </div>
+    </details>
+    <p id="lan-desktop-message" role="status" hidden></p>
   </dialog>
   <dialog id="lan-mobile-dialog" class="sr-dialog" aria-labelledby="lan-mobile-title">
-    <div class="dialog-head"><h2 id="lan-mobile-title">连接电脑</h2><button type="button" class="sr-button" data-close="lan-mobile-dialog">关闭</button></div>
-    <form id="lan-mobile-form">
-      <label>粘贴电脑生成的配对码<textarea id="lan-mobile-code" required rows="3"></textarea></label>
-      <button type="submit" class="sr-button sr-button--primary">保存配对</button>
-      <button type="button" id="lan-scan" class="sr-button" hidden>扫码</button>
-      <button type="button" id="lan-unpair" class="sr-button">解除配对</button>
-      <p id="lan-mobile-message" role="status"></p>
-    </form>
+    <div class="dialog-head"><h2 id="lan-mobile-title">✦ 连接电脑</h2><button type="button" class="sr-button" data-close="lan-mobile-dialog">关闭</button></div>
+    <button type="button" id="lan-scan" class="sr-button sr-button--primary">
+      <svg aria-hidden="true" viewBox="0 0 36 36" width="38" height="38" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+        <path d="M13 4H8a4 4 0 0 0-4 4v5m19-9h5a4 4 0 0 1 4 4v5M4 23v5a4 4 0 0 0 4 4h5m19-9v5a4 4 0 0 1-4 4h-5"/>
+        <path d="M11 11h5v5h-5zm9 0h5v5h-5zm-9 9h5v5h-5zm9 0 5 5m0-5-5 5"/>
+      </svg>
+      <span><strong>扫码配对电脑</strong><small>推荐 · 扫完自动保存并同步</small></span>
+    </button>
+    <button type="button" id="lan-album" class="lan-text-button">从相册识别二维码</button>
+    <input id="lan-album-file" type="file" accept="image/*" aria-label="选择二维码图片" hidden>
+    <p id="lan-mobile-message" role="status" hidden></p>
+    <section id="lan-candidate" class="lan-warning" aria-labelledby="lan-candidate-title" hidden>
+      <strong id="lan-candidate-title">暂未连上电脑（尚未完成配对）</strong>
+      <p>目标电脑：<span id="lan-candidate-address"></span></p>
+      <p>请确认两台设备连接同一 Wi-Fi，且电脑端工作台已打开。</p>
+      <div class="lan-code-row">
+        <button type="button" id="lan-retry-candidate" class="sr-button sr-button--secondary">重试连接</button>
+        <button type="button" id="lan-discard-candidate" class="sr-button sr-button--ghost">放弃并重新扫码</button>
+      </div>
+    </section>
+    <div class="lan-divider">或使用备用方式</div>
+    <details id="lan-manual">
+      <summary>手动粘贴配对码</summary>
+      <form id="lan-mobile-form">
+        <label class="sr-field">粘贴电脑生成的配对码<textarea id="lan-mobile-code" required rows="3" spellcheck="false"></textarea></label>
+        <button type="submit" class="sr-button sr-button--secondary">保存配对</button>
+      </form>
+    </details>
+    <div id="lan-paired" hidden>
+      <div class="lan-code-row"><span id="lan-paired-address"></span><button type="button" id="lan-sync-now" class="sr-button">立即同步</button></div>
+      <p id="lan-paired-offline" class="lan-warning" hidden>本机数据已保存。请连接同一 Wi-Fi，并确认电脑端工作台已打开。</p>
+      <button type="button" id="lan-unpair" class="lan-text-button">解除当前配对</button>
+    </div>
   </dialog>
+  <div id="lan-toast" class="wb-expense-toast" role="status" hidden></div>
   <dialog id="local-mode-dialog" class="sr-dialog" aria-labelledby="local-mode-title">
     <div class="dialog-head"><h2 id="local-mode-title">本机模式</h2><button type="button" class="sr-button sr-button--ghost" data-close="local-mode-dialog" autofocus>关闭</button></div>
     <p>当前数据仅保存在本设备的这个浏览器中。请定期导出备份，并在清理浏览器站点数据前再保存一份。</p>

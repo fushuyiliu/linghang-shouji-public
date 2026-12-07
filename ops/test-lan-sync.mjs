@@ -1,10 +1,11 @@
 import assert from 'node:assert/strict';
 import {spawn, execFileSync} from 'node:child_process';
-import {mkdtemp, readFile, rm} from 'node:fs/promises';
+import {mkdtemp, readFile, rm, writeFile} from 'node:fs/promises';
 import {existsSync} from 'node:fs';
 import {createServer} from 'node:http';
 import {join, extname} from 'node:path';
 import {fileURLToPath} from 'node:url';
+import {createInterface} from 'node:readline';
 import {chromium} from 'playwright';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
@@ -15,6 +16,7 @@ const types = {'.html':'text/html', '.js':'text/javascript', '.css':'text/css', 
     '.webmanifest':'application/manifest+json', '.png':'image/png', '.webp':'image/webp'};
 const localDate = '2026-12-03';
 const themes = ['star-rail', 'cream-forest', 'clean-saas', 'pink-journal', 'dark-dashboard'];
+const routed = process.env.WORKBENCH_LAN_ROUTE_FIXTURE === '1';
 
 async function verifyNativeBoot(browser, mode, shape) {
     const page = await browser.newPage({viewport, isMobile: true, hasTouch: true, serviceWorkers: 'block', offline: true});
@@ -70,6 +72,7 @@ async function verifyNativeBoot(browser, mode, shape) {
         const quick = page.locator('#workspace .wb-overview-expense');
         await quick.waitFor();
         assert.equal(await page.locator('meta[name="workbench-storage"]').getAttribute('content'), mode);
+        assert.equal(await page.locator('#footer-status').textContent(), 'LOCAL');
         const expectedEvents = mode === 'local-lan-sync' ? ['appUrlOpen', 'appStateChange'] : [];
         assert.deepEqual(await page.evaluate(() => window.nativeListeners.registered), expectedEvents);
         assert.equal(await page.locator('#welcome').isVisible(), false);
@@ -109,8 +112,8 @@ try {
             await verifyNativeBoot(browser, mode, shape);
         }
     }
-    staticServer = createServer(async (req, res) => {
-        const url = new URL(req.url, 'http://localhost');
+    const shellAsset = async (address) => {
+        const url = new URL(address, 'http://localhost');
         const filename = url.pathname === '/' ? '/index.html' : url.pathname;
         try {
             const themeAsset = /^\/static\/themes\/[a-z0-9-]+\.(?:css|svg)$/.test(filename);
@@ -124,15 +127,48 @@ try {
                         .replace('./static/themes/star-rail.css', './static/themes/' + theme + '.css');
                 }
             }
-            res.writeHead(200, {'Content-Type': types[extname(filename)] || 'application/octet-stream'});
-            res.end(body);
-        } catch { res.writeHead(404).end(); }
-    });
-    await new Promise(resolve => staticServer.listen(0, '127.0.0.1', resolve));
-    const mobileUrl = 'http://127.0.0.1:' + staticServer.address().port;
+            return {body, contentType: types[extname(filename)] || 'application/octet-stream'};
+        } catch { return {status: 404}; }
+    };
+    if (!routed) {
+        staticServer = createServer(async (req, res) => {
+            const {status = 200, body, contentType} = await shellAsset(req.url);
+            if (contentType) res.setHeader('Content-Type', contentType);
+            res.writeHead(status).end(body);
+        });
+        await new Promise(resolve => staticServer.listen(0, '127.0.0.1', resolve));
+    }
+    const mobileUrl = 'http://127.0.0.1:' + (routed ? 8792 : staticServer.address().port);
     // A real SQLite workbench, on a different origin from the installed shell.
     const python = process.env.WORKBENCH_PYTHON || join(root, process.platform === 'win32' ? '.venv/Scripts/python.exe' : '.venv/bin/python');
-    const serverCode = [
+    const serverCode = routed ? `
+import base64, json, sys
+from app import create_app
+app = create_app(sys.argv[1], workbench=True, lan_sync=True)
+url = 'http://127.0.0.1:8791'
+app.config['WORKBENCH_LAN_URLS'] = [url]
+client = app.test_client()
+cloud = create_app(sys.argv[1] + '-cloud', workbench=True)
+cloud_client = cloud.test_client()
+cloud_url = 'http://127.0.0.1:8793'
+print(url + '/#device=' + app.extensions['workbench'].invite(), flush=True)
+for line in sys.stdin:
+    request = json.loads(line)
+    is_cloud = request['origin'] == cloud_url
+    if is_cloud and request['path'] == '/__fixture_invite':
+        token = cloud.extensions['workbench'].invite()
+        print(json.dumps(dict(invite=cloud_url + '/#device=' + token)), flush=True)
+        continue
+    target = cloud_client if is_cloud else client
+    response = target.open(request['path'], base_url=request['origin'], method=request['method'],
+                           headers=request['headers'], data=request.get('body'))
+    try:
+        body = next(iter(response.response)) if request['path'] == '/api/workbench/events' else response.data
+        print(json.dumps(dict(status=response.status_code, headers=dict(response.headers),
+                              body=base64.b64encode(body).decode())), flush=True)
+    finally:
+        response.close()
+` : [
         'import os,sys', 'from app import create_app', 'from waitress import create_server',
         'app=create_app(sys.argv[1],workbench=True,lan_sync=True)',
         'server=create_server(app,host="127.0.0.1",port=0,threads=6)',
@@ -140,7 +176,7 @@ try {
         'app.config["WORKBENCH_LAN_URLS"]=[url]',
         'print(url+"/#device="+app.extensions["workbench"].invite(),flush=True)', 'server.run()',
     ].join('\n');
-    child = spawn(python, ['-c', serverCode, join(scratch, 'db')], {cwd: root, stdio:['ignore','pipe','inherit']});
+    child = spawn(python, ['-c', serverCode, join(scratch, 'db')], {cwd: root, stdio:['pipe','pipe','inherit']});
     const invite = await new Promise((resolve, reject) => {
         const timer = setTimeout(() => reject(Error('SQLite fixture start timed out')), 12000);
         child.once('error', reject);
@@ -148,10 +184,55 @@ try {
         child.stdout.once('data', data => { clearTimeout(timer); resolve(String(data).trim()); });
     });
     const serverUrl = new URL(invite).origin;
-    const desktop = await browser.newPage({viewport:{width:1440,height:900}});
-    await desktop.clock.setFixedTime(new Date(localDate + 'T04:00:00Z'));
+    const pending = [];
+    if (routed) {
+        createInterface({input: child.stdout}).on('line', line => pending.shift()?.(JSON.parse(line)));
+    }
+    function sendFlask(url, method, headers, body) {
+        const request = new URL(url);
+        return new Promise(resolve => {
+            pending.push(resolve);
+            child.stdin.write(JSON.stringify({
+                origin: request.origin, path: request.pathname + request.search, method, headers, body,
+            }) + '\n');
+        });
+    }
+    const desktop = await browser.newPage({viewport:{width:1440,height:900}, serviceWorkers: routed ? 'block' : 'allow'});
+    if (routed) {
+        let statusPolls = 0;
+        await desktop.route(serverUrl + '/**', async route => {
+            const request = route.request();
+            const pathname = new URL(request.url()).pathname;
+            if (pathname === '/api/workbench/lan-status') {
+                statusPolls++;
+                return route.fulfill({status: 204});
+            }
+            const {status, headers, body} = await sendFlask(request.url(), request.method(),
+                await request.allHeaders(), request.postData());
+            if (pathname === '/api/workbench/events' && status === 200) {
+                return route.fulfill({status, headers,
+                    body: 'retry: 150\n' + Buffer.from(body, 'base64').toString('utf8')});
+            }
+            return route.fulfill({status, headers, body: Buffer.from(body, 'base64')});
+        });
+        // Fallback requests return no state. Badge changes must come from EventSource.
+        desktop.on('close', () => console.log('LAN fallback requests (no status payload):', statusPolls));
+    }
+    const errors = [];
+    for (const event of ['pageerror', 'console']) {
+        desktop.on(event, value => {
+            if (event === 'pageerror' || value.type() === 'error') errors.push(value.message || value.text());
+        });
+    }
     await desktop.goto(invite);
-    await desktop.locator('#workspace').waitFor();
+    await desktop.locator('#workspace').waitFor({timeout: 10000}).catch(async error => {
+        throw Error((await desktop.locator('#welcome-error').textContent()) + ' ' + errors.join(' '), {cause: error});
+    });
+    const desktopStatus = desktop.locator('#footer-status');
+    const waitDesktop = (badge, detail) => desktop.waitForFunction(({badge, detail}) =>
+        document.querySelector('#footer-status').textContent === badge &&
+        document.querySelector('#connection').textContent === detail, {badge, detail}, {timeout: 55000});
+    await waitDesktop('LOCAL', '本机模式');
     const baseline = {schema:1,days:{[localDate]:{tasks:['One','Two',''],done:[true,true,false],note:''}},blocks:[
         {id:'plan',type:'schedule',name:'Plans',events:[{id:'old',title:'Remove me',date:localDate,kind:'',done:false}]},
         {id:'ledger',type:'finance',name:'Money',subtitle:'',categories:['Food'],budgetCents:10000,records:[]},
@@ -168,40 +249,185 @@ try {
     const baseVersion = (await pc('GET')).dashboard.version;
     await pc('PUT',{version:baseVersion,data:baseline});
     const pair = await desktop.evaluate(()=>fetch('/api/workbench/lan-pair').then(r=>r.json()));
-    const qr = await desktop.request.get(serverUrl + '/api/workbench/lan-pair/qr');
-    assert.equal(qr.status(), 200);
-    assert.equal(qr.headers()['content-type'], 'image/png');
-    const preflight = await fetch(serverUrl+'/api/lan-sync/merge',{method:'OPTIONS',
-        headers:{Origin:'https://localhost','Access-Control-Request-Method':'POST'}});
-    assert.equal(preflight.status,204);
-    assert.equal(preflight.headers.get('access-control-allow-origin'),'https://localhost');
+    const qr = await desktop.evaluate(async () => {
+        const result = await fetch('/api/workbench/lan-pair/qr');
+        return {status: result.status, contentType: result.headers.get('content-type')};
+    });
+    assert.deepEqual(qr, {status: 200, contentType: 'image/png'});
+    await desktop.locator('#devices').click();
+    await desktop.locator('#create-lan-pair').click();
+    const qrImage = desktop.locator('#lan-desktop-qr');
+    await qrImage.waitFor();
+    await qrImage.evaluate(image => image.decode());
+    const qrPixels = join(scratch, 'pairing.png');
+    await qrImage.screenshot({path: qrPixels, scale: 'css'});
+    let scanned = ['N1', pair.serverId, pair.syncToken, ...pair.lanUrls.map(url => url.slice(7))].join('|');
+    if (process.env.WORKBENCH_ZXING_JAR) {
+        const decoder = join(scratch, 'DecodePair.java');
+        await writeFile(decoder, `
+import javax.imageio.ImageIO;
+import java.io.File;
+import com.google.zxing.BinaryBitmap;
+import com.google.zxing.RGBLuminanceSource;
+import com.google.zxing.common.HybridBinarizer;
+import com.google.zxing.qrcode.QRCodeReader;
+class DecodePair {
+    public static void main(String[] args) throws Exception {
+        var image = ImageIO.read(new File(args[0]));
+        int w = image.getWidth(), h = image.getHeight();
+        var pixels = image.getRGB(0, 0, w, h, null, 0, w);
+        var source = new RGBLuminanceSource(w, h, pixels);
+        System.out.print(new QRCodeReader().decode(new BinaryBitmap(new HybridBinarizer(source))).getText());
+    }
+}
+`);
+        scanned = execFileSync(process.env.WORKBENCH_JAVA || 'java',
+            ['-cp', process.env.WORKBENCH_ZXING_JAR, decoder, qrPixels], {encoding: 'utf8'}).trim();
+        console.log('Decoded the rendered QR pixels with the Android ZXing implementation.');
+    }
+    const parse = code => desktop.evaluate(async code => {
+        const {parsePairingPayload} = await import('/static/workbench-lan-sync.js');
+        return parsePairingPayload(code);
+    }, code);
+    assert.deepEqual(await parse(scanned), pair);
+    assert.deepEqual(await parse(JSON.stringify(pair)), pair);
+    assert.deepEqual(await parse('navigator-workbench://pair#' + encodeURIComponent(JSON.stringify(pair))), pair);
+    const capture = async (page, id, name) => {
+        const directory = process.env.WORKBENCH_LAN_SCREENSHOTS;
+        await page.locator(id).waitFor();
+        if (directory) await page.screenshot({path: join(directory, name + '.png')});
+    };
+    const screenshots = process.env.WORKBENCH_LAN_SCREENSHOTS;
+    async function useTheme(page, theme) {
+        await page.evaluate(async theme => {
+            const link = document.querySelector('link[data-qa-theme], link[href*="themes/star-rail.css"]');
+            link.dataset.qaTheme = '';
+            const path = '/static/themes/' + theme + '.css';
+            if (new URL(link.href).pathname !== path) {
+                await new Promise((resolve, reject) => {
+                    link.onload = resolve;
+                    link.onerror = reject;
+                    link.href = path;
+                });
+            }
+            document.documentElement.dataset.theme = theme;
+        }, theme);
+    }
 
-    let reachable = true, merges = 0;
-    const mobile = await browser.newPage({viewport,isMobile:true,hasTouch:true});
-    const errors = [];
+    async function captureStatusMatrix(phone, state) {
+        if (!screenshots) return;
+        for (const theme of themes) {
+            await useTheme(desktop, theme);
+            await useTheme(phone, theme);
+            const frame = async (page, selector, slot) => page.locator(selector).screenshot({
+                path: join(screenshots, theme + '-' + state + '-' + slot + '.png'),
+            });
+            await frame(desktop, '#footer-status', 'desktop-footer');
+            await frame(phone, '#footer-status', 'phone-footer');
+            await frame(phone, '#devices', 'phone-header');
+            assert(await phone.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+        }
+        await useTheme(desktop, 'star-rail');
+        await useTheme(phone, 'star-rail');
+    }
+
+    await capture(desktop, '#lan-desktop-dialog', 'desktop-pairing');
+    if (screenshots) {
+        for (const theme of themes) {
+            await useTheme(desktop, theme);
+            await desktop.locator('#lan-host-address').screenshot({path:join(screenshots, theme + '-ready.png')});
+        }
+        await useTheme(desktop, 'star-rail');
+    }
+    await desktop.locator('[data-close="lan-desktop-dialog"]').click();
+    await desktop.locator('[data-close="device-dialog"]').click();
+    const preflightHeaders = {Origin:'https://localhost','Access-Control-Request-Method':'POST'};
+    const preflight = routed
+        ? await sendFlask(serverUrl + '/api/lan-sync/merge', 'OPTIONS', preflightHeaders)
+        : await fetch(serverUrl+'/api/lan-sync/merge',{method:'OPTIONS', headers:preflightHeaders});
+    assert.equal(preflight.status,204);
+    assert.equal(routed ? preflight.headers['Access-Control-Allow-Origin'] :
+        preflight.headers.get('access-control-allow-origin'),'https://localhost');
+
+    let reachable = true, rejectMerge = false, merges = 0;
+    const mobile = await browser.newPage({viewport,isMobile:true,hasTouch:true,serviceWorkers:routed ? 'block' : 'allow'});
+    if (routed) await mobile.route(mobileUrl + '/**', async route => route.fulfill(await shellAsset(route.request().url())));
     mobile.on('console', message=>{if(message.type()==='error')errors.push(message.text());});
     mobile.on('pageerror', error=>errors.push(error.message));
     await mobile.exposeFunction('nativeLanRequest', async options => {
         if (!reachable) throw Error('Wi-Fi fixture disconnected');
         assert(options.url.startsWith(serverUrl + '/api/lan-sync/'));
-        if(options.method==='POST') merges++;
+        if (rejectMerge && options.url.endsWith('/merge')) throw Error('Merge fixture rejected');
+        if(options.url.endsWith('/merge')) merges++;
+        if (routed) {
+            const response = await sendFlask(options.url, options.method, options.headers, JSON.stringify(options.data));
+            return {status: response.status, data: JSON.parse(Buffer.from(response.body, 'base64').toString())};
+        }
         const response = await fetch(options.url,{method:options.method,headers:options.headers,
             body:options.data&&JSON.stringify(options.data),redirect:'error'});
         return {status:response.status,data:await response.json()};
     });
-    await mobile.addInitScript(()=>{
-        window.Capacitor={isNativePlatform:()=>true,Plugins:{CapacitorHttp:{request:window.nativeLanRequest}}};
-    });
+    await mobile.addInitScript(code=>{
+        window.Capacitor={isNativePlatform:()=>true,Plugins:{
+            CapacitorHttp:{request:window.nativeLanRequest},
+            LanScanner:{scan:async()=>({code})},
+        }};
+    }, scanned);
     await mobile.clock.setFixedTime(new Date(localDate+'T04:00:00Z'));
     const status = mobile.locator('#footer-status');
     const waitStatus = value=>mobile.waitForFunction(value=>document.querySelector('#footer-status').textContent===value,value);
     await mobile.goto(mobileUrl);
     await mobile.locator('#workspace').waitFor();
     await waitStatus('LOCAL');
+    await captureStatusMatrix(mobile, 'local');
     await mobile.locator('#devices').click();
-    await mobile.locator('#lan-mobile-code').fill(JSON.stringify(pair));
-    await mobile.locator('#lan-mobile-form button[type=submit]').click();
+    assert.equal(await mobile.locator('#lan-mobile-code').isVisible(), false);
+    await capture(mobile, '#lan-mobile-dialog', 'mobile-pairing');
+    await mobile.locator('#lan-manual summary').click();
+    await capture(mobile, '#lan-mobile-dialog', 'mobile-manual');
+    await mobile.locator('#lan-manual summary').click();
+    if (screenshots) {
+        await mobile.setViewportSize({width:360,height:800});
+        await mobile.evaluate(() => {
+            const scanner = window.Capacitor.Plugins.LanScanner;
+            const original = scanner.scan;
+            scanner.scan = async () => {
+                scanner.scan = original;
+                throw Error('未开启相机权限。请在系统设置中放行，或改用相册识别。');
+            };
+        });
+        await mobile.locator('#lan-scan').click();
+        await mobile.locator('#lan-mobile-message.lan-warning').waitFor();
+        await capture(mobile, '#lan-mobile-dialog', 'mobile-camera-denied-360');
+        await mobile.setViewportSize(viewport);
+        await capture(mobile, '#lan-mobile-dialog', 'mobile-camera-denied-390');
+    }
+    reachable = false;
+    await mobile.locator('#lan-scan').click();
+    await mobile.locator('#lan-candidate').waitFor();
+    assert.equal(await mobile.locator('#lan-unpair').isVisible(), false);
+    assert.equal(await mobile.locator('#lan-sync-now').isVisible(), false);
+    await waitStatus('LOCAL');
+    await mobile.reload();
+    await mobile.locator('#workspace').waitFor();
+    await waitStatus('LOCAL');
+    await mobile.locator('#devices').click();
+    assert.equal(await mobile.locator('#lan-unpair').isVisible(), false);
+    assert.equal(await mobile.locator('#lan-candidate').isVisible(), false);
+    await mobile.locator('#lan-scan').click();
+    await mobile.locator('#lan-candidate').waitFor();
+    reachable = true;
+    rejectMerge = true;
+    await mobile.locator('#lan-retry-candidate').click();
+    await mobile.locator('#lan-mobile-message').waitFor({state:'hidden'});
+    assert.equal(await mobile.locator('#lan-unpair').isVisible(), false);
+    rejectMerge = false;
+    await mobile.locator('#lan-retry-candidate').click();
     await waitStatus('SYNCED');
+    await mobile.locator('#lan-mobile-dialog').waitFor({state:'hidden'});
+    assert.equal(await mobile.locator('#lan-toast').textContent(), '配对成功，已完成双端同步');
+    await waitDesktop('SYNCED', '已同步');
+    await captureStatusMatrix(mobile, 'synced');
     assert(merges>=1);
 
     const readLocal = () => mobile.evaluate(async()=>{
@@ -210,7 +436,16 @@ try {
     });
     assert.deepEqual((await readLocal()).dashboard.data, baseline);
     reachable = false;
-    await status.click(); await waitStatus('OFFLINE');
+    await waitStatus('OFFLINE');
+    await waitDesktop('OFFLINE', '手机离线');
+    await mobile.setViewportSize({width: 360, height: 800});
+    await captureStatusMatrix(mobile, 'offline');
+    await mobile.setViewportSize(viewport);
+    assert.equal(await mobile.locator('#lan-entry-state').textContent(), '离线');
+    await mobile.locator('#devices').click();
+    await mobile.locator('#lan-unpair').waitFor();
+    assert.equal(await mobile.locator('#lan-candidate').isVisible(), false);
+    await mobile.locator('[data-close="lan-mobile-dialog"]').click();
     const phone = structuredClone(baseline);
     phone.days[localDate].tasks[2]='Three';
     phone.days[localDate].done[2]=true;
@@ -234,7 +469,8 @@ try {
     const {dashboard:{version}} = await pc('GET');
     await pc('PUT',{version,data:computer});
     reachable = true;
-    await status.click(); await waitStatus('SYNCED');
+    await waitStatus('SYNCED');
+    await waitDesktop('SYNCED', '已同步');
     const synced = (await readLocal()).dashboard.data;
     assert.deepEqual((await pc('GET')).dashboard.data,synced);
     assert.deepEqual(new Set(synced.blocks[0].events.map(row=>row.id)),new Set(['pc','phone']));
@@ -243,6 +479,24 @@ try {
     assert.deepEqual(synced.days[localDate],phone.days[localDate]);
     assert.equal(await mobile.locator('.wb-exp-value strong').textContent(),'10');
     assert.match(await mobile.locator('.wb-mini-level').textContent(),/LV\.1/);
+    await desktop.locator('#devices').click();
+    await desktop.locator('#create-lan-pair').click();
+    await desktop.locator('#lan-backups summary').click();
+    await desktop.locator('#lan-backup-controls').waitFor();
+    assert.match(await desktop.locator('#lan-snapshots option').first().textContent(), /\d\d:\d\d 同步前 · 记账 \d+ 笔 \/ 日程 \d+ 条/);
+    await capture(desktop, '#lan-desktop-dialog', 'desktop-backups');
+    execFileSync(python, ['-c', [
+        'import sqlite3,sys',
+        'with sqlite3.connect(sys.argv[1]) as db:',
+        ' db.execute("INSERT INTO lan_sync_snapshots(revision,payload,clock) SELECT 63,payload,clock FROM lan_sync_snapshots LIMIT 1")',
+    ].join('\n'), join(scratch, 'db/archive.sqlite3')], {cwd: root});
+    await desktop.locator('#lan-backups summary').click();
+    await desktop.locator('#lan-backups summary').click();
+    await desktop.locator('#lan-snapshots option[value="63"]').waitFor({state:'attached'});
+    await desktop.locator('#lan-snapshots').selectOption('63');
+    assert.equal(await desktop.locator('#lan-snapshots option:checked').textContent(),
+        '时间未记录 同步前备份（旧记录 #63）');
+    await capture(desktop, '#lan-desktop-dialog', 'desktop-legacy-backup');
     execFileSync(python,['-c',
         'import sqlite3,sys; assert sqlite3.connect(sys.argv[1]).execute("SELECT count(*) FROM lan_sync_snapshots").fetchone()[0] >= 1',
         join(scratch,'db/archive.sqlite3')],{cwd:root});
@@ -255,7 +509,8 @@ try {
     assert.equal((await readLocal()).dashboard.data.days[localDate].note,'Writable after offline restart');
     const themeErrors = [];
     for (const theme of themes) {
-        const view = await browser.newPage({viewport});
+        const view = await browser.newPage({viewport,serviceWorkers:routed ? 'block' : 'allow'});
+        if (routed) await view.route(mobileUrl + '/**', async route => route.fulfill(await shellAsset(route.request().url())));
         view.on('console', message=>{if(message.type()==='error')themeErrors.push(theme+' '+message.text()+' '+message.location().url);});
         view.on('pageerror', error=>themeErrors.push(error.message));
         await view.goto(mobileUrl+'/?theme='+theme);
@@ -266,6 +521,36 @@ try {
         await view.close();
     }
     assert.deepEqual(themeErrors,[]);
+    if (routed) {
+        const cloudUrl = 'http://127.0.0.1:8793';
+        const cloud = await browser.newPage({serviceWorkers: 'block'});
+        let cloudReachable = true;
+        cloud.on('pageerror', error => errors.push(error.message));
+        cloud.on('console', message => {
+            if (cloudReachable && message.type() === 'error') errors.push(message.text());
+        });
+        await cloud.route(cloudUrl + '/**', async route => {
+            const request = route.request();
+            const {pathname} = new URL(request.url());
+            assert(!pathname.startsWith('/api/workbench/lan-'));
+            if (pathname === '/api/workbench/events') return route.fulfill({status: 204});
+            if (!cloudReachable && pathname === '/api/workbench/dashboard') return route.abort('internetdisconnected');
+            const {status, headers, body} = await sendFlask(request.url(), request.method(),
+                await request.allHeaders(), request.postData());
+            return route.fulfill({status, headers, body: Buffer.from(body, 'base64')});
+        });
+        const {invite: cloudInvite} = await sendFlask(cloudUrl + '/__fixture_invite', 'GET', {});
+        await cloud.goto(cloudInvite);
+        await cloud.locator('#workspace').waitFor();
+        const cloudBadge = label => cloud.waitForFunction(label =>
+            document.querySelector('#footer-status').textContent === label, label);
+        await cloudBadge('SYNCED');
+        cloudReachable = false;
+        await cloudBadge('OFFLINE');
+        cloudReachable = true;
+        await cloudBadge('SYNCED');
+        await cloud.close();
+    }
     assert.deepEqual(errors,[]);
     console.log('LAN: SQLite ↔ IndexedDB, concurrent offline edits, tombstone, 10 EXP, snapshot, offline restart, five themes and zero console errors.');
 } finally {

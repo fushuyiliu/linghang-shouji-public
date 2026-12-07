@@ -177,11 +177,11 @@ def serve_workbench(create_app, create_server, data, host, requested_port, phone
             phone = f'http://{phone_ip}:{port}'
             app.config['WORKBENCH_DEVICE_ORIGIN'] = phone
             print(f'同一 Wi-Fi 下手机打开：{phone}', flush=True)
-            from lan_sync import pair_link, print_qr
+            from lan_sync import compact_pair_code, pair_link, print_qr
             sync = app.extensions['workbench'].lan
             payload = {'lanUrls': lan_urls(), 'syncToken': sync.token, 'serverId': sync.server_id}
             print('手机 LAN 配对码：' + pair_link(payload), flush=True)
-            print_qr(pair_link(payload))
+            print_qr(compact_pair_code(payload))
         elif host == '0.0.0.0':
             print('同一 Wi-Fi 下手机打开：未找到私有 IPv4，可在 .env 中填写 WORKBENCH_LAN_IP。', flush=True)
         else:

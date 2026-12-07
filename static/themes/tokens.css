@@ -1,4 +1,13 @@
 /* Shared semantic tokens and the original Star Rail palette. */
+:root:is([data-theme="star-rail"], [data-theme="cream-forest"], [data-theme="clean-saas"], [data-theme="pink-journal"], [data-theme="dark-dashboard"]) {
+  --status-ready-bg: #e3f4e9;
+  --status-ready-dot: #14764c;
+  --status-ready-text: #145235;
+  --status-ready-border: #a7d7bb;
+  --status-warning-bg: #fff1dd;
+  --status-warning-text: #86430d;
+  --status-warning-border: #e6bb85;
+}
 :root[data-theme] {
   --radar-btn-bg: #F3EEFF;
   --radar-btn-border: #C4B5FD;
