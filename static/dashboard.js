@@ -4,6 +4,7 @@ import {blockName, blockTypes, goalCountdown, habitMark, renderBlock, scheduleEn
 import {mondayOf, mountTimetableGrid, timetableDefaults, timetableManagement, weekdays} from './workbench-timetable.js';
 import {chargeStages, experienceFor, MiniLevelBadge, nextLevelText, PixelLevelCartridge,
     updateMiniLevelBadge, updatePixelLevelCartridge} from './workbench-level.js';
+import {defaultNoteView, mountGoalNoteCalendar, noteDate} from './workbench-notes.js';
 import {ReflectionList, historyDayStatus, historyDayBody, mountReflection} from './workbench-history.js';
 import {StarRailCalendar, StarRailDatePicker, closeOnBackdrop, localDate as today} from './star-rail-calendar.js';
 import {defaultBudgetCents, defaultCategories, defaultColumns, expenseDateLabel, maxMoneyCents, money, monthTotal,
@@ -32,6 +33,8 @@ document.documentElement.toggleAttribute('data-native-android', nativeAndroid);
 let current = sessionStorage.getItem(viewKey) || 'overview';
 const timetableViews = new Map();
 const financeViews = new Map();
+const noteViews = new Map();
+const noteView = b => noteViews.get(b.id) ?? defaultNoteView(b, activeDate);
 const pressureViews = new Map();
 const pressureView = id => pressureViews.get(id) ?? {};
 let ledgerTarget = '';
@@ -461,7 +464,7 @@ function fitCanvasChart() {
     const bottom = banner ? banner.getBoundingClientRect().bottom : main.getBoundingClientRect().bottom;
     main.style.setProperty('--wb-chart-limit', Math.max(0, bottom - main.getBoundingClientRect().top) + 'px');
 }
-let reflectionObserver;
+let reflectionObservers = [];
 function render() {
     if (!data) return;
     activeDate = today();
@@ -478,15 +481,23 @@ function render() {
     const boardScroll = sameView ? $('#content .wb-kanban-scroll')?.scrollLeft : 0;
     const previousGrid = renderedView === current ? $('#content .tt-scroll') : null;
     const gridScroll = previousGrid?.clientWidth ? previousGrid.scrollLeft : undefined;
-    const previousReflection = sameView ? $('#content [data-collapsible-reflection]') : null;
-    reflectionObserver?.disconnect();
+    const previousReflections = new Map(sameView ?
+        [...document.querySelectorAll('#content [data-collapsible-reflection]')].map(card => [card.dataset.noteKey, card]) : []);
+    reflectionObservers.forEach(observer => observer.disconnect());
     $('#content').innerHTML = current === 'overview' ? overview()
         : current === 'admin' ? admin()
         : current.startsWith('manage:') ? manage(block(current.slice(7)))
-        : renderBlock(b, {activeDate, shift, diff}, b.type === 'timetable' ? timetableView(b.id)
+        : renderBlock(b, {activeDate, shift, diff, noteView: b.type === 'goal' ? noteView(b) : null}, b.type === 'timetable' ? timetableView(b.id)
             : b.type === 'schedule' ? schedulePressure(b) : ledgerView(b.id));
     if (desktopChart.matches) requestAnimationFrame(fitCanvasChart);
-    reflectionObserver = mountReflection($('#content [data-collapsible-reflection]'), previousReflection);
+    reflectionObservers = [...document.querySelectorAll('#content [data-collapsible-reflection]')]
+        .map(card => mountReflection(card, previousReflections.get(card.dataset.noteKey)));
+    const noteCalendar = $('#content .wb-note-calendar');
+    if (noteCalendar) mountGoalNoteCalendar(noteCalendar, b, noteView(b), activeDate, (date, focus) => {
+        noteViews.set(b.id, {...noteView(b), date, unfiled: false});
+        render();
+        $('.wb-note-calendar ' + focus)?.focus({preventScroll: true});
+    });
     const nextForm = $('#content .wb-ledger-form');
     if (oldForm && nextForm?.dataset.target === oldForm.dataset.target) {
         for (const name of ['content', 'amount', 'category']) {
@@ -673,7 +684,7 @@ function editDay(date = today()) {
 }
 
 const nativeFieldSizing = CSS.supports('field-sizing', 'content');
-const autosizeFields = '.wb-day-fields textarea, .wb-ledger-fields textarea';
+const autosizeFields = '.wb-day-fields textarea, .wb-ledger-fields textarea, .wb-note-editor textarea';
 function fitTextarea(field) {
     if (nativeFieldSizing) return;
     field.style.height = 'auto';
@@ -779,7 +790,7 @@ function manage(b) {
     });
     const rows = list.map(item => {
         const attrs = {id: b.id, type: item.kind, entry: item.id};
-        return `<div class="wb-row"><div class="grow"><strong>${esc(item.name || item.title || item.text)}</strong>
+        return `<div class="wb-row"><div class="grow"><strong${item.kind === 'note' ? ' class="wb-note"' : ''}>${esc(item.name || item.title || item.text)}</strong>
             <p>${esc(item.kind === 'progress' ? item.percent + '%' : [item.date, item.typeLabel].filter(Boolean).join(' · '))}</p></div>
             ${StarRailButton('编辑', {data: {action: 'edit-entry', ...attrs}})}
             ${StarRailButton('删除', {variant: 'ghost', danger: true, data: {action: 'delete-entry', ...attrs}})}
@@ -857,12 +868,15 @@ function entryEdit(b, type, id) {
     const key = lists[type];
     const entries = b[key] || [];
     const existing = entries.find(item => item.id === id);
+    if (type === 'note' && id && !existing) return;
     const item = existing || {id: uid()};
+    const noteEditorDate = type === 'note' ? (existing ? noteDate(existing) : noteView(b).date) : '';
     const fields = {
         progress: () => input('name', '进度名称', item.name, 'text', 'required')
             + input('percent', '百分比（0—100）', item.percent, 'number', 'min="0" max="100" required')
             + input('description', '一句说明', item.description),
-        note: () => StarRailDatePicker('date', '日期', item.date || today(), {required: true}) + area('text', '笔记内容', item.text),
+        note: () => `<div class="wb-note-editor">${StarRailDatePicker('date', '日期', noteEditorDate, {required: !existing})}
+            ${area('text', '笔记内容', item.text, {rows: 7, required: true, placeholder: '按回车分段，记录这一刻的完整思考。'})}</div>`,
         event: () => StarRailDatePicker('date', '日期（可留空，表示待定）', item.date)
             + input('title', '事情', item.title, 'text', 'required') + input('kind', '类型', item.kind),
         habit: () => input('name', '习惯名称', item.name, 'text', 'required'),
@@ -873,6 +887,16 @@ function entryEdit(b, type, id) {
         const requiredField = {progress: 'name', note: 'text', event: 'title', habit: 'name', card: 'title', expense: 'content'}[type];
         if (!values[requiredField]) throw Error('请填写' + entryLabels[type] + '内容');
         if (type === 'progress') values.percent = Number(values.percent);
+        if (type === 'note') {
+            const text = String(form.get('text'));
+            values.text = existing?.text?.replace(/\r\n?/g, '\n') === text ? existing.text : text;
+            if (existing && values.date === noteEditorDate && (!Object.hasOwn(existing, 'date') || existing.date === '')) {
+                delete values.date;
+            }
+            if (current === b.id && values.date) {
+                noteViews.set(b.id, {...noteView(b), date: values.date, unfiled: false});
+            }
+        }
         const updated = {...item, ...values};
         if (type === 'habit') updated.checks ??= [];
         b[key] = existing ? entries.map(entry => entry === existing ? updated : entry) : [...entries, updated];
@@ -1079,6 +1103,20 @@ function editAction(action, id, el) {
                 changed();
                 render();
             });
+        case 'note-day':
+        case 'note-unfiled':
+        case 'note-collapse': {
+            const view = noteView(b);
+            const date = action === 'note-day' ? el.dataset.date : view.date;
+            noteViews.set(id, {
+                date,
+                collapsed: action === 'note-collapse' ? !view.collapsed : view.collapsed,
+                unfiled: action === 'note-unfiled' ? !view.unfiled : action !== 'note-day' && view.unfiled,
+            });
+            render();
+            $(`[data-action="${action}"]`)?.focus({preventScroll: true});
+            return;
+        }
         case 'ledger-collapse': {
             const view = ledgerView(id);
             financeViews.set(id, {...view, collapsed: !view.collapsed});
@@ -1127,6 +1165,7 @@ function editAction(action, id, el) {
             timetableViews.delete(id);
             pressureViews.delete(id);
             financeViews.delete(id);
+            noteViews.delete(id);
             break;
         case 'move-up':
         case 'move-down': {

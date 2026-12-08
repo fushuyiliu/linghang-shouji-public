@@ -1,6 +1,7 @@
 import {esc, StarRailBadge, StarRailBanner, StarRailButton, StarRailCard} from './star-rail.js';
 import {renderTimetable} from './workbench-timetable.js';
 import {financeCards, kanbanCards} from './workbench-planning.js';
+import {goalNotes} from './workbench-notes.js';
 import {validDate} from './star-rail-calendar.js';
 import {eventInWeek} from './workbench-pressure.js';
 
@@ -37,19 +38,12 @@ export function sortedScheduleEvents(events) {
         .map(({event}) => event);
 }
 
-export function latestNotes(block) {
-    return (block.notes || []).slice().reverse().sort((a, b) => (b.date || '').localeCompare(a.date || ''));
-}
-
-function goalCards(block) {
+function goalCards(block, {noteView}) {
     const progress = (block.progress || []).map(item => `<div class="wb-row"><div class="grow">
         <strong>${esc(item.name.trim() || '未命名进度')}</strong><p>${esc(item.description || '')}</p>
         <progress class="wb-progress" aria-label="${esc(item.name || '进度')}" max="100" value="${Number(item.percent)}"></progress>
         </div><b>${esc(item.percent)}%</b></div>`).join('');
-    const notes = latestNotes(block)
-        .map(note => `<div class="wb-row"><div class="grow"><strong>${esc(note.date || '日期待定')}</strong>
-            <p class="wb-note">${esc(note.text || '笔记待填写')}</p></div></div>`).join('');
-    return `<div class="wb-grid wb-section-grid">
+    return `<div class="wb-stack wb-section-grid">
         ${StarRailCard({
             title: '进度',
             action: StarRailButton('＋ 添加进度', {data: {action: 'add-progress', id: block.id}}),
@@ -57,8 +51,7 @@ function goalCards(block) {
         })}
         ${StarRailCard({
             title: '航行笔记', silhouetteVariant: 'right',
-            action: StarRailButton('＋ 写笔记', {data: {action: 'add-note', id: block.id}}),
-            children: notes || '<div class="wb-empty wb-empty--translucent">还没有笔记。</div>',
+            children: goalNotes(block, noteView),
         })}
         </div>`;
 }

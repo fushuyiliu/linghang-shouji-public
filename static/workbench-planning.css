@@ -223,3 +223,45 @@
   .wb-ledger-day-head h3 { font-size: .83rem; flex: 1 1 auto; min-width: 0 }
   .sr-layout .wb-ledger-day-head .sr-button { min-height: 32px; padding: 4px 8px; font-size: .78rem; margin-inline-start: auto }
 }
+
+/* Goal note index uses the compact ledger calendar and the shared reflection surface. */
+.wb-note-browser {
+  --wb-note-gold: color-mix(in srgb, var(--star-calendar-gold-01) 66%, var(--sr-ink));
+  display: grid; min-width: 0; gap: 15px;
+}
+:root[data-theme="star-rail"] .wb-note-browser { --wb-note-gold: var(--wb-amber); }
+.wb-note-index, .wb-note-day { min-width: 0; }
+.wb-note-index > .sr-button { margin-top: 8px; }
+.wb-note-day { border-top: 1px dashed var(--wb-strong-line, var(--star-strong-line-15)); padding-top: 12px; }
+.wb-note-articles { display: grid; gap: 16px; justify-items: stretch; }
+.wb-note-articles > .sr-button { justify-self: start; }
+.wb-note-articles .wb-reflection { margin: 0; scroll-margin-top: 80px; }
+.wb-note-actions { margin-inline-start: auto; display: flex; gap: 2px; }
+.sr-layout .wb-note-actions .sr-button { min-height: 32px; padding: 3px 7px; font-size: .8rem; }
+.sr-layout .wb-note-articles .wb-reflection-toggle { min-height: 32px; }
+.wb-note-articles .wb-reflection li svg { color: var(--wb-note-gold); }
+.wb-note-articles .wb-reflection-count::before { content: "· "; }
+.wb-note-articles .wb-reflection-heading { justify-content: flex-start; flex-wrap: wrap; gap: 4px 8px; }
+.wb-note-articles .wb-reflection[data-reflection="collapsed"] .wb-reflection-viewport::after { height: 44px; }
+.wb-note-calendar .sr-calendar-day[aria-pressed="true"] .sr-calendar-number::after {
+  inset: 2px -3px;
+  border: 1px solid var(--wb-note-gold);
+}
+.wb-note-calendar .sr-calendar-metric { max-width: none; overflow: visible; text-overflow: clip; font-size: .65rem; padding-inline: 1px; }
+.wb-note-editor textarea { field-sizing: content; min-height: 10rem; max-height: min(48dvh, 23rem); resize: vertical; overflow-y: auto; }
+@media (min-width: 1024px) {
+  .wb-note-browser { grid-template-columns: minmax(0, 38fr) minmax(0, 62fr); align-items: start; }
+  .wb-note-index { position: sticky; top: 24px; }
+  .wb-note-day { border-top: 0; padding: 0 0 0 15px; border-inline-start: 1px dashed var(--wb-strong-line, var(--star-strong-line-15)); }
+  .sr-layout .wb-note-calendar [data-action="note-collapse"] { display: none; }
+}
+@media (max-width: 1023px) {
+  .sr-layout .wb-note-calendar [data-action="note-collapse"] { display: inline-flex; white-space: nowrap; }
+  .wb-note-calendar[data-collapsed="true"]:not(:has([data-cal="jump"][aria-pressed="true"])) .sr-calendar-body { display: none; }
+}
+@media (max-width: 400px) {
+  .sr-layout .sr-card:has(.wb-note-browser) { padding-inline: 10px; }
+  .wb-note-calendar .sr-calendar-body { padding-inline: 4px; }
+  .wb-note-calendar .sr-calendar-grid { column-gap: 0; }
+  .wb-note-calendar .sr-calendar-body button.sr-calendar-day { padding-inline: 0; }
+}
