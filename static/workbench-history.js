@@ -21,7 +21,7 @@ export function ReflectionList(note, title, {collapsible = false, noteKey, actio
         </header>
         <div class="wb-reflection-viewport" id="${viewportId}">${list}</div>
         <button type="button" class="sr-button sr-button--secondary wb-reflection-toggle"
-            aria-controls="${viewportId}" aria-expanded="false" hidden>展开全部 ⌄</button>
+            aria-controls="${viewportId}" aria-expanded="false" hidden>展开全部</button>
     </section>`;
 }
 
@@ -45,7 +45,7 @@ export function mountReflection(section, previous) {
         button.hidden = !collapsible;
         if (count) count.hidden = !collapsible;
         button.setAttribute('aria-expanded', String(expanded));
-        button.textContent = expanded ? (noteCard ? '收起全文 ⌃' : '收起心得 ⌃') : noteCard ? '展开全文 ⌄' : '展开全部 ⌄';
+        button.textContent = expanded ? (noteCard ? '收起全文' : '收起心得') : noteCard ? '展开全文' : '展开全部';
     }
 
     button.addEventListener('click', async () => {

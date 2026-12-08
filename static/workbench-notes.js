@@ -72,7 +72,7 @@ export function mountGoalNoteCalendar(root, block, view, today, choose) {
         header: month => {
             const count = [...groups].reduce((sum, [date, notes]) => sum + (date.startsWith(month + '-') ? notes.length : 0), 0);
             return `<span class="wb-ledger-month-total">本月 ${count} 篇</span>` +
-                StarRailButton(view.collapsed ? '展开 ⌄' : '收起 ⌃', {
+                StarRailButton(view.collapsed ? '展开' : '收起', {
                     data: {action: 'note-collapse', id: block.id}, ariaLabel: view.collapsed ? '展开日历' : '收起日历',
                     pressed: !view.collapsed,
                 });

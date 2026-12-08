@@ -256,7 +256,14 @@
   .sr-layout .wb-note-calendar [data-action="note-collapse"] { display: none; }
 }
 @media (max-width: 1023px) {
-  .sr-layout .wb-note-calendar [data-action="note-collapse"] { display: inline-flex; white-space: nowrap; }
+  .wb-note-calendar .sr-calendar-hero {
+    display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); gap: 5px;
+  }
+  .wb-note-calendar .sr-calendar-nav { justify-self: start; }
+  .sr-layout .wb-note-calendar .sr-calendar-hero [data-action="note-collapse"] {
+    display: inline-flex; justify-self: end; justify-content: center;
+    min-inline-size: 3em; padding-inline: 7px; white-space: nowrap;
+  }
   .wb-note-calendar[data-collapsed="true"]:not(:has([data-cal="jump"][aria-pressed="true"])) .sr-calendar-body { display: none; }
 }
 @media (max-width: 400px) {

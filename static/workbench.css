@@ -171,8 +171,6 @@ html[data-theme=dark] .workspace {
 #lan-backups p, .lan-qr figcaption { font-size: 13px; }
 #lan-backups summary, #lan-manual summary { cursor: pointer; list-style: none; font-weight: 600; }
 #lan-backups summary::-webkit-details-marker, #lan-manual summary::-webkit-details-marker { display: none; }
-#lan-backups summary::after, #lan-manual summary::after { content: "⌄"; margin-inline-start: .6em; }
-#lan-backups[open] summary::after, #lan-manual[open] summary::after { content: "⌃"; }
 .sr-dialog button#lan-scan { width: 100%; margin-top: 22px; padding: 15px 12px; display: flex; gap: 12px; justify-content: center; text-align: left; align-items: center; border-radius: 14px; }
 #lan-scan strong, #lan-scan small { display: block; }
 #lan-scan strong { font-size: 19px; }
