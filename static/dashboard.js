@@ -184,26 +184,32 @@ async function refresh() {
 async function boot() {
     if (booting) return;
     booting = true;
-    window.workbenchBoot.start();
     const pairButton = $('#pair-form button[type=submit]');
     pairButton.disabled = $('#pair-retry').disabled = true;
     let loadingData = true;
     try {
-        const invite = token;
-        token = null;
-        await storage.start(invite);
-        applySnapshot(await storage.read());
-        if (!data) {
-            try {
-                const result = await storage.save({version, data: emptyDashboard()});
-                data = result.data;
-                version = result.version;
-                if (legacyRevision === version - 1) legacyRevision = version;
-            } catch (e) {
-                if (e.status !== 409) throw e;
-                applySnapshot(await storage.read());
+        await window.workbenchBoot.run(async signal => {
+            await storage.start(token, signal);
+            signal.throwIfAborted();
+            token = null;
+            const snapshot = await storage.read(signal);
+            signal.throwIfAborted();
+            applySnapshot(snapshot);
+            if (!data) {
+                try {
+                    const result = await storage.save({version, data: emptyDashboard()}, signal);
+                    signal.throwIfAborted();
+                    data = result.data;
+                    version = result.version;
+                    if (legacyRevision === version - 1) legacyRevision = version;
+                } catch (e) {
+                    if (e.status !== 409) throw e;
+                    const latest = await storage.read(signal);
+                    signal.throwIfAborted();
+                    applySnapshot(latest);
+                }
             }
-        }
+        }, boot);
         loadingData = false;
         $('#welcome').hidden = true;
         $('#workspace').hidden = false;
@@ -228,6 +234,8 @@ async function boot() {
             message = '暂时无法打开本机存储，请重试。';
         } else if (needsPairing) {
             message = e.message + '。请使用有效的一次性设备链接。';
+        } else if (e?.bindingUnconfirmed) {
+            message = e.message;
         } else if (loadingData && !local) {
             message = '暂时无法连接工作台，请重试。';
         }

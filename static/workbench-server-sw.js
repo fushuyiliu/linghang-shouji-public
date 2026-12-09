@@ -12,7 +12,18 @@ self.addEventListener('activate', event => {
             .map(key => caches.delete(key))
     )).then(() => self.clients.claim()));
 });
+async function navigate(request, offline) {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 8000);
+    try {
+        return await fetch(request, {signal: controller.signal});
+    } catch {
+        return (await caches.match(offline)) ?? Response.error();
+    } finally {
+        clearTimeout(timer);
+    }
+}
 self.addEventListener('fetch', event => {
     if (event.request.mode !== 'navigate' || new URL(event.request.url).pathname !== '/') return;
-    event.respondWith(fetch(event.request).catch(async () => (await caches.match(offline)) ?? Response.error()));
+    event.respondWith(navigate(event.request, offline));
 });

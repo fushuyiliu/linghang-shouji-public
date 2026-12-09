@@ -1,68 +1,144 @@
 (() => {
     const screen = document.querySelector('#boot-screen');
-    const art = screen.querySelector('img');
+    const message = document.querySelector('#boot-message');
     const retry = document.querySelector('#boot-retry');
-    const delay = Number(screen.dataset.delay);
-    const minimum = Number(screen.dataset.minVisible);
-    const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
-    let showTimer, safetyTimer, shownAt, pending;
+    const art = screen.querySelector('img');
+    const originalMessage = message.textContent;
+    const delay = Number(screen.dataset.delay || 0);
+    const minimum = Number(screen.dataset.minVisible || 0);
+    let controller, showTimer, deadline, shownAt, restorePending = false;
+    let runAgain, pageActive = true;
 
     function show() {
         shownAt = performance.now();
+        screen.inert = false;
         screen.hidden = false;
-        if (screen.dataset.image && !art.src) art.src = screen.dataset.image;
     }
 
-    const defaultArtwork = screen.dataset.image &&
-        new URL(screen.dataset.image, location.href).pathname.endsWith('/static/brand/default/splash.webp');
-    art.addEventListener('load', () => {
-        art.hidden = false;
-        screen.classList.toggle('wb-launch--artwork', Boolean(defaultArtwork));
-    });
-    art.addEventListener('error', () => {
-        art.hidden = true;
-        screen.classList.remove('wb-launch--artwork');
-    });
-    retry.addEventListener('click', () => location.reload());
+    if (screen.dataset.image) {
+        art.addEventListener('load', () => {
+            art.hidden = false;
+            screen.classList.toggle('wb-launch--artwork',
+                new URL(art.src).pathname.endsWith('/static/brand/default/splash.webp'));
+        });
+        art.addEventListener('error', () => { art.hidden = true; });
+        art.src = screen.dataset.image;
+    }
 
-    function start() {
-        if (pending) return;
-        pending = true;
-        screen.classList.remove('wb-launch--retry');
-        shownAt = undefined;
+    function fail() {
+        clearTimeout(showTimer);
+        clearTimeout(deadline);
+        show();
+        message.textContent = '暂时无法打开工作台，请重试。';
+        screen.classList.add('wb-launch--retry');
+        retry.hidden = false;
+    }
+
+    function arm() {
         showTimer = setTimeout(show, delay);
-        safetyTimer = setTimeout(() => {
-            if (shownAt === undefined) show();
-            document.querySelector('#boot-message').textContent = '连接时间较长，请重新加载或检查网络。';
-            screen.classList.add('wb-launch--retry');
-            retry.hidden = false;
+        deadline = setTimeout(() => {
+            if (controller) controller.abort(new DOMException('启动超时', 'TimeoutError'));
+            else fail();
         }, 15000);
     }
 
     async function finish() {
         clearTimeout(showTimer);
-        clearTimeout(safetyTimer);
-        if (shownAt !== undefined) {
-            const remaining = minimum - (performance.now() - shownAt);
-            if (remaining > 0) await new Promise(resolve => setTimeout(resolve, remaining));
-            if (!reducedMotion.matches) {
-                const fade = screen.animate([{opacity: 1}, {opacity: 0}], {duration: 180, easing: 'ease-out'});
-                await fade.finished;
+        clearTimeout(deadline);
+        screen.inert = true;
+        try {
+            if (shownAt !== undefined && !document.hidden) {
+                const remaining = minimum - (performance.now() - shownAt);
+                if (remaining > 0) await new Promise(resolve => setTimeout(resolve, remaining));
+                if (!matchMedia('(prefers-reduced-motion: reduce)').matches && screen.animate) {
+                    const fade = screen.animate([{opacity: 1}, {opacity: 0}], {duration: 180, easing: 'ease-out'});
+                    let fallback;
+                    try {
+                        await Promise.race([fade.finished, new Promise(resolve => { fallback = setTimeout(resolve, 300); })]);
+                    } catch {
+                        // A cancelled transition must still dismiss the overlay.
+                    } finally {
+                        clearTimeout(fallback);
+                        fade.cancel();
+                    }
+                }
             }
+        } catch {
+            // Rendering the retry or workspace state does not depend on animation support.
+        } finally {
+            screen.hidden = true;
+            retry.hidden = true;
+            shownAt = undefined;
         }
-        if (!screen.hidden) screen.hidden = true;
-        retry.hidden = true;
-        document.querySelector('#boot-message').textContent = screen.dataset.message;
-        pending = false;
     }
 
-    window.workbenchBoot = {start, finish};
-    if (screen.dataset.image) art.src = screen.dataset.image;
-    start();
+    window.workbenchBoot = {
+        async run(operation, retryBoot) {
+            runAgain = retryBoot;
+            clearTimeout(showTimer);
+            clearTimeout(deadline);
+            controller = new AbortController();
+            message.textContent = originalMessage;
+            retry.hidden = true;
+            screen.classList.remove('wb-launch--retry');
+            arm();
+            const signal = controller.signal;
+            let abort;
+            try {
+                return await Promise.race([
+                    operation(signal),
+                    new Promise((_, reject) => {
+                        abort = () => reject(signal.reason);
+                        if (signal.aborted) abort();
+                        else signal.addEventListener('abort', abort, {once: true});
+                    }),
+                ]);
+            } finally {
+                signal.removeEventListener('abort', abort);
+                clearTimeout(deadline);
+            }
+        },
+        async finish() {
+            try {
+                await finish();
+            } finally {
+                controller = null;
+                if (restorePending && pageActive && !document.hidden && navigator.onLine) {
+                    restorePending = false;
+                    setTimeout(runAgain, 0);
+                }
+            }
+        },
+    };
+    function suspend() {
+        if (!controller || controller.signal.aborted) return;
+        restorePending = true;
+        controller.abort(new DOMException('启动已暂停', 'AbortError'));
+    }
+    function resume() {
+        if (!restorePending || !pageActive || document.hidden || !navigator.onLine || controller) return;
+        restorePending = false;
+        runAgain();
+    }
+
+    window.addEventListener('pagehide', () => { pageActive = false; suspend(); });
+    window.addEventListener('offline', suspend);
+    window.addEventListener('online', resume);
+    window.addEventListener('pageshow', event => {
+        pageActive = true;
+        if (event.persisted) {
+            suspend();
+            resume();
+        }
+    });
+    document.addEventListener('visibilitychange', () => document.hidden ? suspend() : resume());
+    window.addEventListener('error', event => {
+        if (!controller && event.target?.id === 'workbench-module') fail();
+    }, true);
+    retry.addEventListener('click', () => location.reload());
+    arm();
     if (isSecureContext && 'serviceWorker' in navigator &&
         document.querySelector('meta[name="workbench-storage"]').content === 'server') {
-        navigator.serviceWorker.register('/sw.js').catch(error => {
-            console.warn('离线提示暂不可用', error.message);
-        });
+        navigator.serviceWorker.register('/sw.js').catch(() => {});
     }
 })();

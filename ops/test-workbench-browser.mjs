@@ -59,7 +59,8 @@ async function launchServer() {
     const child = spawn(process.env.WORKBENCH_PYTHON || join(root, ownPython),
         [join(root, 'ops/start-workbench.py'), '--serve'], {
             cwd: root, env: {...process.env, PYTHONUTF8: '1', PYTHONUNBUFFERED: '1', PYTHONDONTWRITEBYTECODE: '1',
-                WORKBENCH_HOST: '0.0.0.0', WORKBENCH_PORT: String(requested), WORKBENCH_DATA: join(scratch, 'db')},
+                WORKBENCH_HOST: process.env.WORKBENCH_BROWSER_LOOPBACK === '1' ? '127.0.0.1' : '0.0.0.0',
+                WORKBENCH_PORT: String(requested), WORKBENCH_DATA: join(scratch, 'db')},
             stdio: ['ignore', 'pipe', 'pipe'],
         });
     child.exitPromise = new Promise(done => child.once('close', done));
