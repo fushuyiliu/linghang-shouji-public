@@ -421,12 +421,88 @@ async function sampleWorkflow(page, fullCrud = false) {
     await page.locator('[data-close="history-dialog"]').click();
     await visible(page.locator('.wb-cartridge-button[data-charge="10"]'));
 
-    await addBlock(page, 'goal', '验收目标甲');
+    const goal = await addBlock(page, 'goal', '验收目标甲');
     await editor(page, 'goal', {title: '阶段目标一'});
-    await editor(page, 'add-progress', {name: '任务完成度', percent: '42'});
-    await editor(page, 'add-note', {text: '推进记录'});
-    await addBlock(page, 'goal', '验收目标乙');
+    await editor(page, 'add-progress', {name: '任务完成度', percent: '42', description: '第一阶段'});
+    const progress = page.locator('.wb-progress-list');
+    assert.equal(await progress.locator('progress').getAttribute('value'), '42');
+    await visible(progress.getByText('第一阶段', {exact: true}));
+    await page.getByRole('button', {name: '添加笔记', exact: true}).click();
+    await field(page, 'text').fill('推进记录');
+    await submit(page);
+    const noteBrowser = page.locator('.wb-note-browser--manage');
+    await visible(noteBrowser.getByText('推进记录', {exact: true}));
+    await noteBrowser.locator('[data-action="note-collapse"]').click();
+    assert.equal(await noteBrowser.locator('.sr-calendar-body').isVisible(), false);
+    await noteBrowser.locator('[data-action="note-collapse"]').click();
+    const otherDay = await noteBrowser.locator(`[data-cal-date^="${today.slice(0, 7)}"]:not([aria-pressed="true"])`).first().getAttribute('data-cal-date');
+    await noteBrowser.locator(`[data-cal-date="${otherDay}"]`).click();
+    assert.equal(await noteBrowser.getByText('推进记录', {exact: true}).count(), 0);
+    await action(noteBrowser, 'add-note').click();
+    assert.equal(await field(page, 'date').inputValue(), otherDay);
+    await field(page, 'text').fill('选中日期的笔记');
+    await submit(page);
+    await visible(noteBrowser.getByText('选中日期的笔记', {exact: true}));
+    await action(noteBrowser, 'edit-entry').click();
+    await field(page, 'text').fill('编辑后的笔记');
+    await submit(page);
+    await visible(noteBrowser.getByText('编辑后的笔记', {exact: true}));
+    page.once('dialog', dialog => dialog.accept());
+    await action(noteBrowser, 'delete-entry').click();
+    await saved(page);
+    assert.equal(await noteBrowser.getByText('编辑后的笔记', {exact: true}).count(), 0);
+    await page.locator('.sr-card').filter({has: page.getByRole('heading', {name: '板块设置'})})
+        .locator('[data-action="add-note"]').click();
+    await datePicker(page, today);
+    await field(page, 'text').fill('板块设置新增的笔记');
+    await submit(page);
+    assert.equal(await noteBrowser.locator('[data-cal-date][aria-pressed="true"]').getAttribute('data-cal-date'), today);
+    await visible(noteBrowser.getByText('板块设置新增的笔记', {exact: true}));
+
+    await nav(page, goal);
+    assert.equal(await action(page, 'add-progress').count(), 0);
+    await action(page, 'edit-progress').click();
+    await field(page, 'name').fill('更新后的任务完成度');
+    await field(page, 'percent').fill('54');
+    await submit(page);
+    assert.equal(await progress.locator('progress').getAttribute('value'), '54');
+    await action(page, 'manage').click();
+    await editor(page, 'add-progress', {name: '第二条进度', percent: '29'});
+    await nav(page, goal);
+    await action(page, 'edit-progress').click();
+    assert.equal(await action(page, 'edit-progress').textContent().then(s => s.trim()), '完成');
+    await progress.getByRole('button', {name: '编辑 第二条进度', exact: true}).click();
+    await field(page, 'percent').fill('36');
+    await submit(page);
+    assert.equal(await progress.locator('progress').nth(1).getAttribute('value'), '36');
+    assert.equal(await progress.getByRole('button', {name: /删除/}).count(), 0);
+    await action(page, 'edit-progress').click();
+    const originalViewport = page.viewportSize();
+    for (const width of [1440, 390, 360]) {
+        await page.setViewportSize({width, height: width === 1440 ? 900 : 844});
+        const layout = await progress.evaluate(list => {
+            const card = list.closest('.sr-card');
+            const meter = list.querySelector('progress').getBoundingClientRect();
+            const label = list.querySelector('.wb-progress-label').getBoundingClientRect();
+            return {width: card.scrollWidth - card.clientWidth, height: card.getBoundingClientRect().height,
+                pageOverflow: document.documentElement.scrollWidth - innerWidth, trackHeight: meter.height, gap: meter.top - label.bottom};
+        });
+        assert.ok(layout.width <= 1 && layout.pageOverflow <= 1, JSON.stringify(layout));
+        assert.ok(layout.height <= 205 && layout.trackHeight === 9 && layout.gap >= 6 && layout.gap <= 8, JSON.stringify(layout));
+    }
+    await page.setViewportSize(originalViewport);
+    await action(page, 'manage').click();
+    await page.setViewportSize({width: 360, height: 844});
+    assert.ok(await progress.evaluate(list => list.scrollWidth <= list.clientWidth &&
+        document.documentElement.scrollWidth <= innerWidth));
+    await page.setViewportSize(originalViewport);
+
+    const emptyGoal = await addBlock(page, 'goal', '验收目标乙');
     await editor(page, 'goal', {title: '阶段目标二'});
+    await nav(page, emptyGoal);
+    assert.equal(await action(page, 'edit-progress').count(), 0);
+    await visible(page.getByText('还没有进度，可前往「编辑板块」添加。', {exact: true}));
+    console.log('Goal management calendar, note CRUD, desktop and 390/360px progress layouts passed');
     await nav(page, 'overview');
     await page.locator('[data-goal-toggle]').click();
     await visible(page.getByText('阶段目标二', {exact: true}));
@@ -497,13 +573,14 @@ async function sampleWorkflow(page, fullCrud = false) {
             await nav(page, 'admin');
             await action(page.locator('.wb-block-row').filter({hasText: name}), 'manage').click();
             await editor(page, add, fields);
-            const row = page.locator('.wb-row').filter({hasText: text}).filter({has: page.getByRole('button', {name: /删除/})});
+            const rows = page.locator(add === 'add-progress' ? '.wb-progress-item' : '.wb-row');
+            const row = rows.filter({hasText: text}).filter({has: page.getByRole('button', {name: /删除/})});
             const edit = row.getByRole('button', {name: /编辑/});
             await edit.click();
             const primary = Object.keys(fields)[0];
             await field(page, primary).fill(text + '已编辑');
             await submit(page);
-            const edited = page.locator('.wb-row').filter({hasText: text + '已编辑'});
+            const edited = rows.filter({hasText: text + '已编辑'});
             await visible(edited);
             page.once('dialog', accept);
             await edited.getByRole('button', {name: /删除/}).click();

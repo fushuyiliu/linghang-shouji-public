@@ -226,7 +226,7 @@
 
 /* Goal note index uses the compact ledger calendar and the shared reflection surface. */
 .wb-note-browser {
-  --wb-note-gold: color-mix(in srgb, var(--star-calendar-gold-01) 66%, var(--sr-ink));
+  --wb-note-gold: color-mix(in srgb, var(--wb-meter-highlight, var(--sr-muted)) 66%, var(--sr-ink));
   display: grid; min-width: 0; gap: 15px;
 }
 :root[data-theme="star-rail"] .wb-note-browser { --wb-note-gold: var(--wb-amber); }
@@ -250,10 +250,10 @@
 .wb-note-calendar .sr-calendar-metric { max-width: none; overflow: visible; text-overflow: clip; font-size: .65rem; padding-inline: 1px; }
 .wb-note-editor textarea { field-sizing: content; min-height: 10rem; max-height: min(48dvh, 23rem); resize: vertical; overflow-y: auto; }
 @media (min-width: 1024px) {
-  .wb-note-browser { grid-template-columns: minmax(0, 38fr) minmax(0, 62fr); align-items: start; }
-  .wb-note-index { position: sticky; top: 24px; }
-  .wb-note-day { border-top: 0; padding: 0 0 0 15px; border-inline-start: 1px dashed var(--wb-strong-line, var(--star-strong-line-15)); }
-  .sr-layout .wb-note-calendar [data-action="note-collapse"] { display: none; }
+  .wb-note-browser:not(.wb-note-browser--manage) { grid-template-columns: minmax(0, 38fr) minmax(0, 62fr); align-items: start; }
+  .wb-note-browser:not(.wb-note-browser--manage) .wb-note-index { position: sticky; top: 24px; }
+  .wb-note-browser:not(.wb-note-browser--manage) .wb-note-day { border-top: 0; padding: 0 0 0 15px; border-inline-start: 1px dashed var(--wb-strong-line, var(--star-strong-line-15)); }
+  .sr-layout .wb-note-browser:not(.wb-note-browser--manage) [data-action="note-collapse"] { display: none; }
 }
 @media (max-width: 1023px) {
   .wb-note-calendar .sr-calendar-hero {
@@ -272,3 +272,5 @@
   .wb-note-calendar .sr-calendar-grid { column-gap: 0; }
   .wb-note-calendar .sr-calendar-body button.sr-calendar-day { padding-inline: 0; }
 }
+
+.wb-note-browser--manage .wb-note-calendar[data-collapsed="true"]:not(:has([data-cal="jump"][aria-pressed="true"])) .sr-calendar-body { display: none; }

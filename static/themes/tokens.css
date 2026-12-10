@@ -395,3 +395,50 @@
   --star-well-47: #ffebbb;
   color-scheme: var(--wb-color-scheme);
 }
+
+/* Footer sync status tokens. */
+:root[data-theme="star-rail"] {
+  --sync-synced: #20a87a;
+  --sync-local: #9a7ad6;
+  --sync-syncing: #c88a25;
+  --sync-offline: #89929d;
+  --sync-offline-pending: #af782c;
+  --sync-surface: #faf8ff;
+  --sync-ink: #29243b;
+}
+:root[data-theme="cream-forest"] {
+  --sync-synced: #188a68;
+  --sync-local: #6298c7;
+  --sync-syncing: #b67d28;
+  --sync-offline: #82918c;
+  --sync-offline-pending: #9f6a28;
+  --sync-surface: #f8faf1;
+  --sync-ink: #233a32;
+}
+:root[data-theme="clean-saas"] {
+  --sync-synced: #12a181;
+  --sync-local: #659ed5;
+  --sync-syncing: #b88122;
+  --sync-offline: #8491a1;
+  --sync-offline-pending: #a9742c;
+  --sync-surface: #f7fbff;
+  --sync-ink: #243449;
+}
+:root[data-theme="pink-journal"] {
+  --sync-synced: #23a781;
+  --sync-local: #ae86cf;
+  --sync-syncing: #bf8330;
+  --sync-offline: #968d99;
+  --sync-offline-pending: #a57034;
+  --sync-surface: #fff8fb;
+  --sync-ink: #463143;
+}
+:root[data-theme="dark-dashboard"] {
+  --sync-synced: #6de2bc;
+  --sync-local: #89bdea;
+  --sync-syncing: #f1c36b;
+  --sync-offline: #9da9ba;
+  --sync-offline-pending: #dba264;
+  --sync-surface: #1b2532;
+  --sync-ink: #e5edf6;
+}

@@ -38,16 +38,36 @@ export function sortedScheduleEvents(events) {
         .map(({event}) => event);
 }
 
-function goalCards(block, {noteView}) {
-    const progress = (block.progress || []).map(item => `<div class="wb-row"><div class="grow">
-        <strong>${esc(item.name.trim() || '未命名进度')}</strong><p>${esc(item.description || '')}</p>
-        <progress class="wb-progress" aria-label="${esc(item.name || '进度')}" max="100" value="${Number(item.percent)}"></progress>
-        </div><b>${esc(item.percent)}%</b></div>`).join('');
+export function goalProgress(block, {manage = false, editing = false} = {}) {
+    const items = block.progress || [];
+    if (!items.length) return '<div class="wb-empty wb-empty--translucent">' +
+        (manage ? '还没有进度。' : '还没有进度，可前往「编辑板块」添加。') + '</div>';
+    return `<div class="wb-progress-list">${items.map(item => {
+        const name = item.name.trim() || '未命名进度';
+        const data = {id: block.id, type: 'progress', entry: item.id};
+        return `<div class="wb-progress-item">
+            <div class="wb-progress-main">
+                <div class="wb-progress-label"><strong>${esc(name)}</strong><b>${esc(item.percent)}%</b></div>
+                <progress class="wb-progress" aria-label="${esc(name)}" max="100" value="${Number(item.percent)}"></progress>
+                ${item.description ? `<p class="wb-progress-description">${esc(item.description)}</p>` : ''}
+            </div>
+            ${manage || editing ? `<div class="wb-progress-actions">
+                ${StarRailButton('编辑', {data: {...data, action: 'edit-entry'}, ariaLabel: '编辑 ' + name})}
+                ${manage ? StarRailButton('删除', {variant: 'ghost', danger: true, data: {...data, action: 'delete-entry'}, ariaLabel: '删除 ' + name}) : ''}
+            </div>` : ''}
+        </div>`;
+    }).join('')}</div>`;
+}
+
+function goalCards(block, {noteView, progressEditing}) {
+    const count = block.progress?.length || 0;
     return `<div class="wb-stack wb-section-grid">
         ${StarRailCard({
-            title: '进度',
-            action: StarRailButton('＋ 添加进度', {data: {action: 'add-progress', id: block.id}}),
-            children: progress || '<div class="wb-empty wb-empty--translucent">进度待填写。</div>',
+            title: '进度', compact: true,
+            titleAction: count ? StarRailButton(progressEditing ? '完成' : '编辑进度', {
+                data: {action: 'edit-progress', id: block.id}, pressed: count > 1 ? progressEditing : undefined,
+            }) : '',
+            children: goalProgress(block, {editing: progressEditing}),
         })}
         ${StarRailCard({
             title: '航行笔记', silhouetteVariant: 'right',

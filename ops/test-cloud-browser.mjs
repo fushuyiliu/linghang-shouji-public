@@ -42,7 +42,7 @@ function launchServer() {
     ]).finally(() => lines.close());
 }
 
-const synced = page => page.waitForFunction(() => document.querySelector('#footer-status').textContent === '● SYNCED');
+const synced = page => page.waitForFunction(() => document.querySelector('#footer-status').dataset.syncState === 'synced');
 async function edit(page, changes) {
     const dialog = page.locator('#edit-dialog');
     await page.locator('[data-action="edit-day"]:not([data-entry])').first().click();
@@ -163,7 +163,8 @@ try {
     assert.ok(Object.keys(manifest.assets).some(path => /\.ttf(?:\?|$)/.test(path)));
     assert.ok(Object.keys(manifest.assets).every(path => !path.startsWith('/api/')));
     for (const page of [a, b]) {
-        assert.equal(await page.locator('#footer-status').textContent(), await page.locator('#cloud-top-status').textContent());
+        assert.equal(await page.locator('.wb-side .wb-footer-status, .wb-top .wb-footer-status').count(), 0);
+        assert.equal(await page.locator('#connection').isVisible(), false);
     }
     console.log('First initialization: two devices read existing ledger, cloud revision unchanged');
 
@@ -215,6 +216,7 @@ try {
     }
     await edit(a, {note: '桌面离线修改'});
     await edit(b, {t1: '手机离线修改'});
+    await b.locator('#footer-status[data-sync-state=offline][data-sync-pending]').waitFor();
     const peerTab = await desktop.newPage();
     await peerTab.goto(url);
     await peerTab.locator('#workspace').waitFor({state: 'visible'});
@@ -268,6 +270,7 @@ try {
         const ack = await Promise.race([committed.promise, a.waitForTimeout(12000).then(() => {
             throw Error('cloud-merge request did not arrive');
         })]);
+        await a.locator('#footer-status[data-sync-state=syncing]').waitFor();
         await edit(a, {t2: '同步在途继续编辑'});
         release.resolve();
         await synced(a);
@@ -326,6 +329,13 @@ try {
     await b.locator('[data-close=device-dialog]').click();
     console.log('Backup restoration changed generation; pending client draft exported unchanged');
 
+    const expectedDots = {
+        'star-rail': [[32,168,122], [154,122,214], [200,138,37], [137,146,157], [175,120,44]],
+        'cream-forest': [[24,138,104], [98,152,199], [182,125,40], [130,145,140], [159,106,40]],
+        'clean-saas': [[18,161,129], [101,158,213], [184,129,34], [132,145,161], [169,116,44]],
+        'pink-journal': [[35,167,129], [174,134,207], [191,131,48], [150,141,153], [165,112,52]],
+        'dark-dashboard': [[109,226,188], [137,189,234], [241,195,107], [157,169,186], [219,162,100]],
+    };
     for (const theme of ['cream-forest', 'clean-saas', 'pink-journal', 'dark-dashboard', 'star-rail']) {
         const fixture = '/static/themes/' + theme + '.css';
         await b.evaluate(async ({theme, fixture}) => {
@@ -341,9 +351,54 @@ try {
                 document.head.append(stylesheet);
             });
         }, {theme, fixture});
-        assert.equal(await b.locator('#footer-status').textContent(), await b.locator('#cloud-top-status').textContent());
+        const colors = await b.evaluate(() => {
+            const badge = document.querySelector('#footer-status');
+            const original = [badge.dataset.syncState, badge.hasAttribute('data-sync-pending')];
+            const context = document.createElement('canvas').getContext('2d');
+            const rgb = color => {
+                context.clearRect(0, 0, 1, 1);
+                context.fillStyle = color;
+                context.fillRect(0, 0, 1, 1);
+                return [...context.getImageData(0, 0, 1, 1).data].slice(0, 3);
+            };
+            const colors = ['synced', 'local', 'syncing', 'offline', 'offline'].map((state, index) => {
+                badge.dataset.syncState = state;
+                badge.toggleAttribute('data-sync-pending', index === 4);
+                const style = getComputedStyle(badge);
+                const dot = getComputedStyle(badge, '::before');
+                return {dot: rgb(dot.backgroundColor), ink: rgb(style.color), surface: rgb(style.backgroundColor),
+                    border: rgb(style.borderTopColor), animation: dot.animationName};
+            });
+            badge.dataset.syncState = original[0];
+            badge.toggleAttribute('data-sync-pending', original[1]);
+            return colors;
+        });
+        assert.equal(await b.locator('.wb-side .wb-footer-status, .wb-top .wb-footer-status').count(), 0);
+        assert.deepEqual(colors.map(color => color.dot), expectedDots[theme]);
+        assert.equal(new Set(colors.map(color => color.surface.join())).size, 5);
+        assert.equal(new Set(colors.map(color => color.border.join())).size, 5);
+        const luminance = rgb => rgb.reduce((sum, channel, index) => {
+            const value = channel / 255;
+            return sum + [.2126, .7152, .0722][index] * (value <= .04045 ? value / 12.92 : ((value + .055) / 1.055) ** 2.4);
+        }, 0);
+        for (const [index, color] of colors.entries()) {
+            const [dark, light] = [luminance(color.ink), luminance(color.surface)].sort((x, y) => x - y);
+            assert.ok((light + .05) / (dark + .05) >= 4.5, theme + ' badge text contrast');
+            assert.equal(color.animation, index === 2 ? 'wb-sync-pulse' : 'none');
+            if (theme === 'dark-dashboard') assert.ok(luminance(color.surface) < .16);
+        }
+        console.log(theme + ' footer computed styles: ' + JSON.stringify(colors));
     }
-    console.log('Footer and top-bar status match with all five public themes');
+    await b.emulateMedia({reducedMotion: 'reduce'});
+    assert.equal(await b.locator('#footer-status').evaluate(badge => {
+        const state = badge.dataset.syncState;
+        badge.dataset.syncState = 'syncing';
+        const animation = getComputedStyle(badge, '::before').animationName;
+        badge.dataset.syncState = state;
+        return animation;
+    }), 'none');
+    await b.emulateMedia({reducedMotion: 'no-preference'});
+    console.log('Footer-only status: five themes, four states plus pending offline, and reduced motion passed');
 
     const editDialog = a.locator('#edit-dialog');
     await a.locator('[data-action="edit-day"]:not([data-entry])').first().click();
@@ -361,7 +416,7 @@ try {
     });
     assert.equal(await editDialog.locator('[name=note]').inputValue(), '尚未提交的草稿');
     assert(await editDialog.isVisible());
-    assert.equal(await a.locator('#footer-status').textContent(), await a.locator('#cloud-top-status').textContent());
+    assert.equal(await a.locator('.wb-side .wb-footer-status, .wb-top .wb-footer-status').count(), 0);
     console.log('New verified worker waits for old tabs; open draft untouched');
     assert.ok((await readFile(worker, 'utf8')).includes('staged worker fixture'));
 } finally {

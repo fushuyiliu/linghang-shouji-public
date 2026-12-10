@@ -16,7 +16,25 @@
 .wb-schedule-meta .sr-badge { max-width: 100% }
 .wb-overview-upcoming { grid-column: 1 / -1; min-width: 0 }
 .wb-overview-upcoming .sr-card { padding-bottom: 64px }
-.wb-progress { width: 100%; height: 9px; appearance: auto; accent-color: var(--wb-accent, var(--star-accent-07)) }
+/* Goal progress shares the ledger's semantic meter colors. */
+.sr-layout .sr-card:has(> .wb-card-title-action) { padding-top: 42px }
+.wb-card-title-action { position: absolute; z-index: 3; inset-block-start: 6px; inset-inline-end: 16px }
+.sr-layout :is(.wb-card-title-action, .wb-progress-actions) .sr-button {
+  min-height: 30px; padding: 4px 9px; font-size: .8rem;
+}
+.wb-progress-list { display: grid; gap: 14px }
+.wb-progress-item { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 12px; min-width: 0 }
+.wb-progress-main { flex: 1 1 190px; min-width: 0 }
+.wb-progress-label { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; line-height: 1.35 }
+.wb-progress-label strong, .wb-progress-description { overflow-wrap: anywhere }
+.wb-progress-label b { white-space: nowrap; font-variant-numeric: tabular-nums }
+.wb-progress { display: block; width: 100%; height: 9px; margin-top: 7px; appearance: none; border: 0;
+  border-radius: 999px; background: var(--wb-meter-track, var(--wb-line)); }
+.wb-progress::-webkit-progress-bar { background: var(--wb-meter-track, var(--wb-line)); border-radius: inherit }
+.wb-progress::-webkit-progress-value { background: var(--wb-meter-highlight, var(--wb-accent)); border-radius: inherit }
+.wb-progress::-moz-progress-bar { background: var(--wb-meter-highlight, var(--wb-accent)); border-radius: inherit }
+.sr-card .wb-progress-description { margin: 5px 0 0; color: var(--sr-muted); font-size: .82rem }
+.wb-progress-actions { display: flex; gap: 5px; margin-inline-start: auto }
 .wb-task-toggle { display: flex; flex: 1; min-width: 0; align-items: flex-start; gap: 10px; cursor: pointer }
 .wb-task-text { min-width: 0; white-space: pre-wrap; overflow-wrap: anywhere; word-break: break-word }
 .wb-task-toggle input[type="checkbox"] {

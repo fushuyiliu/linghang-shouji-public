@@ -57,7 +57,7 @@ export function citySilhouette(prefix = 'sr') {
 }
 
 export function StarRailCard({
-    title, children, action = '', intro = '', silhouetteVariant = 'left',
+    title, children, action = '', titleAction = '', intro = '', silhouetteVariant = 'left',
     showOrnaments = true, dense = false, compact = false,
 }) {
     const ornaments = showOrnaments ? `${star('wb-corner-star')}
@@ -67,6 +67,7 @@ export function StarRailCard({
     return `<section class="wb-panel sr-card sr-card--${silhouetteVariant}${dense ? ' sr-card--dense' : ''}${compact ? ' sr-card--compact' : ''}">
         ${silhouetteVariant === 'none' ? '' : citySilhouette()}${ornaments}
         <h2 class="wb-card-title">${StarRailBadge(title, 'primary')}</h2>
+        ${titleAction ? `<div class="wb-card-title-action">${titleAction}</div>` : ''}
         <div class="wb-card-content">
           ${intro || action ? `<div class="sr-card-head"><div class="sr-card-intro">${intro}</div>${action}</div>` : ''}
           ${children}

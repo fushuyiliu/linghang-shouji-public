@@ -157,9 +157,6 @@ html[data-theme=dark] .workspace {
   #devices[data-lan-state="offline"] { --status-dot: var(--status-warning-text); }
   .wb-top:has(#devices[data-lan-state]) .wb-workspace-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 }
-:root[data-lan-pairing] .wb-footer-status[data-state="synced"]::before { background: var(--status-ready-dot); box-shadow: 0 0 4px var(--status-ready-dot); }
-:root[data-lan-pairing] .wb-footer-status[data-state="offline"]::before { background: var(--status-warning-text); }
-:root[data-lan-pairing] .wb-footer-status[data-state="pending"]::before { background: var(--wb-amber); }
 .lan-guide { display: grid; justify-items: start; gap: 10px; min-width: 0; }
 .lan-guide ol { margin: 0; padding-left: 1.5em; line-height: 1.65; }
 .lan-code-card { width: 100%; padding: 10px 12px; border-radius: 12px; border: 1px solid var(--wb-line, var(--star-line-04)); background: var(--wb-well, var(--star-well-08)); }

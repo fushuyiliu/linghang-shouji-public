@@ -35,7 +35,7 @@ export function defaultNoteView(block, today) {
     return {date: groups.has(today) ? today : recentThisMonth || today, collapsed: false, unfiled: false};
 }
 
-export function goalNotes(block, view) {
+export function goalNotes(block, view, {manage = false} = {}) {
     const groups = indexNotes(block.notes || []);
     const date = view.date;
     const entries = groups.get(view.unfiled ? '' : date) || [];
@@ -56,11 +56,11 @@ export function goalNotes(block, view) {
     const groupToggle = unfiled ? StarRailButton(view.unfiled ? '返回日历日期' : `未归档日期 · ${unfiled} 篇`, {
         data: {action: 'note-unfiled', id: block.id}, pressed: view.unfiled,
     }) : '';
-    return `<div class="wb-note-browser" data-note-block="${esc(block.id)}">
+    return `<div class="wb-note-browser${manage ? ' wb-note-browser--manage' : ''}" data-note-block="${esc(block.id)}">
         <div class="wb-note-index"><div class="wb-ledger-calendar wb-note-calendar"></div>${groupToggle}</div>
         <section class="wb-note-day">
             <header class="wb-ledger-day-head"><h3 aria-live="polite">${title} · ${entries.length} 篇</h3>
-                ${StarRailButton('＋ 写笔记', {variant: 'primary', data: {action: 'add-note', id: block.id}})}</header>
+                ${StarRailButton(manage ? '＋ 添加笔记' : '＋ 写笔记', {variant: 'primary', data: {action: 'add-note', id: block.id}})}</header>
             <div class="wb-note-articles">${cards || '<div class="wb-empty wb-empty--translucent">这一天还没有航行笔记</div>'}${!entries.length ? jump : ''}</div>
         </section></div>`;
 }

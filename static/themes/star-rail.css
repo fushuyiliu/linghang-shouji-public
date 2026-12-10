@@ -183,9 +183,6 @@
   --wb-footer-line: #aa95cf;
   --wb-footer-brand: #3b1d82;
   --wb-footer-ink: #4c1d95;
-  --wb-footer-badge: rgba(255, 255, 255, .72);
-  --wb-footer-local: #7661b5;
-  --wb-footer-synced: #15996c;
   --wb-footer-star: #f59e0b;
   --wb-footer-pixel: #9b82c6;
   --wb-footer-stripe: linear-gradient(180deg, #8b5cf6, #d946ef);
@@ -199,11 +196,6 @@
     0 8px 20px -6px rgba(91, 33, 182, .16),
     0 2px 6px -2px rgba(109, 40, 217, .10);
 }
-:root[data-theme="star-rail"] .wb-footer-status {
-  border-color: rgba(139, 92, 246, .24);
-  box-shadow: none;
-}
-
 @media (width >= 1024px) {
   :root[data-theme="star-rail"] .wb-shell .wb-orbit-footer {
     min-height: 44px;

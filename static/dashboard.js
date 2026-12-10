@@ -1,11 +1,11 @@
 import {replayCloudEdit} from './workbench-cloud.js';
 import {esc, starPath, StarRailBadge, StarRailBanner, StarRailButton, StarRailCard} from './star-rail.js';
-import {blockName, blockTypes, goalCountdown, habitMark, renderBlock, scheduleEntry,
+import {blockName, blockTypes, goalCountdown, goalProgress, habitMark, renderBlock, scheduleEntry,
     sortedScheduleEvents} from './workbench-blocks.js';
 import {mondayOf, mountTimetableGrid, timetableDefaults, timetableManagement, weekdays} from './workbench-timetable.js';
 import {chargeStages, experienceFor, MiniLevelBadge, nextLevelText, PixelLevelCartridge,
     updateMiniLevelBadge, updatePixelLevelCartridge} from './workbench-level.js';
-import {defaultNoteView, mountGoalNoteCalendar, noteDate} from './workbench-notes.js';
+import {goalNotes, defaultNoteView, mountGoalNoteCalendar, noteDate} from './workbench-notes.js';
 import {ReflectionList, historyDayStatus, historyDayBody, mountReflection} from './workbench-history.js';
 import {StarRailCalendar, StarRailDatePicker, closeOnBackdrop, localDate as today} from './star-rail-calendar.js';
 import {defaultBudgetCents, defaultCategories, defaultColumns, expenseDateLabel, maxMoneyCents, money, monthTotal,
@@ -21,7 +21,6 @@ const storage = createWorkbenchStorage($('meta[name="workbench-storage"]')?.cont
 const lan = storage.mode === 'local-lan-sync';
 const local = storage.mode === 'local' || lan;
 const cloud = storage.mode === 'cloud';
-if (cloud) document.documentElement.dataset.syncMode = 'cloud';
 let cloudState = 'offline', nativeDraftIndex = 0;
 let savedLocal, crossTabUpdate = false;
 const lanHost = Boolean($('meta[name="workbench-lan-host"]'));
@@ -69,31 +68,28 @@ function notice(message) {
     $('#workspace-notice').textContent = message;
     $('#workspace-notice').hidden = !message;
 }
+function footerStatus(state, pending = 0, needsBinding = false) {
+    const badge = $('#footer-status');
+    badge.dataset.syncState = state;
+    badge.toggleAttribute('data-sync-pending', pending > 0);
+    const label = needsBinding ? 'OFFLINE · 重新绑定' : state.toUpperCase();
+    const text = label + (pending ? ' · ' + pending : '');
+    if (badge.textContent !== text) badge.textContent = text;
+}
 function status(message) {
     if (lan) return setLanStatus(storage.syncState);
     if (lanHost) return setLanStatus(hostStatus.state);
     const element = $('#connection');
     if (element.textContent !== message) element.textContent = message;
     if (cloud) return;
-    const badge = $('#footer-status');
     const synced = message === readyLabel || message === '已保存';
     const pending = message === '正在保存' || message === '正在更新';
-    const state = local ? 'local' : synced ? 'synced' : pending ? 'pending' : message === '连接中断' ? 'offline' : 'unsynced';
-    const label = {local: 'LOCAL', synced: 'SYNCED', pending: 'SYNCING', offline: 'OFFLINE', unsynced: 'UNSYNCED'}[state];
-    if (badge.dataset.state !== state) {
-        badge.dataset.state = state;
-        badge.textContent = label;
-    }
+    const state = local ? 'local' : !navigator.onLine ? 'offline' : synced ? 'synced' : pending ? 'syncing' : 'offline';
+    footerStatus(state, state === 'offline' && (dirty || saving) ? 1 : 0);
 }
 function cloudStatus({state, pending, held}) {
     cloudState = state;
-    const label = {offline: 'OFFLINE', syncing: 'SYNCING', synced: 'SYNCED', auth: '重新绑定'}[state];
-    const text = '● ' + label + (pending ? ' · ' + pending : '');
-    for (const badge of [$('#footer-status'), $('#cloud-top-status')]) {
-        badge.textContent = text;
-        badge.dataset.state = {offline: 'unsynced', syncing: 'pending', synced: 'synced', auth: 'unsynced'}[state];
-    }
-    $('#cloud-top-status').hidden = false;
+    footerStatus(state === 'auth' ? 'offline' : state, pending, state === 'auth');
     $('#cloud-sync-now').hidden = false;
     $('#cloud-sync-now').textContent = state === 'auth' ? '重新绑定' : '立即同步';
     $('#cloud-held').hidden = !held && !pending;
@@ -108,7 +104,6 @@ if (cloud) {
         $('#workspace').hidden = true;
         $('#welcome-error').textContent = '请重新绑定设备。本机未同步修改已保留。';
     };
-    $('#cloud-top-status').addEventListener('click', syncOrBind);
     $('#cloud-sync-now').addEventListener('click', syncOrBind);
     $('#cloud-held').addEventListener('click', async () => {
         const drafts = await storage.exportHeld();
@@ -533,13 +528,16 @@ function fitCanvasChart() {
     main.style.setProperty('--wb-chart-limit', Math.max(0, bottom - main.getBoundingClientRect().top) + 'px');
 }
 let reflectionObservers = [];
+let progressEditing = null;
 function render() {
     if (!data) return;
     activeDate = today();
     if (current.startsWith('manage:') && !block(current.slice(7))) current = 'admin';
     if (!['overview', 'admin'].includes(current) && !current.startsWith('manage:') && !block(current)) current = 'overview';
     sessionStorage.setItem(viewKey, current);
-    const b = block(current);
+    const managing = current.startsWith('manage:');
+    const b = block(managing ? current.slice(7) : current);
+    if (managing || progressEditing !== b?.id || (b?.progress || []).length < 2) progressEditing = null;
     const historyScroll = $('#content .wb-table-wrap')?.scrollLeft;
     const sameView = renderedView === current;
     const oldLedger = sameView ? $('.wb-ledger-browser') : null;
@@ -554,8 +552,8 @@ function render() {
     reflectionObservers.forEach(observer => observer.disconnect());
     $('#content').innerHTML = current === 'overview' ? overview()
         : current === 'admin' ? admin()
-        : current.startsWith('manage:') ? manage(block(current.slice(7)))
-        : renderBlock(b, {activeDate, shift, diff, noteView: b.type === 'goal' ? noteView(b) : null}, b.type === 'timetable' ? timetableView(b.id)
+        : managing ? manage(b)
+        : renderBlock(b, {activeDate, shift, diff, noteView: b.type === 'goal' ? noteView(b) : null, progressEditing: progressEditing === b.id}, b.type === 'timetable' ? timetableView(b.id)
             : b.type === 'schedule' ? schedulePressure(b) : ledgerView(b.id));
     if (desktopChart.matches) requestAnimationFrame(fitCanvasChart);
     reflectionObservers = [...document.querySelectorAll('#content [data-collapsible-reflection]')]
@@ -844,11 +842,6 @@ function manage(b) {
     const actions = b.type === 'goal' ? [
         ['goal', '修改目标与日期'], ['add-progress', '添加进度'], ['add-note', '添加笔记'],
     ] : b.type === 'schedule' ? [['add-event', '添加日程']] : [['add-habit', '添加习惯']];
-    const list = b.type === 'goal' ? [
-        ...(b.progress || []).map(x => ({...x, kind: 'progress'})),
-        ...(b.notes || []).map(x => ({...x, kind: 'note'})),
-    ] : b.type === 'schedule' ? sortedScheduleEvents(b.events).map(x => ({...x, typeLabel: x.kind, kind: 'event'}))
-        : (b.habits || []).map(x => ({...x, kind: 'habit'}));
     const settings = StarRailCard({
         title: '板块设置', dense: true,
         children: `<div class="wb-actions">
@@ -856,10 +849,16 @@ function manage(b) {
                 StarRailButton(label, {data: {action, id: b.id}})).join('')}
             </div>`,
     });
+    if (b.type === 'goal') return banner + `<div class="wb-stack wb-section-grid">
+        ${settings}${StarRailCard({title: '内容', dense: true, children: goalProgress(b, {manage: true})})}
+        ${StarRailCard({title: '航行笔记', silhouetteVariant: 'right', children: goalNotes(b, noteView(b), {manage: true})})}
+        </div>`;
+    const list = b.type === 'schedule' ? sortedScheduleEvents(b.events).map(x => ({...x, typeLabel: x.kind, kind: 'event'}))
+        : (b.habits || []).map(x => ({...x, kind: 'habit'}));
     const rows = list.map(item => {
         const attrs = {id: b.id, type: item.kind, entry: item.id};
-        return `<div class="wb-row"><div class="grow"><strong${item.kind === 'note' ? ' class="wb-note"' : ''}>${esc(item.name || item.title || item.text)}</strong>
-            <p>${esc(item.kind === 'progress' ? item.percent + '%' : [item.date, item.typeLabel].filter(Boolean).join(' · '))}</p></div>
+        return `<div class="wb-row"><div class="grow"><strong>${esc(item.name || item.title)}</strong>
+            <p>${esc([item.date, item.typeLabel].filter(Boolean).join(' · '))}</p></div>
             ${StarRailButton('编辑', {data: {action: 'edit-entry', ...attrs}})}
             ${StarRailButton('删除', {variant: 'ghost', danger: true, data: {action: 'delete-entry', ...attrs}})}
             </div>`;
@@ -936,7 +935,7 @@ function entryEdit(b, type, id) {
     const key = lists[type];
     const entries = b[key] || [];
     const existing = entries.find(item => item.id === id);
-    if (type === 'note' && id && !existing) return;
+    if (id && !existing) return;
     const item = existing || {id: uid()};
     const noteEditorDate = type === 'note' ? (existing ? noteDate(existing) : noteView(b).date) : '';
     const fields = {
@@ -961,7 +960,7 @@ function entryEdit(b, type, id) {
             if (existing && values.date === noteEditorDate && (!Object.hasOwn(existing, 'date') || existing.date === '')) {
                 delete values.date;
             }
-            if (current === b.id && values.date) {
+            if (values.date) {
                 noteViews.set(b.id, {...noteView(b), date: values.date, unfiled: false});
             }
         }
@@ -1213,7 +1212,17 @@ function editAction(action, id, el) {
                 changed();
                 render();
             });
+        case 'edit-progress': {
+            if (b?.progress?.length === 1) return entryEdit(b, 'progress', b.progress[0].id);
+            if (!(b?.progress?.length > 1)) return;
+            progressEditing = progressEditing === id ? null : id;
+            render();
+            $('#content [data-action="edit-progress"]')?.focus({preventScroll: true});
+            return;
+        }
         case 'add-progress':
+            if (current === 'manage:' + id) return entryEdit(b, 'progress');
+            return;
         case 'add-note':
         case 'add-event':
         case 'add-habit':
@@ -1222,6 +1231,7 @@ function editAction(action, id, el) {
             return b ? editLedgerEntry(b) : $('.wb-ledger-form [name="content"]')?.focus();
         case 'edit-entry': return entryEdit(b, el.dataset.type, el.dataset.entry);
         case 'delete-entry': {
+            if (el.dataset.type === 'progress' && current !== 'manage:' + id) return;
             if (!confirm('确定删除这条' + entryLabels[el.dataset.type] + '？')) return;
             const key = lists[el.dataset.type];
             b[key] = b[key].filter(x => x.id !== el.dataset.entry);
@@ -1516,15 +1526,14 @@ function lanToast(message) {
 }
 
 function setLanStatus(state) {
-    const [label, detail] = {
-        local: ['LOCAL', '本机模式'],
-        offline: ['OFFLINE', lanHost ? (hostStatus.online ? '待手机同步' : '手机离线') : '离线 · 待同步'],
-        syncing: ['SYNCING', '同步中'], synced: ['SYNCED', '已同步'],
+    const detail = {
+        local: '本机模式',
+        offline: lanHost ? (hostStatus.online ? '待手机同步' : '手机离线') : '离线 · 待同步',
+        syncing: '同步中', synced: '已同步',
     }[state];
     const badge = $('#footer-status'), connection = $('#connection');
     connection.textContent = detail;
-    badge.dataset.state = state === 'syncing' ? 'pending' : state;
-    badge.textContent = label;
+    footerStatus(state);
     if (lanHost) {
         const last = hostStatus.lastSyncedAt ? '（上次同步：' + clockTime(new Date(hostStatus.lastSyncedAt * 1000)) + '）' : '';
         const offline = hostStatus.online ? '本机已保存 · 待手机同步' :
@@ -1641,17 +1650,15 @@ if (lan) {
     compactStatus.id = 'lan-entry-state';
     compactStatus.setAttribute('aria-hidden', 'true');
     entry.append(compactStatus);
-    for (const id of ['connection', 'footer-status']) {
-        const source = $('#' + id);
-        const button = document.createElement('button');
-        for (const {name, value} of source.attributes) {
-            if (name !== 'role') button.setAttribute(name, value);
-        }
-        button.type = 'button';
-        button.title = '立即同步';
-        button.addEventListener('click', () => storage.isPaired ? storage.sync(true) : offerPair(''));
-        source.replaceWith(button);
+    const source = $('#footer-status');
+    const button = document.createElement('button');
+    for (const {name, value} of source.attributes) {
+        if (name !== 'role') button.setAttribute(name, value);
     }
+    button.type = 'button';
+    button.title = '立即同步';
+    button.addEventListener('click', () => storage.isPaired ? storage.sync(true) : offerPair(''));
+    source.replaceWith(button);
     $('#lan-mobile-form').addEventListener('submit', event => {
         event.preventDefault();
         void completePair(() => $('#lan-mobile-code').value);
@@ -1795,6 +1802,7 @@ $('#logout').addEventListener('click', async () => {
         $('#logout').disabled = false;
     }
 });
+if (!local && !cloud && !lanHost) window.addEventListener('offline', () => footerStatus('offline', dirty || saving ? 1 : 0));
 window.addEventListener('online', refresh);
 document.addEventListener('visibilitychange', () => {
     if (!document.hidden) refresh();

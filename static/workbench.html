@@ -74,10 +74,10 @@
         <img class="wb-brand-icon" src="{{brand.logo}}" width="39" height="39" alt="">
         <strong>{{brand.appName}}</strong>
       </div>
-      <p>我的航程</p><div class="wb-nav-bar"><nav id="navigation" aria-label="工作台导航"></nav><button type="button" id="cloud-top-status" class="wb-footer-status" hidden></button></div><div class="wb-side-foot">每一步都算数<br><small>把时间留给真正重要的事。</small></div>
+      <p>我的航程</p><div class="wb-nav-bar"><nav id="navigation" aria-label="工作台导航"></nav></div><div class="wb-side-foot">每一步都算数<br><small>把时间留给真正重要的事。</small></div>
     </aside>
     <main class="wb-main">
-      <header class="wb-top"><span class="wb-workspace-name">{{brand.workspaceSubtitle}}</span><div><span id="connection" role="status">正在连接</span><button id="devices" class="sr-button sr-button--secondary" type="button">绑定设备</button></div></header>
+      <header class="wb-top"><span class="wb-workspace-name">{{brand.workspaceSubtitle}}</span><div><span id="connection" hidden>正在连接</span><button id="devices" class="sr-button sr-button--secondary" type="button">绑定设备</button></div></header>
       <div id="workspace-feedback">
         <p id="workspace-error" class="wb-error" role="alert" hidden></p>
         <p id="workspace-notice" class="wb-notice" role="status" hidden></p>
@@ -135,7 +135,7 @@
         </svg>
         <span class="wb-footer-brand"><span class="wb-footer-checker" aria-hidden="true"></span><span aria-hidden="true">✦</span> {{brand.appName}}</span>
         <span class="wb-footer-motto"><span class="wb-footer-motto-star" aria-hidden="true">✦</span>把想做的事放在眼前，把走过的路留在身后。</span>
-        <span class="wb-footer-end"><span id="footer-status" class="wb-footer-status" data-state="pending">SYNCING</span><span class="wb-footer-pixels" aria-hidden="true"></span><span class="wb-footer-plus" aria-hidden="true">+</span></span>
+        <span class="wb-footer-end"><span id="footer-status" class="wb-footer-status" data-sync-state="syncing" role="status">SYNCING</span><span class="wb-footer-pixels" aria-hidden="true"></span><span class="wb-footer-plus" aria-hidden="true">+</span></span>
       </footer>
     </main>
   </div>
