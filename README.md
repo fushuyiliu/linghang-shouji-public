@@ -1,8 +1,6 @@
 # 领航手记 2.8.3
 
-总览与日程清单新增高压周雷达，支持未来八周预警和按周筛选。
-
-把每天的主线任务、心得、日程和账目放在一个工作台里。
+把每天的主线任务、心得、日程和账目放在一个工作台里。公开版源码当前版本为 **2.8.3**。
 
 > [!IMPORTANT]
 > **AI Agent 强制入口｜把这句话复制给 WorkBuddy、Cursor 或 Claude Code**
@@ -10,6 +8,19 @@
 > 帮我安装 https://github.com/fushuyiliu/linghang-shouji-public 。先读 AGENTS.md 并用三问确认我的用法、设备和外观，等我确认再装。
 >
 > Agent 必须先读 [AGENTS.md](AGENTS.md)。安装命令集中在[安装执行手册](docs/AGENT_INSTALL_NAVIGATOR.md)。
+
+## 当前界面
+
+- 总览与日程清单支持未来八周的高压周预警和按周筛选。
+- 页脚集中显示同步状态。目标冲刺前台可编辑现有进度，后台可新增和删除进度，并用月历查看、填写航行笔记。
+- 默认启动图是「紫色星辉」。单机和局域网 APK 会打包所选启动图，自定义品牌配置优先。
+
+以下截图来自当前主线的浏览器本机版，使用虚构测试数据。
+
+<img src="docs/screenshots/readme-desktop.png" alt="领航手记公开版桌面总览" width="640">
+<img src="docs/screenshots/readme-mobile.png" alt="领航手记公开版手机总览" width="200">
+
+[查看公开版默认启动图](static/brand/default/splash-violet.webp)
 
 ## 三种方案一眼看懂
 
