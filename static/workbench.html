@@ -6,6 +6,7 @@
   <meta name="theme-color" content="{{brand.themeColor}}">
   <meta name="workbench-storage" content="server">
   <!-- workbench-device-origin -->
+  <!-- workbench-cloud-deployment -->
   <!-- workbench-lan-sync -->
   <title>{{brand.appName}} · {{brand.workspaceSubtitle}}</title>
   <link rel="manifest" href="/manifest.webmanifest">
@@ -73,7 +74,7 @@
         <img class="wb-brand-icon" src="{{brand.logo}}" width="39" height="39" alt="">
         <strong>{{brand.appName}}</strong>
       </div>
-      <p>我的航程</p><div class="wb-nav-bar"><nav id="navigation" aria-label="工作台导航"></nav></div><div class="wb-side-foot">每一步都算数<br><small>把时间留给真正重要的事。</small></div>
+      <p>我的航程</p><div class="wb-nav-bar"><nav id="navigation" aria-label="工作台导航"></nav><button type="button" id="cloud-top-status" class="wb-footer-status" hidden></button></div><div class="wb-side-foot">每一步都算数<br><small>把时间留给真正重要的事。</small></div>
     </aside>
     <main class="wb-main">
       <header class="wb-top"><span class="wb-workspace-name">{{brand.workspaceSubtitle}}</span><div><span id="connection" role="status">正在连接</span><button id="devices" class="sr-button sr-button--secondary" type="button">绑定设备</button></div></header>
@@ -182,6 +183,10 @@
     <p>把链接发到自己的另一台设备。可在浏览器打开，也可粘贴到领航手记的进入页面。链接 15 分钟内有效，可用一次。</p>
     <label id="invite-field" class="sr-field" hidden>一次性链接<input id="invite-url" readonly></label>
     <p id="device-message" role="status"></p>
+    <div class="wb-actions">
+      <button type="button" id="cloud-sync-now" class="sr-button sr-button--secondary" hidden>立即同步</button>
+      <button type="button" id="cloud-held" class="sr-button sr-button--secondary" hidden>导出待处理修改</button>
+    </div>
     <div class="wb-actions">
       <button id="logout" class="sr-button sr-button--ghost sr-button--danger" type="button">解除本机绑定</button>
       <button id="copy-invite" class="sr-button sr-button--secondary" type="button" hidden>复制链接</button>

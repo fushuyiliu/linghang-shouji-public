@@ -12,9 +12,11 @@ import urllib.request
 from collections import defaultdict
 from pathlib import Path
 
-from flask import Flask, abort, g, jsonify, request, send_from_directory
+from flask import Flask, Response, abort, g, jsonify, request, send_from_directory
 from markupsafe import escape
 from waitress import serve
+
+import cloud_sync
 
 from articles import fetch_article, public_article_url, parse_article
 from store import Store, stable_id
@@ -48,14 +50,18 @@ def setup(root):
     os.chmod(access, 0o600)
 
 
-def create_app(root, secure_cookie=False, *, legacy_archive=False, workbench=False, lan_sync=False):
+def create_app(root, secure_cookie=False, *, legacy_archive=False, workbench=False, lan_sync=False, static_folder='static'):
     setup(root)
     store = Store(root)
     credentials = json.loads((store.root/'credentials.json').read_text('utf-8'))
     account = OwnerAccount(store, credentials, password_hash)
-    app = Flask(__name__, static_folder='static')
+    app = Flask(__name__, static_folder=static_folder, static_url_path='/static')
     app.config.update(MAX_CONTENT_LENGTH=8*1024*1024, JSON_AS_ASCII=False)
     app.json.ensure_ascii = False
+    app.config.update(
+        WORKBENCH_CLOUD_CLIENT=workbench and not lan_sync and os.environ.get('WORKBENCH_CLOUD_CLIENT') == '1',
+        WORKBENCH_CLOUD_WRITES=workbench and not lan_sync and os.environ.get('WORKBENCH_CLOUD_WRITES') == '1',
+    )
     app.store = store
     login_attempts = defaultdict(list)
     account_attempts = defaultdict(list)
@@ -79,7 +85,7 @@ def create_app(root, secure_cookie=False, *, legacy_archive=False, workbench=Fal
 
     @app.before_request
     def authorize():
-        if workbench and request.endpoint not in ('index', 'manifest', 'service_worker', 'static', 'health'):
+        if workbench and request.endpoint not in ('index', 'manifest', 'service_worker', 'shell_index', 'static', 'health'):
             if request.blueprint == 'lan_sync':
                 return
             if request.blueprint != 'workbench' and not (
@@ -136,8 +142,7 @@ def create_app(root, secure_cookie=False, *, legacy_archive=False, workbench=Fal
         app.logger.error('Request failed: %s', type(exc).__name__)
         return jsonify(error='操作暂时失败，原有记录没有被删除'),500
 
-    @app.get('/')
-    def index():
+    def index_html():
         filing = os.environ.get('WORKBENCH_FILING_LABEL', '').strip()
         device_origin = app.config.get('WORKBENCH_DEVICE_ORIGIN')
         if workbench:
@@ -151,8 +156,42 @@ def create_app(root, secure_cookie=False, *, legacy_archive=False, workbench=Fal
                 html = html.replace('<!-- workbench-filing -->', link, 1)
             if lan_sync:
                 html = html.replace('<!-- workbench-lan-sync -->', '<meta name="workbench-lan-host" content="enabled">')
+            if cloud_shell_enabled():
+                with store.db() as db:
+                    deployment = cloud_sync.identity(db)['deployment']
+                html = html.replace('name="workbench-storage" content="server"',
+                                    'name="workbench-storage" content="cloud"', 1)
+                html = html.replace('<!-- workbench-cloud-deployment -->',
+                                    f'<meta name="workbench-cloud-deployment" content="{deployment}">', 1)
             return html
-        return send_from_directory(app.static_folder, 'workbench.html' if workbench else 'index.html')
+
+    def cloud_shell_path():
+        return Path(app.static_folder) / 'workbench-shell.json'
+
+    def cloud_shell_enabled():
+        return workbench and app.config['WORKBENCH_CLOUD_CLIENT'] and cloud_shell_path().is_file()
+
+    @app.get('/')
+    def index():
+        if workbench:
+            return Response(index_html(), content_type='text/html; charset=utf-8')
+        return send_from_directory(app.static_folder, 'index.html')
+
+    def shell_manifest():
+        if not cloud_shell_enabled():
+            return {'enabled': False, 'version': 'unbuilt' if app.config['WORKBENCH_CLOUD_CLIENT'] else 'server'}
+        assets = json.loads(cloud_shell_path().read_text(encoding='utf-8'))
+        assets['/'] = hashlib.sha256(index_html().encode()).hexdigest()
+        assets['/manifest.webmanifest'] = hashlib.sha256(manifest().get_data()).hexdigest()
+        worker = (Path(app.static_folder) / 'workbench-server-sw.js').read_bytes()
+        version = hashlib.sha256(worker + json.dumps(assets, sort_keys=True).encode()).hexdigest()
+        return {'enabled': True, 'version': version, 'assets': assets}
+
+    @app.get('/workbench-shell.json')
+    def shell_index():
+        if not workbench:
+            abort(404)
+        return jsonify(shell_manifest())
 
     @app.get('/manifest.webmanifest')
     def manifest():
@@ -166,8 +205,11 @@ def create_app(root, secure_cookie=False, *, legacy_archive=False, workbench=Fal
 
     @app.get('/sw.js')
     def service_worker():
-        filename = 'workbench-server-sw.js' if workbench else 'sw.js'
-        return send_from_directory(app.static_folder, filename, mimetype='application/javascript')
+        if not workbench:
+            return send_from_directory(app.static_folder, 'sw.js', mimetype='application/javascript')
+        worker = (Path(app.static_folder) / 'workbench-server-sw.js').read_bytes()
+        prelude = f"const WORKBENCH_SHELL_VERSION = {json.dumps(shell_manifest()['version'])};\n"
+        return Response(prelude.encode() + worker, mimetype='application/javascript')
 
     @app.get('/api/health')
     def health():
@@ -469,6 +511,7 @@ if __name__=='__main__':
     parser.add_argument('--port',type=int,default=8790)
     parser.add_argument('--setup',action='store_true')
     parser.add_argument('--secure-cookie',action='store_true')
+    parser.add_argument('--static-dir', default='static', help='Path to the workbench static directory')
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument('--archive', action='store_true')
     mode.add_argument('--workbench-invite', metavar='ORIGIN')
@@ -486,7 +529,7 @@ if __name__=='__main__':
         app = create_app(args.data, workbench=True)
         print(f'{origin.scheme}://{origin.netloc}/#device={app.extensions["workbench"].invite()}')
     else:
-        app=create_app(args.data,args.secure_cookie,workbench=not args.archive)
+        app=create_app(args.data,args.secure_cookie,workbench=not args.archive, static_folder=args.static_dir)
         print(f'领航手记已启动 http://127.0.0.1:{args.port}')
         serve(app,host='127.0.0.1',port=args.port,threads=6,max_request_body_size=8*1024*1024,
               channel_timeout=150,expose_tracebacks=False)

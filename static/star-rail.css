@@ -519,3 +519,6 @@ dialog.sr-dialog[aria-labelledby] {
   .sr-badge { border: 1px solid CanvasText }
   .wb-counter strong { text-shadow: none }
 }
+
+:root[data-sync-mode="cloud"] .wb-footer-status::before { display: none }
+#cloud-top-status { margin: 2px 10px 5px; cursor: pointer }

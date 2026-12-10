@@ -9,7 +9,9 @@ import time
 import uuid
 from urllib.parse import urlsplit
 
-from flask import Blueprint, Response, abort, g, jsonify, request
+import cloud_sync
+
+from flask import Blueprint, Response, abort, g, jsonify, request, current_app
 
 
 INVITE_AGE = 15 * 60
@@ -195,6 +197,7 @@ class Workbench:
         self.stream_slots = threading.BoundedSemaphore(3)
         with store.db() as db:
             db.executescript(SCHEMA)
+            cloud_sync.init(db)
 
     def invite(self):
         token = secrets.token_urlsafe(32)
@@ -241,10 +244,13 @@ class Workbench:
                 if all(current[key] == value for key, value in values.items()):
                     return
                 abort(409, '这条记录已经存在，请重新打开后编辑')
+            if current is None and values is not None and cloud_sync.deleted(db, ('items', item_id)):
+                abort(409, '记录已删除，重新创建请使用新标识')
             if version is not None and (current is None or current['version'] != version):
                 abort(409, '这条记录已在另一台设备更新或删除，请关闭后重新打开')
             if current is not None and values is not None and current['kind'] != values['kind']:
                 abort(400, '记录类型不可更改')
+            before = cloud_sync.snapshot(db)
             revision = db.execute('UPDATE workbench_state SET revision=revision+1 RETURNING revision').fetchone()[0]
             if values is None:
                 db.execute('DELETE FROM workbench_items WHERE id=?', (item_id,))
@@ -254,6 +260,7 @@ class Workbench:
                     due=excluded.due, done=excluded.done, version=excluded.version''',
                            (item_id, values['kind'], values['title'], values['detail'], values['due'],
                             values['done'], revision))
+            cloud_sync.track(db, before)
         with self.changed:
             self.changed.notify_all()
 
@@ -289,7 +296,7 @@ class Workbench:
                 return {'dashboard': dashboard, 'items': self._snapshot(db)}
             return dashboard
 
-    def save_dashboard(self, version, data, *, legacy_items=None, legacy_revision=None):
+    def save_dashboard(self, version, data, *, legacy_items=None, legacy_revision=None, restore=False):
         if type(version) is not int or version < 0 or not isinstance(data, dict):
             abort(400, '数据格式或版本无效')
         raw = validate_dashboard(data)
@@ -301,6 +308,7 @@ class Workbench:
             current_revision = self.revision(db)
             if legacy_items is not None and legacy_revision != current_revision:
                 abort(409, '另一台设备已更新旧版记录，请查看最新内容后重试')
+            before = cloud_sync.snapshot(db)
             revision = current_revision + 1
             if legacy_items is not None:
                 db.execute('DELETE FROM workbench_items')
@@ -310,6 +318,7 @@ class Workbench:
                 ))
                 revision += len(legacy_items)
             self._write_dashboard(db, raw, revision)
+            cloud_sync.track(db, before, reset=restore or legacy_items is not None)
             dashboard = {'data': data, 'version': revision}
             result = {'dashboard': dashboard, 'items': self._snapshot(db)} if legacy_items is not None else dashboard
         with self.changed:
@@ -339,6 +348,8 @@ class Workbench:
             for ledger in ledgers:
                 if any(entry['id'] == record['id'] for entry in ledger['records']):
                     return {'dashboard': {'data': data, 'version': version}, 'items': self._snapshot(db)}
+            if cloud_sync.deleted(db, ('expenses', record['id'])):
+                abort(409, '账目已删除，重新记账请使用新标识')
             if target is not None:
                 ledger = next((block for block in ledgers if block['id'] == target), None)
                 if ledger is None:
@@ -350,9 +361,11 @@ class Workbench:
                           'subtitle': '生活费每一笔都有去处', 'budgetCents': DEFAULT_BUDGET_CENTS,
                           'categories': list(DEFAULT_CATEGORIES), 'records': []}
                 data['blocks'].append(ledger)
+            before = cloud_sync.snapshot(db)
             ledger['records'].append(record)
             version = self.revision(db) + 1
             self._write_dashboard(db, encode_dashboard(data), version)
+            cloud_sync.track(db, before)
             result = {'dashboard': {'data': data, 'version': version}, 'items': self._snapshot(db)}
         with self.changed:
             self.changed.notify_all()
@@ -449,6 +462,38 @@ def install_workbench(app, workbench, secure_cookie):
     def items():
         return jsonify(workbench.snapshot())
 
+    @routes.get('/bootstrap')
+    def bootstrap():
+        with workbench.store.db() as db:
+            db.execute('BEGIN')
+            return jsonify(cloud_sync.envelope(db))
+
+    @routes.post('/cloud-merge')
+    def cloud_merge():
+        if not current_app.config['WORKBENCH_CLOUD_WRITES']:
+            abort(503, 'cloud_writes_paused')
+        data = body()
+        with workbench.store.db() as db:
+            db.execute('BEGIN IMMEDIATE')
+            result, changed = cloud_sync.merge_batch(db, data, validate_dashboard,
+                                                     backup_items, workbench._write_dashboard)
+        if changed:
+            with workbench.changed:
+                workbench.changed.notify_all()
+        return jsonify(result)
+
+    @routes.post('/cloud-rollback')
+    def cloud_rollback():
+        if not current_app.config['WORKBENCH_CLOUD_WRITES']:
+            abort(503, 'cloud_writes_paused')
+        with workbench.store.db() as db:
+            db.execute('BEGIN IMMEDIATE')
+            result = cloud_sync.rollback(db, body(), validate_dashboard,
+                                         backup_items, workbench._write_dashboard)
+        with workbench.changed:
+            workbench.changed.notify_all()
+        return jsonify(result)
+
     @routes.get('/dashboard')
     def dashboard():
         return jsonify(workbench.dashboard(include_items=request.args.get('include') == 'items'))
@@ -462,7 +507,8 @@ def install_workbench(app, workbench, secure_cookie):
                 abort(400, '旧版记录版本无效，原数据未更改')
             return jsonify(workbench.save_dashboard(data.get('version'), data.get('data'),
                 legacy_items=backup_items(data['legacyItems']), legacy_revision=revision))
-        return jsonify(workbench.save_dashboard(data.get('version'), data.get('data')))
+        return jsonify(workbench.save_dashboard(data.get('version'), data.get('data'),
+                                                restore=data.get('restore') is True))
 
     @routes.post('/expenses')
     def append_expense():

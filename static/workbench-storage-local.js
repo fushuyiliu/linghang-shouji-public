@@ -1,3 +1,4 @@
+import {replayCloudEdit} from './workbench-cloud.js';
 import {emptyDashboard, stampChanges} from './workbench-lan-sync.js';
 import {defaultBudgetCents, defaultCategories} from './workbench-planning.js';
 import {validateDashboard, validateExpense, validateLegacyItems} from './workbench-backup.js';
@@ -8,10 +9,10 @@ export class LocalStorageError extends Error {
     }
 }
 
-export function openLocalStorage(newId, lan = false) {
+export function openLocalStorage(newId, lan = false, cloudName) {
     // Distinguish projects hosted under sibling paths on the same Pages origin.
     const scope = new URL('.', location.href).pathname;
-    const name = 'navigator-workbench:' + scope;
+    const name = cloudName ?? 'navigator-workbench:' + scope;
     const storeName = 'state';
     const key = 'snapshot';
     let opened, channel;
@@ -93,7 +94,12 @@ export function openLocalStorage(newId, lan = false) {
         const restore = legacyItems !== undefined;
         const records = restore ? validateLegacyItems(payload) : undefined;
         const result = await transact(snapshot => {
-            if (snapshot.dashboard.version !== version) {
+            let next = data;
+            if (snapshot.dashboard.version !== version && cloudName && !payload.restore && !restore && payload.baseLocal) {
+                next = replayCloudEdit({dashboard: payload.baseLocal}, {dashboard: snapshot.dashboard.data},
+                    {dashboard: data}).dashboard;
+                validateDashboard(next);
+            } else if (snapshot.dashboard.version !== version) {
                 conflict('此浏览器的另一个页面已更新数据，请先备份当前内容，再载入已保存版本');
             }
             if (restore && legacyRevision !== snapshot.items.revision) {
@@ -104,7 +110,8 @@ export function openLocalStorage(newId, lan = false) {
             const items = restore
                 ? records.map((record, index) => ({...record, version: revision - 1 - index}))
                 : snapshot.items.items;
-            return {dashboard: {data, version: revision}, items: {items, revision}};
+            return {...(cloudName ? snapshot : {}), dashboard: {data: next, version: revision}, items: {items, revision},
+                ...(cloudName ? {pending: (snapshot.pending ?? 0) + 1, restore: snapshot.restore || payload.restore === true} : {})};
         });
         return restore ? result : result.dashboard;
     }
@@ -127,12 +134,14 @@ export function openLocalStorage(newId, lan = false) {
             ledger.records.push({id, date, content, category, amountCents});
             validateDashboard(data);
             const revision = snapshot.items.revision + 1;
-            return {dashboard: {data, version: revision}, items: {items: snapshot.items.items, revision}};
+            return {...(cloudName ? snapshot : {}), dashboard: {data, version: revision}, items: {items: snapshot.items.items, revision},
+                ...(cloudName ? {pending: (snapshot.pending ?? 0) + 1} : {})};
         });
     }
 
     return {
         mode: 'local', start, read: () => transact(), save, appendExpense,
+        ...(cloudName ? {transact} : {}),
         async acceptSync(expectedVersion, serverId, response, canApply) {
             let accepted = false;
             await transact(snapshot => {

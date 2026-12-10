@@ -1,3 +1,4 @@
+import {replayCloudEdit} from './workbench-cloud.js';
 import {esc, starPath, StarRailBadge, StarRailBanner, StarRailButton, StarRailCard} from './star-rail.js';
 import {blockName, blockTypes, goalCountdown, habitMark, renderBlock, scheduleEntry,
     sortedScheduleEvents} from './workbench-blocks.js';
@@ -19,6 +20,10 @@ const $ = selector => document.querySelector(selector);
 const storage = createWorkbenchStorage($('meta[name="workbench-storage"]')?.content);
 const lan = storage.mode === 'local-lan-sync';
 const local = storage.mode === 'local' || lan;
+const cloud = storage.mode === 'cloud';
+if (cloud) document.documentElement.dataset.syncMode = 'cloud';
+let cloudState = 'offline', nativeDraftIndex = 0;
+let savedLocal, crossTabUpdate = false;
 const lanHost = Boolean($('meta[name="workbench-lan-host"]'));
 document.documentElement.toggleAttribute('data-lan-pairing', lan || lanHost);
 const shift=(date,n)=>{const [y,m,d]=date.split('-').map(Number),v=new Date(y,m-1,d+n);return `${v.getFullYear()}-${String(v.getMonth()+1).padStart(2,'0')}-${String(v.getDate()).padStart(2,'0')}`};
@@ -49,8 +54,8 @@ function timetableView(id) {
 }
 let token = local ? null : new URLSearchParams(location.hash.slice(1)).get('device');
 if(token!==null)history.replaceState(null,'',location.pathname+location.search);
-const reloadSavedLabel = local ? '载入本机已保存版本' : '载入云端版本';
-const readyLabel = local ? '已保存' : '已同步';
+const reloadSavedLabel = local || cloud ? '载入本机已保存版本' : '载入云端版本';
+const readyLabel = local || cloud ? '已保存' : '已同步';
 const emptyDashboard = () => ({schema: 1, blocks: [], days: {}});
 function error(msg = '') {
     const el = $('#workspace-error');
@@ -69,6 +74,7 @@ function status(message) {
     if (lanHost) return setLanStatus(hostStatus.state);
     const element = $('#connection');
     if (element.textContent !== message) element.textContent = message;
+    if (cloud) return;
     const badge = $('#footer-status');
     const synced = message === readyLabel || message === '已保存';
     const pending = message === '正在保存' || message === '正在更新';
@@ -79,12 +85,54 @@ function status(message) {
         badge.textContent = label;
     }
 }
+function cloudStatus({state, pending, held}) {
+    cloudState = state;
+    const label = {offline: 'OFFLINE', syncing: 'SYNCING', synced: 'SYNCED', auth: '重新绑定'}[state];
+    const text = '● ' + label + (pending ? ' · ' + pending : '');
+    for (const badge of [$('#footer-status'), $('#cloud-top-status')]) {
+        badge.textContent = text;
+        badge.dataset.state = {offline: 'unsynced', syncing: 'pending', synced: 'synced', auth: 'unsynced'}[state];
+    }
+    $('#cloud-top-status').hidden = false;
+    $('#cloud-sync-now').hidden = false;
+    $('#cloud-sync-now').textContent = state === 'auth' ? '重新绑定' : '立即同步';
+    $('#cloud-held').hidden = !held && !pending;
+    $('#cloud-held').title = held ? '有 ' + held + ' 份旧代际或冲突修改待处理' : '导出未上传修改';
+}
+if (cloud) {
+    const syncOrBind = () => {
+        if (cloudState !== 'auth') return storage.syncNow();
+        $('#device-dialog').close();
+        $('#welcome').hidden = false;
+        $('#pair-form').hidden = false;
+        $('#workspace').hidden = true;
+        $('#welcome-error').textContent = '请重新绑定设备。本机未同步修改已保留。';
+    };
+    $('#cloud-top-status').addEventListener('click', syncOrBind);
+    $('#cloud-sync-now').addEventListener('click', syncOrBind);
+    $('#cloud-held').addEventListener('click', async () => {
+        const drafts = await storage.exportHeld();
+        if (nativeAndroid && drafts.length) {
+            const index = nativeDraftIndex++ % drafts.length;
+            const {draft} = drafts[index];
+            writeBackup({dashboard: draft.dashboard, legacyItems: draft.items},
+                '领航手记-待同步修改-' + (index + 1) + '.json');
+            return;
+        }
+        for (const [index, {draft}] of drafts.entries()) {
+            writeBackup({dashboard: draft.dashboard, legacyItems: draft.items},
+                '领航手记-待同步修改-' + (index + 1) + '.json');
+        }
+    });
+}
 function download() {
+    writeBackup({dashboard: data, legacyItems: legacy}, '个人工作台备份-' + today() + '.json');
+}
+function writeBackup(record, filename) {
     const content = JSON.stringify({
         format: 'navigator-university-workbench', schema: 1,
-        exportedAt: new Date().toISOString(), dashboard: data, legacyItems: legacy,
+        exportedAt: new Date().toISOString(), ...record,
     });
-    const filename = '个人工作台备份-' + today() + '.json';
     if (nativeAndroid) {
         if (window.prompt('navigator-workbench-backup', content) !== 'picker') {
             error('无法打开系统保存窗口，请重试。');
@@ -92,7 +140,7 @@ function download() {
         return;
     }
     if (navigator.userAgent.includes('; wv)')) {
-        error('当前安卓客户端不支持保存备份文件。请更新领航手记，或在已绑定的浏览器中下载。');
+        error('当前安卓客户端不支持保存备份文件。请在已绑定的浏览器中下载。');
         return;
     }
     const file = new Blob([content], {type: 'application/json'});
@@ -116,7 +164,14 @@ async function save() {
         while (dirty) {
             dirty = false;
             const snapshot = structuredClone(data);
-            const result = await storage.save({version, data: snapshot});
+            const result = await storage.save({version, data: snapshot, ...(cloud ? {baseLocal: savedLocal} : {})});
+            if (cloud) {
+                const projected = dirty ? replayCloudEdit({dashboard: snapshot}, {dashboard: result.data},
+                    {dashboard: data}).dashboard : result.data;
+                crossTabUpdate ||= JSON.stringify(projected) !== JSON.stringify(data);
+                data = projected;
+                savedLocal = structuredClone(result.data);
+            }
             version = result.version;
             // A gap can include changes to the legacy list. Keep its observed revision until refresh.
             if (legacyRevision === version - 1) legacyRevision = version;
@@ -138,6 +193,10 @@ async function save() {
         $('#workspace-feedback').scrollIntoView({block: 'nearest'});
     } finally {
         saving = false;
+        if (crossTabUpdate && canRefresh()) {
+            crossTabUpdate = false;
+            render();
+        }
     }
 }
 function changed() {
@@ -153,6 +212,7 @@ function canRefresh() {
 function applySnapshot({dashboard, items}) {
     const updated = dashboard.version !== version;
     data = dashboard.data;
+    if (cloud) savedLocal = structuredClone(data);
     version = dashboard.version;
     legacy = items.items;
     legacyRevision = items.revision;
@@ -195,7 +255,7 @@ async function boot() {
             const snapshot = await storage.read(signal);
             signal.throwIfAborted();
             applySnapshot(snapshot);
-            if (!data) {
+            if (!data && !cloud) {
                 try {
                     const result = await storage.save({version, data: emptyDashboard()}, signal);
                     signal.throwIfAborted();
@@ -218,7 +278,7 @@ async function boot() {
         Promise.resolve().then(() => {
             storage.subscribe(refresh, () => {
                 if (activeDate !== today() && !$('#edit-dialog').open && !replacing) render();
-            }, {canApply: canRefresh, status: setLanStatus, offerPair, lanStatus: lanHost ? updateHostStatus : null});
+            }, cloud ? cloudStatus : {canApply: canRefresh, status: setLanStatus, offerPair, lanStatus: lanHost ? updateHostStatus : null});
         }).catch(error => {
             console.warn('Workbench background updates unavailable:', error);
         });
@@ -234,7 +294,7 @@ async function boot() {
             message = '暂时无法打开本机存储，请重试。';
         } else if (needsPairing) {
             message = e.message + '。请使用有效的一次性设备链接。';
-        } else if (e?.bindingUnconfirmed) {
+        } else if (e?.initialize || e?.bindingUnconfirmed) {
             message = e.message;
         } else if (loadingData && !local) {
             message = '暂时无法连接工作台，请重试。';
@@ -1211,13 +1271,14 @@ async function replaceDashboard(replacement, message, legacyItems) {
     try {
         const includeLegacy = legacyItems !== undefined;
         const result = await storage.save({
-            version, data: replacement, ...(includeLegacy ? {legacyItems, legacyRevision} : {}),
+            version, data: replacement, restore: true, ...(includeLegacy ? {legacyItems, legacyRevision} : {}),
         });
         if (includeLegacy) {
             applySnapshot(result);
         } else {
             version = result.version;
             data = result.data;
+            if (cloud) savedLocal = structuredClone(data);
             if (legacyRevision === version - 1) legacyRevision = version;
         }
         error();

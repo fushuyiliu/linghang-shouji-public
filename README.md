@@ -17,7 +17,7 @@
 | --- | --- | --- | --- |
 | 1 · 单设备 | 只在一台手机或电脑记 | 首次加载并缓存后可离线，换设备用备份 | 安卓选离线 APK，iPhone 用 Safari 添加到主屏幕 |
 | 2 · 免费双端同步 | 电脑＋安卓，出门各自记，回家合并 | 安卓和电脑可各自离线编辑；同 Wi-Fi 且电脑端在线会自动双向合并 | 安卓装专属 APK，再扫电脑端的配对码 |
-| 3 · 云端同步 | 自备云服务器，跨网络也要同步 | 有网即可同步，包括 5G；断网编辑选 1 或 2 | 安卓可用专属 APK，iPhone 用 Safari 添加到主屏幕 |
+| 3 · 云端同步 | 自备云服务器，跨网络也要同步 | 首次联网初始化，之后可断网编辑和恢复联网自动合并 | 安卓专属 APK，iPhone 用 Safari 添加到主屏幕 |
 
 iPhone 想免费双端使用，可先实测同 Wi-Fi 下用 Safari 打开仍在运行的电脑端；需要独立离线选 1 加备份，需要跨网同步选 3。电脑可从 Chrome 或 Edge 安装桌面应用。单设备可直接试用[浏览器本机版](https://fushuyiliu.github.io/linghang-shouji-public/)。
 
@@ -41,7 +41,7 @@ iPhone 想免费双端使用，可先实测同 Wi-Fi 下用 Safari 打开仍在�
 
 ## 开发与验收
 
-[设计系统](DESIGN_SYSTEM.md) · [安装及服务器部署](docs/AGENT_INSTALL_NAVIGATOR.md) · [记账说明](docs/workbench-ledger-calendar.md)
+[设计系统](DESIGN_SYSTEM.md) · [安装及服务器部署](docs/AGENT_INSTALL_NAVIGATOR.md) · [云端离线与部署](docs/CLOUD-OFFLINE.md) · [记账说明](docs/workbench-ledger-calendar.md)
 
 安装 requirements.txt 中的 Python 依赖后，可运行以下检查。浏览器检查使用隔离测试数据。
 

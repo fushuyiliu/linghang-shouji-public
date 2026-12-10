@@ -1,3 +1,4 @@
+import {cloudStorage} from './workbench-cloud.js';
 import {enableLanSync} from './workbench-lan-sync.js';
 import {openLocalStorage} from './workbench-storage-local.js';
 
@@ -57,7 +58,7 @@ function serverStorage() {
     let uncertainToken = null;
 
     return {
-        mode: 'server',
+        mode: 'server', request, startupGet,
         async start(token, signal) {
             const probe = () => startupGet('session?probe=1', signal);
             if (token !== null && token !== uncertainToken) {
@@ -136,7 +137,7 @@ function serverStorage() {
                     request('lan-status').then(hooks.lanStatus).catch(() => {});
                 }
                 tick();
-                refresh();
+                (hooks.poll ?? refresh)();
             }, 2500);
             connect();
         },
@@ -145,5 +146,7 @@ function serverStorage() {
 
 export function createWorkbenchStorage(mode) {
     if (mode === 'local-lan-sync') return enableLanSync(openLocalStorage(newId, true), newId);
-    return mode === 'local' ? openLocalStorage(newId) : serverStorage();
+    if (mode === 'local') return openLocalStorage(newId);
+    const remote = serverStorage();
+    return mode === 'cloud' ? cloudStorage(remote, openLocalStorage, newId) : remote;
 }

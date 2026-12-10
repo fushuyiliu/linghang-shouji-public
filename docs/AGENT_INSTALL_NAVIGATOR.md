@@ -59,6 +59,7 @@
    WantedBy=multi-user.target
    ```
 
+   要启用首次联网后可离线编辑的云端模式，按[云端离线部署](CLOUD-OFFLINE.md)构建专用静态目录，并在服务进程内启用两个云端开关。
    新部署可将配置保存为 `/etc/systemd/system/linghang-shouji.service`（服务器上的目标路径）。确认路径、账户和目录权限后，用授权的管理员执行 `sudo systemctl daemon-reload` 和 `sudo systemctl enable --now linghang-shouji.service`，再检查环回地址的健康接口。已有服务使用其实际服务名。
 
 3. 用 Nginx 在已配置证书的 HTTPS 站点内转发到环回地址，保留原 Host，关闭代理缓冲以便及时传输 SSE。服务器版通过 `/api/workbench/events` 接收事件，前台也约每 2.5 秒轮询一次。修改端口时同步修改代理。配置后运行 `nginx -t`，通过后再重新加载配置。 [Nginx proxy_buffering 文档](https://nginx.org/en/docs/http/ngx_http_proxy_module.html#proxy_buffering)

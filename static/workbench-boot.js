@@ -138,7 +138,54 @@
     retry.addEventListener('click', () => location.reload());
     arm();
     if (isSecureContext && 'serviceWorker' in navigator &&
-        document.querySelector('meta[name="workbench-storage"]').content === 'server') {
-        navigator.serviceWorker.register('/sw.js').catch(() => {});
+        ['server', 'cloud'].includes(document.querySelector('meta[name="workbench-storage"]').content)) {
+        const logWorker = (state, details = {}) => console.info('[workbench-shell]', {state, ...details});
+        const observed = new WeakSet();
+        function observe(worker) {
+            if (!worker || observed.has(worker)) return;
+            observed.add(worker);
+            const report = () => {
+                if (worker.state === 'redundant') {
+                    console.warn('[workbench-shell] worker became redundant', {state: worker.state});
+                } else {
+                    logWorker(worker.state === 'installed' ? 'waiting' :
+                        worker.state === 'activated' ? 'active' : worker.state);
+                }
+            };
+            report();
+            worker.addEventListener('statechange', report);
+            const channel = new MessageChannel();
+            const timeout = setTimeout(() => channel.port1.close(), 2000);
+            channel.port1.onmessage = ({data}) => {
+                clearTimeout(timeout);
+                channel.port1.close();
+                if (data?.type === 'workbench-shell') logWorker(worker.state, {version: data.version});
+            };
+            worker.postMessage('workbench-shell-status', [channel.port2]);
+        }
+        navigator.serviceWorker.addEventListener('message', ({data}) => {
+            if (data?.type === 'workbench-shell' && data.state === 'install-failed') {
+                console.warn('[workbench-shell] install failed', {version: data.version, reason: data.reason});
+            }
+        });
+        navigator.serviceWorker.register('/sw.js', {updateViaCache: 'none'}).then(registration => {
+            const inspect = () => {
+                observe(registration.active);
+                observe(registration.waiting);
+                observe(registration.installing);
+            };
+            registration.addEventListener('updatefound', inspect);
+            navigator.serviceWorker.addEventListener('controllerchange', inspect);
+            inspect();
+            let updating;
+            function update() {
+                if (!navigator.onLine || updating) return;
+                updating = registration.update()
+                    .catch(error => console.warn('[workbench-shell] update failed', error.message))
+                    .finally(() => { updating = null; });
+            }
+            window.addEventListener('online', update);
+            if (registration.active && !registration.installing) update();
+        }).catch(error => console.warn('[workbench-shell] registration failed', error.message));
     }
 })();
