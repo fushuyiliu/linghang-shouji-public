@@ -77,6 +77,7 @@ export async function staticBrand(root, usePrivate) {
             if (!(key in fields)) throw Error('未知品牌字段 ' + key);
             return String(fields[key]).replace(/[&<>"']/g, char => entity[char]);
         }),
+        startupArtwork: splashImage ? splash.image : null,
         files: [themePath, logo, ...Object.values(icons), ...(splashImage ? [splash.image] : [])],
         manifest: {
             id: './', name: brand.appName + ' · ' + brand.workspaceSubtitle, short_name: brand.appName,

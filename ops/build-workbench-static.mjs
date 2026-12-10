@@ -15,7 +15,7 @@ if (destinations.length > 1 || destinations.some(arg => arg.startsWith('--'))) {
 const out = resolve(root, destinations[0] ?? (server ? 'dist-server' : privateBrand ? 'dist-private' : 'dist'));
 if (out === resolve(root) || out === resolve(root, 'static')) throw Error('请选择独立的静态站点输出目录');
 
-const {render, files: brandFiles, manifest} = await staticBrand(root, privateBrand);
+const {render, files: brandFiles, manifest, startupArtwork} = await staticBrand(root, privateBrand);
 const files = new Set(brandFiles);
 const references = new Map(brandFiles.map(path => ['/' + path, path]));
 const origin = 'https://workbench.invalid';
@@ -102,6 +102,7 @@ if (server) {
     writeFile(resolve(out, 'manifest.webmanifest'), JSON.stringify(manifest, null, 2)),
     writeFile(resolve(out, 'register-pwa.js'), registration),
     writeFile(resolve(out, 'sw.js'), worker.replace("'__BUILD__'", JSON.stringify(hash.digest('hex').slice(0, 16)))
+        .replace('null /* __STARTUP_ART__ */', JSON.stringify(startupArtwork))
         .replace('["__FILES__"]', JSON.stringify(shell))),
     writeFile(resolve(out, '.nojekyll'), ''),
 ]);

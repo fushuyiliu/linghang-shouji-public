@@ -65,17 +65,10 @@ def native_resources(res, brand, colors, cloud):
             f'<adaptive-icon xmlns:android="{ANDROID}"><background android:drawable="@color/navigator_splash"/>'
             '<foreground android:drawable="@mipmap/ic_launcher_foreground"/></adaptive-icon>', encoding='utf8')
 
-    image_path = brand['loadingSplash']['image']
+    # The workbench owns the loading artwork, including the locally bundled APK page.
     splash_dir = res / 'drawable-nodpi'
     splash_dir.mkdir(exist_ok=True)
-    art = icon
-    if image_path:
-        with Image.open(ROOT / image_path) as source:
-            art = ImageOps.exif_transpose(source).convert('RGBA')
-    art = ImageOps.contain(art, (520, 520), Image.Resampling.LANCZOS)
-    padded = Image.new('RGBA', (768, 768))
-    padded.alpha_composite(art, ((768 - art.width) // 2, (768 - art.height) // 2))
-    padded.save(splash_dir / 'navigator_splash_art.png')
+    Image.new('RGBA', (1, 1)).save(splash_dir / 'navigator_splash_art.png')
     styles = res / 'values/styles.xml'
     source = styles.read_text(encoding='utf8')
     source = re.sub(r'<item name="android:background">@drawable/splash</item>', '', source)

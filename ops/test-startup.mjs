@@ -4,6 +4,7 @@ import {mkdtemp, readFile, rm} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
 import {extname, join} from 'node:path';
 import {chromium} from 'playwright';
+import {staticBrand} from './workbench-brand.mjs';
 
 const serverArtifact = process.argv.includes('--server-artifact');
 const out = await mkdtemp(join(tmpdir(), 'navigator-startup-'));
@@ -14,8 +15,9 @@ let browser;
 try {
     execFileSync(process.execPath, ['ops/build-workbench-static.mjs', out, ...(serverArtifact ? ['--server'] : [])], {stdio: 'ignore'});
     browser = await chromium.launch({executablePath: process.env.WORKBENCH_CHROMIUM || undefined});
-    const html = (await readFile(join(out, serverArtifact ? 'static/workbench.html' : 'index.html'), 'utf8'))
-        .replace('name="workbench-storage" content="local"', 'name="workbench-storage" content="server"');
+    const pageSource = await readFile(join(out, serverArtifact ? 'static/workbench.html' : 'index.html'), 'utf8');
+    const rendered = serverArtifact ? (await staticBrand(process.cwd(), false)).render(pageSource) : pageSource;
+    const html = rendered.replace('name="workbench-storage" content="local"', 'name="workbench-storage" content="server"');
     const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
     const payload = {dashboard: {data: {schema: 1, days: {}, blocks: []}, version: 1},
         items: {items: [], revision: 1}};
@@ -36,6 +38,14 @@ try {
             }
         });
         await page.addInitScript(({cancelAnimations, trackStreams}) => {
+            window.bootFrames = [];
+            new MutationObserver(() => {
+                const screen = document.querySelector('#boot-screen');
+                if (!screen || screen.hidden) return;
+                const art = screen.querySelector('img');
+                window.bootFrames.push(!art.hidden && art.naturalWidth > 0 &&
+                    getComputedStyle(screen.querySelector('svg')).visibility === 'hidden');
+            }).observe(document, {subtree: true, childList: true, attributes: true, attributeFilter: ['hidden']});
             if (trackStreams) {
                 window.streams = {created: 0, active: 0, peak: 0};
                 window.EventSource = class extends EventTarget {
@@ -83,6 +93,7 @@ try {
                 }
                 return route.fulfill({json: {}});
             }
+            if (options.artDelay && path.endsWith('/splash-violet.webp')) await sleep(options.artDelay);
             if (options.module404 && path === '/static/dashboard.js') return route.fulfill({status: 404});
             const file = await readFile(join(out, path.slice(1))).catch(() => null);
             return file ? route.fulfill({body: file, contentType: type[extname(path)] || 'application/octet-stream'})
@@ -122,6 +133,14 @@ try {
         await fixture.page.clock.fastForward(16000);
         assert.equal(await fixture.page.locator('#boot-screen').isVisible(), false);
         assert.equal(await fixture.page.locator('#boot-retry').isVisible(), false);
+    });
+    await scenario('slow startup displays only the decoded configured image', {
+        probe: () => sleep(1200), artDelay: 650,
+    }, async fixture => {
+        await fixture.page.locator('#boot-screen').waitFor({state: 'visible'});
+        await ready(fixture);
+        const frames = await fixture.page.evaluate(() => window.bootFrames);
+        assert.ok(frames.length && frames.every(Boolean));
     });
     await scenario('cancelled animation', {probe: () => sleep(600), cancelAnimations: true}, ready);
     await scenario('BFCache events during a pending startup', {probe: n => sleep(n === 1 ? 800 : 0)},

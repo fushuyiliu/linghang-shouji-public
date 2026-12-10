@@ -56,8 +56,10 @@
   background: none;
   box-shadow: none;
 }
-.wb-launch--artwork > :is(strong, p, small, .wb-launch-progress) { visibility: hidden; }
-.wb-launch--artwork .wb-launch-picture img { object-fit: cover; }
+.wb-launch--artwork > :is(strong, p) { visibility: hidden; }
+.wb-launch--artwork > :is(small, .wb-launch-progress, button) { z-index: 1; }
+.wb-launch--artwork .wb-launch-picture img { object-fit: contain; }
+.wb-launch--artwork #boot-message { margin-top: min(56vh, 360px); }
 .wb-launch--artwork.wb-launch--retry #boot-message {
   position: fixed;
   bottom: max(80px, calc(env(safe-area-inset-bottom) + 64px));

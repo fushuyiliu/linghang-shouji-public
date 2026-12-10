@@ -7,35 +7,56 @@
     const delay = Number(screen.dataset.delay || 0);
     const minimum = Number(screen.dataset.minVisible || 0);
     let controller, showTimer, deadline, shownAt, restorePending = false;
-    let runAgain, pageActive = true;
+    let runAgain, pageActive = true, displayAttempt = 0;
+    let waitingSince = performance.now();
 
-    function show() {
+    let artworkFallback = false;
+    const artworkReady = (async () => {
+        if (!screen.dataset.image) return;
+        art.src = screen.dataset.image;
+        try {
+            await art.decode();
+            if (artworkFallback) return;
+            art.hidden = false;
+            screen.classList.toggle('wb-launch--artwork',
+                new URL(art.src).pathname.endsWith('/static/brand/default/splash-violet.webp'));
+        } catch {
+            art.hidden = true;
+        }
+    })();
+
+    function reveal(attempt) {
+        if (attempt !== displayAttempt || !screen.hidden) return;
         shownAt = performance.now();
         screen.inert = false;
         screen.hidden = false;
     }
 
-    if (screen.dataset.image) {
-        art.addEventListener('load', () => {
-            art.hidden = false;
-            screen.classList.toggle('wb-launch--artwork',
-                new URL(art.src).pathname.endsWith('/static/brand/default/splash.webp'));
-        });
-        art.addEventListener('error', () => { art.hidden = true; });
-        art.src = screen.dataset.image;
+    async function show(attempt) {
+        await artworkReady;
+        reveal(attempt);
     }
 
     function fail() {
         clearTimeout(showTimer);
         clearTimeout(deadline);
-        show();
         message.textContent = '暂时无法打开工作台，请重试。';
         screen.classList.add('wb-launch--retry');
         retry.hidden = false;
+        const attempt = ++displayAttempt;
+        void show(attempt);
+        showTimer = setTimeout(() => {
+            if (attempt !== displayAttempt || !screen.hidden) return;
+            artworkFallback = true;
+            reveal(attempt);
+        }, 2000);
     }
 
     function arm() {
-        showTimer = setTimeout(show, delay);
+        const attempt = ++displayAttempt;
+        waitingSince ??= performance.now();
+        const remaining = Math.max(0, delay - (performance.now() - waitingSince));
+        showTimer = setTimeout(() => { void show(attempt); }, remaining);
         deadline = setTimeout(() => {
             if (controller) controller.abort(new DOMException('启动超时', 'TimeoutError'));
             else fail();
@@ -43,6 +64,8 @@
     }
 
     async function finish() {
+        displayAttempt++;
+        waitingSince = undefined;
         clearTimeout(showTimer);
         clearTimeout(deadline);
         screen.inert = true;

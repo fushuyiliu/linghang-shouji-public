@@ -6,7 +6,7 @@
   "syncTopLeftLogo": true,
   "topLeftLogo": null,
   "loadingSplash": {
-    "image": "static/brand/default/splash.webp",
+    "image": "static/brand/default/splash-violet.webp",
     "message": "正在准备你的工作台…",
     "delayMs": 300,
     "minVisibleMs": 450
