@@ -29,10 +29,10 @@
 .wb-progress-label strong, .wb-progress-description { overflow-wrap: anywhere }
 .wb-progress-label b { white-space: nowrap; font-variant-numeric: tabular-nums }
 .wb-progress { display: block; width: 100%; height: 9px; margin-top: 7px; appearance: none; border: 0;
-  border-radius: 999px; background: var(--wb-meter-track, var(--wb-line)); }
-.wb-progress::-webkit-progress-bar { background: var(--wb-meter-track, var(--wb-line)); border-radius: inherit }
-.wb-progress::-webkit-progress-value { background: var(--wb-meter-highlight, var(--wb-accent)); border-radius: inherit }
-.wb-progress::-moz-progress-bar { background: var(--wb-meter-highlight, var(--wb-accent)); border-radius: inherit }
+  border-radius: 999px; background: var(--wb-meter-track, var(--star-meter-track-06)); }
+.wb-progress::-webkit-progress-bar { background: var(--wb-meter-track, var(--star-meter-track-06)); border-radius: inherit }
+.wb-progress::-webkit-progress-value { background: linear-gradient(90deg, var(--wb-meter-highlight, var(--star-meter-highlight-07)), var(--wb-meter-highlight, var(--star-meter-highlight-08))); border-radius: inherit }
+.wb-progress::-moz-progress-bar { background: linear-gradient(90deg, var(--wb-meter-highlight, var(--star-meter-highlight-07)), var(--wb-meter-highlight, var(--star-meter-highlight-08))); border-radius: inherit }
 .sr-card .wb-progress-description { margin: 5px 0 0; color: var(--sr-muted); font-size: .82rem }
 .wb-progress-actions { display: flex; gap: 5px; margin-inline-start: auto }
 .wb-task-toggle { display: flex; flex: 1; min-width: 0; align-items: flex-start; gap: 10px; cursor: pointer }
