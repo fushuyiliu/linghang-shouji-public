@@ -44,11 +44,12 @@ export function goalProgress(block, {manage = false, editing = false} = {}) {
         (manage ? '还没有进度。' : '还没有进度，可前往「编辑板块」添加。') + '</div>';
     return `<div class="wb-progress-list">${items.map(item => {
         const name = item.name.trim() || '未命名进度';
+        const percent = Math.max(0, Math.min(100, Number(item.percent) || 0));
         const data = {id: block.id, type: 'progress', entry: item.id};
         return `<div class="wb-progress-item">
             <div class="wb-progress-main">
                 <div class="wb-progress-label"><strong>${esc(name)}</strong><b>${esc(item.percent)}%</b></div>
-                <progress class="wb-progress" aria-label="${esc(name)}" max="100" value="${Number(item.percent)}"></progress>
+                <div class="wb-progress" role="progressbar" aria-label="${esc(name)}" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${percent}"><span></span></div>
                 ${item.description ? `<p class="wb-progress-description">${esc(item.description)}</p>` : ''}
             </div>
             ${manage || editing ? `<div class="wb-progress-actions">

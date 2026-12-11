@@ -426,7 +426,7 @@
 }
 :root[data-theme="pink-journal"] {
   --sync-synced: #23a781;
-  --sync-local: #ae86cf;
+  --sync-local: #659ed5;
   --sync-syncing: #bf8330;
   --sync-offline: #968d99;
   --sync-offline-pending: #a57034;

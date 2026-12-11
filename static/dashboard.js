@@ -5,7 +5,7 @@ import {blockName, blockTypes, goalCountdown, goalProgress, habitMark, renderBlo
 import {mondayOf, mountTimetableGrid, timetableDefaults, timetableManagement, weekdays} from './workbench-timetable.js';
 import {chargeStages, experienceFor, MiniLevelBadge, nextLevelText, PixelLevelCartridge,
     updateMiniLevelBadge, updatePixelLevelCartridge} from './workbench-level.js';
-import {goalNotes, defaultNoteView, mountGoalNoteCalendar, noteDate} from './workbench-notes.js';
+import {goalNotes, mountGoalNoteCalendar, noteDate} from './workbench-notes.js';
 import {ReflectionList, historyDayStatus, historyDayBody, mountReflection} from './workbench-history.js';
 import {StarRailCalendar, StarRailDatePicker, closeOnBackdrop, localDate as today} from './star-rail-calendar.js';
 import {defaultBudgetCents, defaultCategories, defaultColumns, expenseDateLabel, maxMoneyCents, money, monthTotal,
@@ -38,7 +38,7 @@ let current = sessionStorage.getItem(viewKey) || 'overview';
 const timetableViews = new Map();
 const financeViews = new Map();
 const noteViews = new Map();
-const noteView = b => noteViews.get(b.id) ?? defaultNoteView(b, activeDate);
+const noteView = b => noteViews.get(b.id) ?? {date: activeDate, collapsed: false, unfiled: false};
 const pressureViews = new Map();
 const pressureView = id => pressureViews.get(id) ?? {};
 let ledgerTarget = '';
@@ -452,7 +452,7 @@ function admin() {
         title: '我的板块', dense: true,
         children: `${blocks}<div class="wb-actions">
             ${StarRailButton('＋ 添加板块', {variant: 'primary', data: {action: 'add-block'}})}
-            ${StarRailButton('填写今天的三件事', {data: {action: 'edit-day'}})}
+            ${StarRailButton('填写今日主线任务', {data: {action: 'edit-day'}})}
             </div>`,
     });
     const backup = StarRailCard({
@@ -482,7 +482,11 @@ function selectField(name, label, options, selected, required = true) {
 }
 const lists = {progress: 'progress', note: 'notes', event: 'events', habit: 'habits', card: 'cards', expense: 'records'};
 function changeView(view, scroll = true) {
-    if (view !== current && timetableViews.has(current)) delete timetableViews.get(current).preview;
+    if (view !== current) {
+        noteViews.clear();
+        financeViews.clear();
+        if (timetableViews.has(current)) delete timetableViews.get(current).preview;
+    }
     current = view;
     if (scroll) window.scrollTo({top: 0, behavior: 'instant'});
     render();
@@ -531,7 +535,14 @@ let reflectionObservers = [];
 let progressEditing = null;
 function render() {
     if (!data) return;
-    activeDate = today();
+    const date = today();
+    const dayChanged = activeDate !== date;
+    if (dayChanged) {
+        noteViews.clear();
+        financeViews.clear();
+        activeDate = date;
+        historyDate = date;
+    }
     if (current.startsWith('manage:') && !block(current.slice(7))) current = 'admin';
     if (!['overview', 'admin'].includes(current) && !current.startsWith('manage:') && !block(current)) current = 'overview';
     sessionStorage.setItem(viewKey, current);
@@ -558,6 +569,9 @@ function render() {
     if (desktopChart.matches) requestAnimationFrame(fitCanvasChart);
     reflectionObservers = [...document.querySelectorAll('#content [data-collapsible-reflection]')]
         .map(card => mountReflection(card, previousReflections.get(card.dataset.noteKey)));
+    for (const meter of document.querySelectorAll('#content .wb-progress')) {
+        meter.firstElementChild.style.width = meter.getAttribute('aria-valuenow') + '%';
+    }
     const noteCalendar = $('#content .wb-note-calendar');
     if (noteCalendar) mountGoalNoteCalendar(noteCalendar, b, noteView(b), activeDate, (date, focus) => {
         noteViews.set(b.id, {...noteView(b), date, unfiled: false});
@@ -604,7 +618,7 @@ function render() {
     renderedView = current;
     nav();
     if ($('#level-dialog').open) updateLevelDetails(experience());
-    if ($('#history-dialog').open) renderHistory();
+    if ($('#history-dialog').open) renderHistory(dayChanged);
 }
 function modal(title, fields, submit) {
     const dialog = $('#edit-dialog');
@@ -785,7 +799,7 @@ function renderHistory(reset = false) {
 }
 
 function showHistory() {
-    historyDate = data.days[activeDate] ? activeDate : recentHistoryDate();
+    historyDate = today();
     highlightPending = false;
     $('#history-pending').setAttribute('aria-pressed', 'false');
     renderHistory(true);
@@ -1174,11 +1188,12 @@ function editAction(action, id, el) {
         case 'note-unfiled':
         case 'note-collapse': {
             const view = noteView(b);
-            const date = action === 'note-day' ? el.dataset.date : view.date;
+            const reopening = action === 'note-collapse' && view.collapsed;
+            const date = action === 'note-day' ? el.dataset.date : reopening ? today() : view.date;
             noteViews.set(id, {
                 date,
                 collapsed: action === 'note-collapse' ? !view.collapsed : view.collapsed,
-                unfiled: action === 'note-unfiled' ? !view.unfiled : action !== 'note-day' && view.unfiled,
+                unfiled: action === 'note-unfiled' ? !view.unfiled : action !== 'note-day' && !reopening && view.unfiled,
             });
             render();
             $(`[data-action="${action}"]`)?.focus({preventScroll: true});
@@ -1186,7 +1201,7 @@ function editAction(action, id, el) {
         }
         case 'ledger-collapse': {
             const view = ledgerView(id);
-            financeViews.set(id, {...view, collapsed: !view.collapsed});
+            financeViews.set(id, {...view, date: view.collapsed ? today() : view.date, collapsed: !view.collapsed});
             render();
             $('[data-action="ledger-collapse"]')?.focus({preventScroll: true});
             return;
@@ -1805,6 +1820,20 @@ $('#logout').addEventListener('click', async () => {
 if (!local && !cloud && !lanHost) window.addEventListener('offline', () => footerStatus('offline', dirty || saving ? 1 : 0));
 window.addEventListener('online', refresh);
 document.addEventListener('visibilitychange', () => {
-    if (!document.hidden) refresh();
+    if (!document.hidden) {
+        if (activeDate !== today()) render();
+        refresh();
+    }
 });
+const themeColors = {
+    'star-rail': '#eee2f7', 'cream-forest': '#edf5ed',
+    'clean-saas': '#eef4f9', 'pink-journal': '#f8eff7',
+    'dark-dashboard': '#1b2532',
+};
+function syncThemeColor() {
+    const color = themeColors[document.documentElement.dataset.theme];
+    if (color) $('meta[name="theme-color"]').content = color;
+}
+new MutationObserver(syncThemeColor).observe(document.documentElement, {attributeFilter: ['data-theme']});
 boot();
+syncThemeColor();

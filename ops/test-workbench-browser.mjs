@@ -150,7 +150,7 @@ async function verifyBrand(page) {
     const manifest = await page.request.get(manifestUrl).then(response => response.json());
     assert.equal(manifest.display, 'standalone');
     assert.equal(manifest.short_name, await page.locator('.wb-brand strong').textContent());
-    assert.equal(manifest.theme_color, await page.locator('meta[name=theme-color]').getAttribute('content'));
+    assert.match(await page.locator('meta[name=theme-color]').getAttribute('content'), /^#[a-f0-9]{6}$/i);
     assert.deepEqual(manifest.icons.map(icon => [icon.sizes, icon.purpose]),
         [['192x192', 'any'], ['512x512', 'any'], ['512x512', 'maskable']]);
     const links = await page.locator('link[rel=icon], link[rel=apple-touch-icon]').evaluateAll(nodes => nodes.map(node => node.href));
@@ -206,6 +206,21 @@ async function addLedgerExpense(page, content, amount, category, date) {
     await visible(page.locator('#expense-toast').filter({hasText: content}));
 }
 
+async function verifyCalendarReentry(page, calendar, reopen) {
+    const selected = calendar.locator('[data-cal-date][aria-pressed="true"]');
+    const previous = calendar.locator('[data-cal="prev"]');
+    await previous.click();
+    await reopen();
+    assert.equal(await selected.getAttribute('data-cal-date'), today);
+    await previous.click();
+    await page.clock.setFixedTime(new Date('2026-12-01T16:00:00Z'));
+    await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
+    await visible(calendar.locator('[data-cal-date="2026-12-02"][aria-pressed="true"]'));
+    await page.clock.setFixedTime(new Date(today + 'T04:00:00Z'));
+    await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
+    await visible(calendar.locator(`[data-cal-date="${today}"][aria-pressed="true"]`));
+}
+
 async function verifyLedgerCalendar(page, screenshots = '') {
     const longCategory = '用于检查窄屏摘要和提示的消费类别'.repeat(4).slice(0, 50);
     await nav(page, 'admin');
@@ -241,6 +256,9 @@ async function verifyLedgerCalendar(page, screenshots = '') {
     assert.equal(await page.locator('.wb-ledger-form').count(), 0);
     assert.equal(await action(page, 'add-expense').count(), 1);
     assert.equal(await page.locator('.wb-finance > .sr-card').count(), 2);
+    assert.equal(await calendar.locator('[data-cal-date][aria-pressed="true"]').getAttribute('data-cal-date'), today);
+    await calendar.getByRole('button', {name: '上一月'}).click();
+    await date('2026-11-29').click();
     await visible(page.getByRole('heading', {name: '11月消费概览'}));
     const longEntry = '用于检查记录摘要以及悬停提示的超长条目'.repeat(4).slice(0, 50);
     await addLedgerExpense(page, longEntry, '17880.50', longCategory, '2026-11-29');
@@ -272,6 +290,9 @@ async function verifyLedgerCalendar(page, screenshots = '') {
         await calendar.locator('.sr-calendar-grid').waitFor({state: 'hidden'});
         await visible(rows);
         await calendar.getByRole('button', {name: '展开月历'}).click();
+        await visible(date(today).and(calendar.locator('[aria-pressed=true]')));
+        await calendar.getByRole('button', {name: '上一月'}).click();
+        await date('2026-11-29').click();
     }
     await visible(date('2026-11-29').getByText(/^¥.*k$/));
     await date('2026-12-01').click();
@@ -294,6 +315,15 @@ async function verifyLedgerCalendar(page, screenshots = '') {
     await calendar.getByRole('button', {name: '上一月'}).click();
     await calendar.getByRole('button', {name: '上一月'}).click();
     await date('2026-11-29').click();
+    for (const editing of [false, true]) {
+        if (editing) await action(page, 'manage').click();
+        await verifyCalendarReentry(page, calendar, async () => {
+            await nav(page, 'overview');
+            await nav(page, id);
+            if (editing) await action(page, 'manage').click();
+        });
+    }
+    await nav(page, id);
     if (screenshots) {
         await mkdir(screenshots, {recursive: true});
         const size = page.viewportSize().width === mobile.width ? 'mobile' : 'desktop';
@@ -338,6 +368,7 @@ async function verifyDailyAmounts(page, screenshots) {
         for (const surface of ['front', 'admin']) {
             if (surface === 'front') {
                 await nav(page, id);
+                await calendar.locator('[data-cal="prev"]').click();
                 assert(await page.locator('.wb-finance-categories').evaluate(node => node.scrollHeight > node.clientHeight &&
                     [...node.children].every(row => {
                         const label = row.firstElementChild.getBoundingClientRect();
@@ -347,6 +378,7 @@ async function verifyDailyAmounts(page, screenshots) {
             } else {
                 await nav(page, 'admin');
                 await manage.click();
+                await calendar.locator('[data-cal="prev"]').click();
             }
             for (const [day, , text] of testAmounts) {
                 const metric = date(day).locator('.sr-calendar-metric');
@@ -421,11 +453,44 @@ async function sampleWorkflow(page, fullCrud = false) {
     await page.locator('[data-close="history-dialog"]').click();
     await visible(page.locator('.wb-cartridge-button[data-charge="10"]'));
 
+    await nav(page, 'admin');
+    await visible(page.getByRole('button', {name: '填写今日主线任务', exact: true}));
+    assert.equal(await page.getByText('填写今天的三件事', {exact: true}).count(), 0);
+
     const goal = await addBlock(page, 'goal', '验收目标甲');
     await editor(page, 'goal', {title: '阶段目标一'});
     await editor(page, 'add-progress', {name: '任务完成度', percent: '42', description: '第一阶段'});
     const progress = page.locator('.wb-progress-list');
-    assert.equal(await progress.locator('progress').getAttribute('value'), '42');
+    const meter = progress.getByRole('progressbar');
+    assert.equal(await meter.getAttribute('aria-valuenow'), '42');
+    const track = await meter.boundingBox();
+    const fill = await meter.locator('span').boundingBox();
+    assert.ok(track.height >= 6 && Math.abs(fill.width / track.width - 0.42) < 0.01);
+    if (fullCrud) {
+        const response = await page.request.get(new URL('/', page.url()).href);
+        assert.equal(response.headers()['content-security-policy'],
+            "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' blob: https://mmbiz.qpic.cn https://mmbiz.qlogo.cn; " +
+            "connect-src 'self'; frame-src 'self'; worker-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'");
+        for (const view of ['manage', 'front']) {
+            if (view === 'front') await nav(page, goal);
+            for (const theme of ['star-rail', 'cream-forest', 'clean-saas', 'pink-journal', 'dark-dashboard']) {
+                await page.evaluate(theme => { document.documentElement.dataset.theme = theme; }, theme);
+                const result = await meter.evaluate(node => {
+                    const fill = node.firstElementChild;
+                    return {
+                        height: node.getBoundingClientRect().height,
+                        fraction: fill.getBoundingClientRect().width / node.getBoundingClientRect().width,
+                        track: getComputedStyle(node).backgroundColor,
+                        ink: getComputedStyle(fill).backgroundColor,
+                    };
+                });
+                assert.ok(result.height >= 8 && Math.abs(result.fraction - 0.42) < 0.01, JSON.stringify({theme, view, ...result}));
+                assert.notEqual(result.track, result.ink, theme + ' ' + view);
+            }
+        }
+        await page.evaluate(() => { document.documentElement.dataset.theme = 'star-rail'; });
+        await action(page, 'manage').click();
+    }
     await visible(progress.getByText('第一阶段', {exact: true}));
     await page.getByRole('button', {name: '添加笔记', exact: true}).click();
     await field(page, 'text').fill('推进记录');
@@ -435,6 +500,7 @@ async function sampleWorkflow(page, fullCrud = false) {
     await noteBrowser.locator('[data-action="note-collapse"]').click();
     assert.equal(await noteBrowser.locator('.sr-calendar-body').isVisible(), false);
     await noteBrowser.locator('[data-action="note-collapse"]').click();
+    assert.equal(await noteBrowser.locator('[data-cal-date][aria-pressed="true"]').getAttribute('data-cal-date'), today);
     const otherDay = await noteBrowser.locator(`[data-cal-date^="${today.slice(0, 7)}"]:not([aria-pressed="true"])`).first().getAttribute('data-cal-date');
     await noteBrowser.locator(`[data-cal-date="${otherDay}"]`).click();
     assert.equal(await noteBrowser.getByText('推进记录', {exact: true}).count(), 0);
@@ -465,7 +531,7 @@ async function sampleWorkflow(page, fullCrud = false) {
     await field(page, 'name').fill('更新后的任务完成度');
     await field(page, 'percent').fill('54');
     await submit(page);
-    assert.equal(await progress.locator('progress').getAttribute('value'), '54');
+    assert.equal(await progress.getByRole('progressbar').getAttribute('aria-valuenow'), '54');
     await action(page, 'manage').click();
     await editor(page, 'add-progress', {name: '第二条进度', percent: '29'});
     await nav(page, goal);
@@ -474,7 +540,7 @@ async function sampleWorkflow(page, fullCrud = false) {
     await progress.getByRole('button', {name: '编辑 第二条进度', exact: true}).click();
     await field(page, 'percent').fill('36');
     await submit(page);
-    assert.equal(await progress.locator('progress').nth(1).getAttribute('value'), '36');
+    assert.equal(await progress.getByRole('progressbar').nth(1).getAttribute('aria-valuenow'), '36');
     assert.equal(await progress.getByRole('button', {name: /删除/}).count(), 0);
     await action(page, 'edit-progress').click();
     const originalViewport = page.viewportSize();
@@ -482,7 +548,7 @@ async function sampleWorkflow(page, fullCrud = false) {
         await page.setViewportSize({width, height: width === 1440 ? 900 : 844});
         const layout = await progress.evaluate(list => {
             const card = list.closest('.sr-card');
-            const meter = list.querySelector('progress').getBoundingClientRect();
+            const meter = list.querySelector('[role=progressbar]').getBoundingClientRect();
             const label = list.querySelector('.wb-progress-label').getBoundingClientRect();
             return {width: card.scrollWidth - card.clientWidth, height: card.getBoundingClientRect().height,
                 pageOverflow: document.documentElement.scrollWidth - innerWidth, trackHeight: meter.height, gap: meter.top - label.bottom};
@@ -496,6 +562,24 @@ async function sampleWorkflow(page, fullCrud = false) {
     assert.ok(await progress.evaluate(list => list.scrollWidth <= list.clientWidth &&
         document.documentElement.scrollWidth <= innerWidth));
     await page.setViewportSize(originalViewport);
+
+    if (fullCrud) {
+        for (const editing of [true, false]) {
+            if (!editing) await nav(page, goal);
+            await verifyCalendarReentry(page, page.locator('.wb-note-calendar'), async () => {
+                await nav(page, 'overview');
+                await nav(page, goal);
+                if (editing) await action(page, 'manage').click();
+            });
+        }
+        await nav(page, 'overview');
+        await action(page, 'history').click();
+        await verifyCalendarReentry(page, page.locator('#history-calendar'), async () => {
+            await page.locator('[data-close="history-dialog"]').click();
+            await action(page, 'history').click();
+        });
+        await page.locator('[data-close="history-dialog"]').click();
+    }
 
     const emptyGoal = await addBlock(page, 'goal', '验收目标乙');
     await editor(page, 'goal', {title: '阶段目标二'});
