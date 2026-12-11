@@ -18,8 +18,7 @@
             await art.decode();
             if (artworkFallback) return;
             art.hidden = false;
-            screen.classList.toggle('wb-launch--artwork',
-                new URL(art.src).pathname.endsWith('/static/brand/default/splash-violet.webp'));
+            screen.classList.add('wb-launch--artwork');
         } catch {
             art.hidden = true;
         }
