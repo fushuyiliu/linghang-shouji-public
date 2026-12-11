@@ -1,4 +1,7 @@
 :root {
+  --wb-safe-top: var(--wb-native-safe-top, env(safe-area-inset-top, 0px));
+  --wb-safe-bottom: var(--wb-native-safe-bottom, env(safe-area-inset-bottom, 0px));
+  --wb-top-safe-area: var(--wb-safe-top);
   --wb-cjk-sans: "Microsoft YaHei", "PingFang SC", "Noto Sans CJK SC", "Noto Sans SC", sans-serif;
 }
 .wb-shell, .sr-dialog, #welcome { font-family: var(--wb-cjk-sans); }
@@ -300,8 +303,8 @@ dialog.sr-dialog[aria-labelledby] {
 #edit-error { color: var(--wb-danger-ink, var(--star-danger-ink-02)) }
 
 @media (max-width: 800px) {
-  :root { --wb-top-safe-area: env(safe-area-inset-top, 0px); }
-  :root[data-native-android] { --wb-top-safe-area: 0px; }
+  html { scroll-padding-top: calc(var(--wb-safe-top) + 80px); }
+  .wb-shell :is([id], .wb-reflection, .wb-ledger-calendar button) { scroll-margin-top: 8px; }
   .wb-shell { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto auto 1fr }
   .sr-layout .wb-side { display: contents }
   .wb-brand { margin: 0 16px 10px; padding-top: 12px }
@@ -312,10 +315,10 @@ dialog.sr-dialog[aria-labelledby] {
     align-self: start;
     z-index: 40;
     min-width: 0;
-    padding-top: var(--wb-top-safe-area);
-    background: var(--wb-sidebar);
+    padding-top: calc(var(--wb-safe-top) + 8px);
+    background: var(--wb-mobile-nav-surface);
     backdrop-filter: blur(12px);
-    border-bottom: 1px solid var(--wb-sidebar-line);
+    border-bottom: 1px solid var(--wb-mobile-nav-line);
     box-shadow: 0 2px 5px var(--wb-shadow-color, var(--star-shadow-color-02));
   }
   .wb-side nav {
@@ -324,7 +327,7 @@ dialog.sr-dialog[aria-labelledby] {
     overflow-anchor: none;
     overscroll-behavior-x: contain;
     scrollbar-width: none;
-    padding: 7px 12px;
+    padding: 0 12px 10px;
   }
   .wb-nav-bar::after {
     position: absolute;
@@ -336,11 +339,17 @@ dialog.sr-dialog[aria-labelledby] {
       linear-gradient(to left, var(--wb-nav-edge-right, transparent), transparent) right / 20px 100% no-repeat;
     content: "";
   }
-  .wb-nav-bar:has(nav[data-more-left]) { --wb-nav-edge-left: var(--wb-sidebar) }
-  .wb-nav-bar:has(nav[data-more-right]) { --wb-nav-edge-right: var(--wb-sidebar) }
+  .wb-nav-bar:has(nav[data-more-left]) { --wb-nav-edge-left: var(--wb-mobile-nav-surface) }
+  .wb-nav-bar:has(nav[data-more-right]) { --wb-nav-edge-right: var(--wb-mobile-nav-surface) }
   .sr-layout .wb-side nav button { min-height: 42px; max-width: min(62vw, 248px); font-size: 15px }
+  .sr-layout .wb-side nav button { color: var(--wb-mobile-nav-ink); text-shadow: none; }
+  .sr-layout .wb-side nav button:hover { background: var(--wb-goal-control-surface); }
+  .sr-layout .wb-side nav button.active { background: var(--wb-mobile-nav-active); color: var(--wb-mobile-nav-on-active); text-shadow: none; }
+  .sr-layout .wb-side nav button:focus-visible { outline-color: var(--wb-mobile-nav-focus); }
   .wb-side nav button [aria-hidden] { flex: none; margin-right: 6px }
-  .wb-shell .wb-main { padding: 0 16px 40px }
+  .wb-shell { background-color: var(--wb-mobile-nav-surface); }
+  .wb-shell .wb-main { padding: 0 16px calc(40px + var(--wb-safe-bottom)); background-color: var(--wb-mobile-page-surface); }
+  :root[data-theme]:not([data-theme="star-rail"]) .wb-shell .wb-main { background-image: none; }
   .wb-top { min-height: 57px; font-size: 14px }
   .wb-top > div { gap: 8px }
   .wb-grid { grid-template-columns: 1fr }

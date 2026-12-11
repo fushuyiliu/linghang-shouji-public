@@ -41,7 +41,16 @@ async function staticHost() {
         if (!path.startsWith('/site/') || path.includes('..')) return res.writeHead(404).end();
         const asset = join(artifact, path.slice('/site/'.length));
         try {
-            const body = await readFile(asset);
+            let body;
+            try { body = await readFile(asset); }
+            catch (error) {
+                // Alternate skins are intentionally absent from a single-theme offline bundle.
+                // Serve only these public stylesheets for the cross-theme UI regression fixture.
+                const name = path.slice('/site/static/themes/'.length);
+                if (!path.startsWith('/site/static/themes/') ||
+                    !['star-rail.css', 'cream-forest.css', 'clean-saas.css', 'pink-journal.css', 'dark-dashboard.css', 'preset-base.css', 'journal-heart.svg'].includes(name)) throw error;
+                body = (await readFile(join(root, 'static/themes', name), 'utf8')).replaceAll('/static/', '/site/static/');
+            }
             res.writeHead(200, {'Content-Type': mime.get(extname(asset)) || 'application/octet-stream'});
             res.end(body);
         } catch {
@@ -491,8 +500,9 @@ async function sampleWorkflow(page, fullCrud = false) {
         await page.evaluate(() => { document.documentElement.dataset.theme = 'star-rail'; });
         await action(page, 'manage').click();
     }
+    await verifyGoalSettings(page);
     await visible(progress.getByText('第一阶段', {exact: true}));
-    await page.getByRole('button', {name: '添加笔记', exact: true}).click();
+    await page.locator('.wb-note-browser--manage [data-action="add-note"]').click();
     await field(page, 'text').fill('推进记录');
     await submit(page);
     const noteBrowser = page.locator('.wb-note-browser--manage');
@@ -517,13 +527,12 @@ async function sampleWorkflow(page, fullCrud = false) {
     await action(noteBrowser, 'delete-entry').click();
     await saved(page);
     assert.equal(await noteBrowser.getByText('编辑后的笔记', {exact: true}).count(), 0);
-    await page.locator('.sr-card').filter({has: page.getByRole('heading', {name: '板块设置'})})
-        .locator('[data-action="add-note"]').click();
+    await action(noteBrowser, 'add-note').click();
     await datePicker(page, today);
-    await field(page, 'text').fill('板块设置新增的笔记');
+    await field(page, 'text').fill('日历新增的笔记');
     await submit(page);
     assert.equal(await noteBrowser.locator('[data-cal-date][aria-pressed="true"]').getAttribute('data-cal-date'), today);
-    await visible(noteBrowser.getByText('板块设置新增的笔记', {exact: true}));
+    await visible(noteBrowser.getByText('日历新增的笔记', {exact: true}));
 
     await nav(page, goal);
     assert.equal(await action(page, 'add-progress').count(), 0);
@@ -704,6 +713,73 @@ async function sampleWorkflow(page, fullCrud = false) {
     return roundTrip(page, {...backup, legacyItems: oldNotes});
 }
 
+async function setUiTheme(page, theme) {
+    await page.evaluate(async theme => {
+        const sheet = document.querySelector('link[data-ui-test-theme]') || document.querySelector('link[href*="/themes/star-rail.css"]');
+        sheet.dataset.uiTestTheme = '';
+        const target = new URL(theme + '.css', sheet.href).href;
+        if (sheet.href !== target) await new Promise((done, reject) => {
+            sheet.onload = done;
+            sheet.onerror = () => reject(Error('Theme stylesheet failed: ' + theme));
+            sheet.href = target;
+        });
+        document.documentElement.dataset.theme = theme;
+        await new Promise(requestAnimationFrame);
+        await Promise.all(document.getAnimations()
+            .filter(animation => animation.effect?.getTiming().iterations !== Infinity)
+            .map(animation => animation.finished.catch(() => {})));
+    }, theme);
+}
+
+const uiThemes = ['star-rail', 'cream-forest', 'clean-saas', 'pink-journal', 'dark-dashboard'];
+
+async function verifyGoalSettings(page) {
+    const original = page.viewportSize();
+    const card = page.locator('.sr-card').filter({has: page.getByRole('heading', {name: '板块设置', exact: true})});
+    assert.equal(await card.locator('[data-action="add-note"]').count(), 0);
+    assert.deepEqual((await card.locator('button').allTextContents()).map(text => text.trim()), ['修改名称', '修改目标与日期', '添加进度']);
+    for (const viewport of [desktop, mobile, narrow]) {
+        await page.setViewportSize(viewport);
+        for (const theme of uiThemes) {
+            await setUiTheme(page, theme);
+            const result = await card.evaluate(node => {
+                const buttons = [...node.querySelectorAll('button')];
+                const rects = buttons.map(button => button.getBoundingClientRect());
+                const probe = document.createElement('span');
+                probe.style.cssText = 'background:var(--wb-goal-control-surface);color:var(--wb-goal-control-ink);border:1px solid var(--wb-goal-control-line)';
+                node.append(probe);
+                const expected = getComputedStyle(probe);
+                const colors = {background: expected.backgroundColor, ink: expected.color, line: expected.borderTopColor};
+                probe.remove();
+                const themed = buttons.every(button => {
+                    const style = getComputedStyle(button);
+                    return style.backgroundColor === colors.background && style.color === colors.ink && style.borderTopColor === colors.line;
+                });
+                return {height: node.getBoundingClientRect().height, themed,
+                    sameRow: Math.max(...rects.map(r => r.top)) - Math.min(...rects.map(r => r.top)) <= 2,
+                    fit: node.scrollWidth <= node.clientWidth && document.documentElement.scrollWidth <= innerWidth,
+                    buttons: buttons.every((button, i) => rects[i].height >= 34 && rects[i].height <= 38
+                        && button.scrollWidth <= button.clientWidth && getComputedStyle(button).whiteSpace === 'nowrap')};
+            });
+            assert(result.sameRow && result.fit && result.buttons && result.themed, JSON.stringify({theme, viewport, result}));
+            assert(result.height <= 100, 'Settings card should be compact: ' + JSON.stringify({theme, viewport, result}));
+            console.log('Goal settings geometry: ' + JSON.stringify({theme, viewport, ...result}));
+            if (process.env.WORKBENCH_MOBILE_UI_SCREENSHOTS && viewport === mobile) {
+                await mkdir(process.env.WORKBENCH_MOBILE_UI_SCREENSHOTS, {recursive:true});
+                await page.screenshot({path:join(process.env.WORKBENCH_MOBILE_UI_SCREENSHOTS, `${theme}-settings.png`), fullPage:true, animations:'disabled'});
+            }
+        }
+    }
+    // Large fonts and an unusually narrow viewport must wrap without horizontal overflow.
+    await page.setViewportSize({width: 280, height: 800});
+    await page.evaluate(() => { document.documentElement.style.fontSize = '24px'; });
+    assert(await card.evaluate(node => node.scrollWidth <= node.clientWidth && document.documentElement.scrollWidth <= innerWidth));
+    await page.evaluate(() => { document.documentElement.style.fontSize = ''; });
+    await setUiTheme(page, 'star-rail');
+    await page.setViewportSize(original);
+    console.log('Goal settings: five themes, desktop/390/360 single row, compact card, large-font wrapping');
+}
+
 async function verifyStickyNavInsets(browser, url) {
     for (const native of [false, true]) {
         const {page, context, verify} = await newPage(browser, mobile, true);
@@ -713,25 +789,72 @@ async function verifyStickyNavInsets(browser, url) {
                 const userAgent = await page.evaluate(() => navigator.userAgent);
                 await cdp.send('Emulation.setUserAgentOverride', {userAgent: userAgent + ' NavigatorBackup/1'});
             }
-            for (const [width, inset] of [[320, 0], [360, 24], [390, 38], [430, 59]]) {
+            for (const [width, inset] of [[320, 0], [360, 36], [390, 38], [430, 59]]) {
                 await page.setViewportSize({width, height: 844});
-                await cdp.send('Emulation.setSafeAreaInsetsOverride', {insets: {top: inset, topMax: inset}});
+                await cdp.send('Emulation.setSafeAreaInsetsOverride', {insets: {top: native ? 0 : inset, bottom: native ? 0 : 24}});
                 await open(page, url);
-                const nav = page.locator('.wb-nav-bar');
-                const geometry = await nav.evaluate(bar => {
-                    document.querySelector('.wb-main').style.minHeight = '1600px';
-                    window.scrollTo(0, 700);
-                    return {
-                        top: bar.getBoundingClientRect().top,
-                        padding: parseFloat(getComputedStyle(bar).paddingTop),
-                        touchHeight: bar.querySelector('button').getBoundingClientRect().height,
-                        coversPage: bar.contains(document.elementFromPoint(innerWidth / 2, 1)),
-                    };
-                });
-                assert.equal(geometry.top, 0);
-                assert.equal(geometry.padding, native ? 0 : inset);
-                assert(geometry.touchHeight >= 42);
-                assert(geometry.coversPage);
+                await restore(page, pressureBackup);
+                await nav(page, 'overview');
+                if (native) await page.evaluate(top => {
+                    document.documentElement.style.setProperty('--wb-native-safe-top', top + 'px');
+                    document.documentElement.style.setProperty('--wb-native-safe-bottom', '24px');
+                }, inset);
+                for (const theme of uiThemes) {
+                    await setUiTheme(page, theme);
+                    const bar = page.locator('.wb-nav-bar');
+                    const geometry = await bar.evaluate(bar => {
+                        document.querySelector('.wb-main').style.minHeight = '1600px';
+                        window.scrollTo(0, 700);
+                        const style = getComputedStyle(bar);
+                        const expected = document.createElement('span');
+                        expected.style.background = 'var(--wb-mobile-nav-surface)'; bar.append(expected);
+                        const surface = getComputedStyle(expected).backgroundColor; expected.remove();
+                        return {top: bar.getBoundingClientRect().top, padding: parseFloat(style.paddingTop),
+                            background: style.backgroundColor, surface,
+                            activeShadow: getComputedStyle(bar.querySelector('button.active')).textShadow,
+                            coversPage: bar.contains(document.elementFromPoint(innerWidth / 2, 1)),
+                            buttons: [...bar.querySelectorAll('button')].map(button => ({
+                                top: button.getBoundingClientRect().top, height: button.getBoundingClientRect().height}))};
+                    });
+                    assert.equal(geometry.top, 0);
+                    assert.equal(geometry.padding, inset + 8);
+                    assert.equal(geometry.background, geometry.surface);
+                    assert.equal(geometry.activeShadow, 'none', 'Active navigation must not inherit a purple text shadow');
+                    assert(!['rgba(0, 0, 0, 0)', 'rgb(0, 0, 0)'].includes(geometry.background));
+                    assert(geometry.coversPage);
+                    assert(geometry.buttons.every(r => r.top >= inset + 8 && r.height >= 40));
+                    console.log('Safe navigation geometry: ' + JSON.stringify({native,width,inset,theme,...geometry}));
+                    const ids = await bar.locator('[data-nav]').evaluateAll(nodes => nodes.map(n => n.dataset.nav));
+                    for (const id of ids) {
+                        const button = bar.locator(`[data-nav="${id}"]`);
+                        await button.evaluate(node => {
+                            node.scrollIntoView({block: 'nearest', inline: 'center'});
+                            window.scrollTo(0, 700);
+                        });
+                        for (const fraction of [0.2, 0.5]) {
+                            const point = await button.evaluate((node, fraction) => {
+                                const r = node.getBoundingClientRect(), x = r.left + r.width / 2, y = r.top + r.height * fraction;
+                                return {x,y,hit: node.contains(document.elementFromPoint(x,y))};
+                            }, fraction);
+                            assert(point.hit, JSON.stringify({native,width,theme,id,fraction,point}));
+                            await page.mouse.click(point.x, point.y);
+                            assert.equal(await button.getAttribute('aria-current'), 'page');
+                            await page.evaluate(() => window.scrollTo(0, 700));
+                        }
+                    }
+                    const bottom = await page.evaluate(() => {
+                        window.scrollTo(0, document.documentElement.scrollHeight);
+                        const main = document.querySelector('.wb-main');
+                        const style = getComputedStyle(main);
+                        const bottomNode = document.elementFromPoint(innerWidth / 2, innerHeight - 1);
+                        return {padding: parseFloat(style.paddingBottom), background: style.backgroundColor,
+                            covered: main === bottomNode || main.contains(bottomNode),
+                            footerBackground: getComputedStyle(document.querySelector('.wb-orbit-footer')).backgroundColor};
+                    });
+                    assert(bottom.padding >= 64 && bottom.covered, JSON.stringify({native,width,theme,bottom}));
+                    assert(!['rgb(0, 0, 0)', 'rgba(0, 0, 0, 0)'].includes(bottom.background));
+                    assert.notEqual(bottom.footerBackground, 'rgb(0, 0, 0)');
+                    if (theme === 'star-rail') {
                 assert(await page.locator('.wb-orbit-footer').evaluate(footer => {
                     const brand = footer.querySelector('.wb-footer-brand').getBoundingClientRect();
                     const motto = footer.querySelector('.wb-footer-motto');
@@ -745,13 +868,19 @@ async function verifyStickyNavInsets(browser, url) {
                             <= Math.ceil(parseFloat(getComputedStyle(motto).lineHeight)))
                         && footer.querySelector('#footer-status').textContent === 'LOCAL';
                 }), `Mobile footer must fit in two lines at ${width}px`);
+                    }
+                    if (process.env.WORKBENCH_MOBILE_UI_SCREENSHOTS && width === 390 && native) {
+                        await mkdir(process.env.WORKBENCH_MOBILE_UI_SCREENSHOTS, {recursive:true});
+                        await page.screenshot({path:join(process.env.WORKBENCH_MOBILE_UI_SCREENSHOTS, `${theme}-footer.png`)});
+                        await page.evaluate(() => window.scrollTo(0, 700));
+                        await page.screenshot({path:join(process.env.WORKBENCH_MOBILE_UI_SCREENSHOTS, `${theme}-nav.png`)});
+                    }
+                }
             }
             verify();
-        } finally {
-            await context.close();
-        }
+        } finally { await context.close(); }
     }
-    console.log('Sticky navigation: 320–430px, browser safe area retained, native WebView inset applied once');
+    console.log('Sticky navigation: five themes, 320–430px, env/native safe insets, upper/center hit tests and navigation, footer coverage');
 }
 
 async function verifyPwa(browser, url, viewport) {
@@ -800,6 +929,13 @@ const chromeOptions = {executablePath: process.env.WORKBENCH_CHROMIUM || undefin
 try {
     browser = await chromium.launch(chromeOptions);
     host = await staticHost();
+    const settingsClient = await newPage(browser, mobile, true);
+    await open(settingsClient.page, host.url);
+    await addBlock(settingsClient.page, 'goal', '紧凑设置验收');
+    await verifyGoalSettings(settingsClient.page);
+    settingsClient.verify();
+    await settingsClient.context.close();
+    await verifyStickyNavInsets(browser, host.url);
     for (const viewport of [desktop, mobile, narrow]) {
         const client = await newPage(browser, viewport, true);
         const {page, context} = client;
@@ -840,7 +976,6 @@ try {
         await context.close();
     }
     console.log('Weekly pressure: desktop + 390px + 360px, layout, week filtering, threshold and backup');
-    await verifyStickyNavInsets(browser, host.url);
     const localDesktop = await verifyPwa(browser, host.url, desktop);
     const localMobile = await verifyPwa(browser, host.url, mobile);
     await localMobile.context.close();

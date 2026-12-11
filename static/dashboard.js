@@ -31,7 +31,7 @@ let data = null, version = 0, legacy = [], legacyRevision = 0;
 let saving = false, dirty = false, conflicted = false, replacing = false;
 let booting = false, refreshing = false, refreshAgain = false, activeDate = today();
 const viewKey = 'navigator-workbench-view';
-// The Android shell already reserves system-bar and cutout space around its WebView.
+// Native safe-area values, when supplied, take priority; browsers fall back to env().
 const nativeAndroid = navigator.userAgent.includes('NavigatorBackup/1');
 document.documentElement.toggleAttribute('data-native-android', nativeAndroid);
 let current = sessionStorage.getItem(viewKey) || 'overview';
@@ -854,11 +854,11 @@ function manage(b) {
     if (b.type === 'finance') return banner + manageLedger(b);
     if (b.type === 'kanban') return banner + managePlanning(b);
     const actions = b.type === 'goal' ? [
-        ['goal', '修改目标与日期'], ['add-progress', '添加进度'], ['add-note', '添加笔记'],
+        ['goal', '修改目标与日期'], ['add-progress', '添加进度'],
     ] : b.type === 'schedule' ? [['add-event', '添加日程']] : [['add-habit', '添加习惯']];
     const settings = StarRailCard({
         title: '板块设置', dense: true,
-        children: `<div class="wb-actions">
+        children: `<div class="wb-actions${b.type === 'goal' ? ' wb-goal-settings-actions' : ''}">
             ${[b.type === 'schedule' ? ['pressure-settings', '编辑设置'] : ['rename', '修改名称'], ...actions].map(([action, label]) =>
                 StarRailButton(label, {data: {action, id: b.id}})).join('')}
             </div>`,

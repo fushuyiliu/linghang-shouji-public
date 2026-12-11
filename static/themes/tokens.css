@@ -442,3 +442,28 @@
   --sync-surface: #1b2532;
   --sync-ink: #e5edf6;
 }
+
+/* Safe-area surfaces bind to each public preset rather than a separate palette. */
+:root:is([data-theme="star-rail"], [data-theme="cream-forest"], [data-theme="clean-saas"], [data-theme="pink-journal"], [data-theme="dark-dashboard"]) {
+  --wb-mobile-nav-surface: var(--wb-sidebar);
+  --wb-mobile-nav-line: var(--wb-sidebar-line);
+  --wb-mobile-nav-ink: var(--wb-sidebar-ink, var(--wb-accent-ink, var(--star-accent-ink-03)));
+  --wb-mobile-nav-active: var(--wb-sidebar-active, var(--wb-accent, var(--star-accent-01)));
+  --wb-mobile-nav-on-active: var(--wb-sidebar-active-ink, var(--wb-on-accent, var(--star-on-accent-01)));
+  --wb-mobile-nav-focus: var(--wb-focus, var(--wb-accent, var(--star-focus-01)));
+  --wb-mobile-page-surface: var(--wb-canvas);
+  --wb-goal-control-surface: var(--wb-well, var(--sync-surface));
+  --wb-goal-control-ink: var(--sr-accent);
+  --wb-goal-control-line: var(--sr-control-line);
+  --wb-goal-settings-top: 24px;
+}
+:root:is([data-theme="cream-forest"], [data-theme="clean-saas"], [data-theme="pink-journal"], [data-theme="dark-dashboard"]) {
+  /* Alternate presets have inline headings, so they need less top padding. */
+  --wb-goal-settings-top: 16px;
+  --wb-footer-surface: var(--wb-surface);
+  --wb-footer-line: var(--wb-line);
+  --wb-footer-brand: var(--sr-ink);
+  --wb-footer-ink: var(--sr-ink);
+  --wb-footer-pixel: var(--sr-muted);
+  --wb-footer-stripe: var(--wb-accent);
+}

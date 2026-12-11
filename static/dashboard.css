@@ -285,3 +285,19 @@ dialog.sr-dialog.wb-day-keyboard {
   border-radius: 999px;
   white-space: nowrap;
 }
+
+/* Only goal settings use the compact row; calendar note actions stay independent. */
+.sr-layout .sr-card:has(.wb-goal-settings-actions) { padding-block: var(--wb-goal-settings-top, 24px) 12px; }
+.wb-actions.wb-goal-settings-actions { margin-top: 0; gap: 6px; align-items: center; }
+.sr-layout .wb-goal-settings-actions button.sr-button {
+  flex: 0 0 auto;
+  min-height: 36px;
+  padding: 5px 9px;
+  font-size: .8125rem;
+  line-height: 1.4;
+  white-space: nowrap;
+  border-color: var(--wb-goal-control-line);
+  background: var(--wb-goal-control-surface);
+  color: var(--wb-goal-control-ink);
+}
+.sr-layout .wb-goal-settings-actions button.sr-button:focus-visible { outline-color: var(--wb-mobile-nav-focus); }
