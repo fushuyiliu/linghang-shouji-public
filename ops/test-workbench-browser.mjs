@@ -109,9 +109,9 @@ async function launchServer() {
     }
 }
 
-async function newPage(browser, viewport, local) {
+async function newPage(browser, viewport, local, deviceScaleFactor = 1) {
     const phone = viewport.width <= mobile.width;
-    const context = await browser.newContext({viewport, isMobile: phone, hasTouch: phone, timezoneId: 'Asia/Shanghai'});
+    const context = await browser.newContext({viewport, deviceScaleFactor, isMobile: phone, hasTouch: phone, timezoneId: 'Asia/Shanghai'});
     const problems = [], backend = [];
     const page = await context.newPage();
     page.setDefaultTimeout(8000);
@@ -782,15 +782,15 @@ async function verifyGoalSettings(page) {
 
 async function verifyStickyNavInsets(browser, url) {
     for (const native of [false, true]) {
-        const {page, context, verify} = await newPage(browser, mobile, true);
+        const {page, context, verify} = await newPage(browser, mobile, true, 2.75);
         try {
             const cdp = await context.newCDPSession(page);
             if (native) {
                 const userAgent = await page.evaluate(() => navigator.userAgent);
                 await cdp.send('Emulation.setUserAgentOverride', {userAgent: userAgent + ' NavigatorBackup/1'});
             }
-            for (const [width, inset] of [[320, 0], [360, 36], [390, 38], [430, 59]]) {
-                await page.setViewportSize({width, height: 844});
+            for (const [width, inset] of [[320, 0], [360, 36], [390, 36], [430, 59]]) {
+                await page.setViewportSize({width, height: width === 360 ? 800 : 844});
                 await cdp.send('Emulation.setSafeAreaInsetsOverride', {insets: {top: native ? 0 : inset, bottom: native ? 0 : 24}});
                 await open(page, url);
                 await restore(page, pressureBackup);
@@ -801,6 +801,25 @@ async function verifyStickyNavInsets(browser, url) {
                 }, inset);
                 for (const theme of uiThemes) {
                     await setUiTheme(page, theme);
+                    await page.evaluate(() => window.scrollTo(0, 0));
+                    const initial = await page.evaluate(() => {
+                        const brand = document.querySelector('.wb-brand').getBoundingClientRect();
+                        const button = document.querySelector('.wb-nav-bar button').getBoundingClientRect();
+                        return {scrollY, brandTop: brand.top, gap: button.top - brand.bottom,
+                            height: document.documentElement.scrollHeight};
+                    });
+                    assert.equal(initial.scrollY, 0);
+                    assert(initial.brandTop >= inset, JSON.stringify(initial));
+                    assert(initial.gap >= 4 && initial.gap <= 20, JSON.stringify(initial));
+                    await page.evaluate(() => { document.querySelector('.wb-main').style.minHeight = '1600px'; });
+                    const heights = [];
+                    for (const y of [0, 40, 80, 120, 240, 700, 120, 0]) {
+                        heights.push(await page.evaluate(y => {
+                            window.scrollTo(0, y);
+                            return document.documentElement.scrollHeight;
+                        }, y));
+                    }
+                    assert.equal(new Set(heights).size, 1, 'Sticky crossing must keep document height constant');
                     const bar = page.locator('.wb-nav-bar');
                     const geometry = await bar.evaluate(bar => {
                         document.querySelector('.wb-main').style.minHeight = '1600px';
@@ -812,18 +831,30 @@ async function verifyStickyNavInsets(browser, url) {
                         return {top: bar.getBoundingClientRect().top, padding: parseFloat(style.paddingTop),
                             background: style.backgroundColor, surface,
                             activeShadow: getComputedStyle(bar.querySelector('button.active')).textShadow,
-                            coversPage: bar.contains(document.elementFromPoint(innerWidth / 2, 1)),
+                            cover: (() => {
+                                const s = getComputedStyle(document.querySelector('.wb-shell'), '::before');
+                                const seam = getComputedStyle(bar);
+                                return {position:s.position, top:s.top, height:parseFloat(s.height),
+                                    background:s.backgroundColor, pointer:s.pointerEvents, z:Number(s.zIndex),
+                                    seamShadow:seam.boxShadow};
+                            })(),
                             buttons: [...bar.querySelectorAll('button')].map(button => ({
                                 top: button.getBoundingClientRect().top, height: button.getBoundingClientRect().height}))};
                     });
-                    assert.equal(geometry.top, 0);
-                    assert.equal(geometry.padding, inset + 8);
+                    assert.equal(geometry.top, inset);
+                    assert.equal(geometry.padding, 8);
                     assert.equal(geometry.background, geometry.surface);
                     assert.equal(geometry.activeShadow, 'none', 'Active navigation must not inherit a purple text shadow');
                     assert(!['rgba(0, 0, 0, 0)', 'rgb(0, 0, 0)'].includes(geometry.background));
-                    assert(geometry.coversPage);
+                    assert.equal(geometry.cover.position, 'fixed');
+                    assert.equal(geometry.cover.top, '0px');
+                    assert.equal(geometry.cover.height, inset);
+                    assert.equal(geometry.cover.background, geometry.surface);
+                    assert.equal(geometry.cover.pointer, 'none');
+                    assert(geometry.cover.z > 40);
+                    assert(geometry.cover.seamShadow.includes(geometry.surface + ' 0px -1px 0px 0px'));
                     assert(geometry.buttons.every(r => r.top >= inset + 8 && r.height >= 40));
-                    console.log('Safe navigation geometry: ' + JSON.stringify({native,width,inset,theme,...geometry}));
+                    console.log('Safe navigation geometry: ' + JSON.stringify({native,width,inset,theme,initial,...geometry}));
                     const ids = await bar.locator('[data-nav]').evaluateAll(nodes => nodes.map(n => n.dataset.nav));
                     for (const id of ids) {
                         const button = bar.locator(`[data-nav="${id}"]`);
@@ -854,6 +885,7 @@ async function verifyStickyNavInsets(browser, url) {
                     assert(bottom.padding >= 64 && bottom.covered, JSON.stringify({native,width,theme,bottom}));
                     assert(!['rgb(0, 0, 0)', 'rgba(0, 0, 0, 0)'].includes(bottom.background));
                     assert.notEqual(bottom.footerBackground, 'rgb(0, 0, 0)');
+                    console.log('Safe footer geometry: ' + JSON.stringify({native,width,theme,...bottom}));
                     if (theme === 'star-rail') {
                 assert(await page.locator('.wb-orbit-footer').evaluate(footer => {
                     const brand = footer.querySelector('.wb-footer-brand').getBoundingClientRect();

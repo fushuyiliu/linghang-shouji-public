@@ -367,7 +367,7 @@
 }
 
 @media (max-width: 800px) {
-  .wb-brand { padding-top: calc(12px + var(--wb-top-safe-area)); }
+  .wb-brand { margin-top: var(--wb-top-safe-area); padding-top: 12px; }
   :root[data-theme="star-rail"] .wb-nav-bar::before {
     display: block;
     inset: auto 0 0;

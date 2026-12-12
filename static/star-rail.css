@@ -307,19 +307,29 @@ dialog.sr-dialog[aria-labelledby] {
   .wb-shell :is([id], .wb-reflection, .wb-ledger-calendar button) { scroll-margin-top: 8px; }
   .wb-shell { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto auto 1fr }
   .sr-layout .wb-side { display: contents }
-  .wb-brand { margin: 0 16px 10px; padding-top: 12px }
+  .wb-brand { margin: 0 16px 4px; padding-top: 12px }
+  /* Fixed opaque inset cover: no flow changes at the sticky threshold. */
+  .wb-shell::before {
+    content: "";
+    position: fixed;
+    inset: 0 0 auto;
+    height: var(--wb-safe-top, 0px);
+    z-index: 41;
+    pointer-events: none;
+    background: var(--wb-mobile-nav-surface);
+  }
   .wb-side > p, .wb-side-foot { display: none }
   .wb-side .wb-nav-bar {
     position: sticky;
-    top: 0;
+    top: var(--wb-safe-top, 0px);
     align-self: start;
     z-index: 40;
     min-width: 0;
-    padding-top: calc(var(--wb-safe-top) + 8px);
+    padding-top: 8px;
     background: var(--wb-mobile-nav-surface);
     backdrop-filter: blur(12px);
     border-bottom: 1px solid var(--wb-mobile-nav-line);
-    box-shadow: 0 2px 5px var(--wb-shadow-color, var(--star-shadow-color-02));
+    box-shadow: 0 -1px 0 var(--wb-mobile-nav-surface), 0 2px 5px var(--wb-shadow-color, var(--star-shadow-color-02));
   }
   .wb-side nav {
     flex-direction: row;
@@ -332,7 +342,7 @@ dialog.sr-dialog[aria-labelledby] {
   .wb-nav-bar::after {
     position: absolute;
     z-index: 1;
-    inset: var(--wb-top-safe-area) 0 0;
+    inset: 8px 0 0;
     pointer-events: none;
     background:
       linear-gradient(to right, var(--wb-nav-edge-left, transparent), transparent) left / 20px 100% no-repeat,
