@@ -308,6 +308,7 @@ dialog.sr-dialog[aria-labelledby] {
   .wb-shell { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto auto 1fr }
   .sr-layout .wb-side { display: contents }
   .wb-brand { margin: 0 16px 4px; padding-top: 12px }
+  .sr-layout .wb-brand { margin-top: var(--wb-safe-top, 0px); }
   /* Fixed opaque inset cover: no flow changes at the sticky threshold. */
   .wb-shell::before {
     content: "";
