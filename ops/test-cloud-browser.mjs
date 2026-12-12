@@ -79,19 +79,29 @@ try {
     await failedCold.goto(url);
     await failedCold.getByRole('heading', {name: '暂时无法连接工作台'}).waitFor();
     await failedCold.close();
-    await upgrade.setOffline(false);
-    await writeFile(join(scratch, 'enable-cloud'), '');
     console.log('Baseline reproduced: public compatibility worker shows its offline fallback');
 
+    // Observe the worker's actual failure message on the already-controlled page
+    // before exposing the candidate. A newly navigating page can miss the message.
+    await legacy.evaluate(() => {
+        window.__shellFailures = [];
+        navigator.serviceWorker.addEventListener('message', ({data}) => {
+            if (data?.type === 'workbench-shell' && data.state === 'install-failed') window.__shellFailures.push(data.reason);
+        });
+    });
     const assetFile = join(assets, 'static', 'dashboard.js');
     const intactAsset = await readFile(assetFile);
-    await writeFile(workerFile, fixedWorker);
     await appendFile(assetFile, '\n// intentionally invalid fixture hash\n');
+    await writeFile(workerFile, fixedWorker);
+    await writeFile(join(scratch, 'enable-cloud'), '');
+    await upgrade.setOffline(false);
+    await legacy.evaluate(async () => {
+        const registration = await navigator.serviceWorker.getRegistration();
+        await registration.update().catch(() => {});
+    });
+    await legacy.waitForFunction(() => window.__shellFailures.includes('Workbench resource checksum mismatch: /static/dashboard.js'));
     const invalid = await upgrade.newPage();
-    const checksumFailure = invalid.waitForEvent('console', {predicate: msg =>
-        msg.text().includes('Workbench resource checksum mismatch: /static/dashboard.js')});
     await invalid.goto(url, {waitUntil: 'domcontentloaded'});
-    await checksumFailure;
     assert.equal(await legacy.evaluate(async () => (await caches.keys()).some(key =>
         key.startsWith('navigator-workbench-server:1'))), true);
     await writeFile(assetFile, intactAsset);
