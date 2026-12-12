@@ -195,6 +195,84 @@ async function datePicker(page, date) {
     await picker.locator('[data-date-action="confirm"]').click();
 }
 
+async function verifyCategoryGuess(page, root) {
+    const category = root.locator('[name=category]');
+    const content = root.locator('[name=content]');
+    await content.fill('地铁通勤');
+    assert.equal(await category.inputValue(), '交通');
+    await category.selectOption('吃饭');
+    await content.fill('地铁通勤打车');
+    assert.equal(await category.inputValue(), '吃饭');
+    await content.fill('');
+}
+
+async function verifyFooterDots(page) {
+    const result = await page.locator('#footer-status').evaluate(badge => {
+        const original = badge.dataset.syncState;
+        const pending = badge.hasAttribute('data-sync-pending');
+        const ctx = document.createElement('canvas').getContext('2d');
+        const rgb = color => {
+            ctx.clearRect(0, 0, 1, 1); ctx.fillStyle = color; ctx.fillRect(0, 0, 1, 1);
+            return [...ctx.getImageData(0, 0, 1, 1).data].slice(0, 3);
+        };
+        const lum = colors => colors.reduce((sum, channel, i) => {
+            const c = channel / 255;
+            return sum + [.2126, .7152, .0722][i] * (c <= .04045 ? c / 12.92 : ((c + .055) / 1.055) ** 2.4);
+        }, 0);
+        const ratio = (a, b) => (Math.max(lum(a), lum(b)) + .05) / (Math.min(lum(a), lum(b)) + .05);
+        const result = ['synced', 'local', 'syncing', 'offline', 'offline'].map((state, index) => {
+            badge.dataset.syncState = state;
+            badge.toggleAttribute('data-sync-pending', index === 4);
+            const dotStyle = getComputedStyle(badge, '::before');
+            const style = getComputedStyle(badge);
+            const dot = rgb(dotStyle.backgroundColor), surface = rgb(style.backgroundColor);
+            const opacity = state === 'syncing' ? Number(dotStyle.getPropertyValue('--sync-pulse-opacity').trim() || '.57') : 1;
+            const faded = dot.map((value, i) => value * opacity + surface[i] * (1 - opacity));
+            return {state: index === 4 ? 'offline-pending' : state, dot, surface, opacity,
+                ratio: ratio(dot, surface), minimumRatio: ratio(faded, surface), text: ratio(rgb(style.color), surface),
+                width: parseFloat(dotStyle.width), height: parseFloat(dotStyle.height)};
+        });
+        badge.dataset.syncState = original;
+        badge.toggleAttribute('data-sync-pending', pending);
+        return result;
+    });
+    for (const dot of result) assert(dot.ratio >= 3 && dot.minimumRatio >= 3 && dot.text >= 4.5 && dot.width === 6 && dot.height === 6,
+        JSON.stringify(dot));
+    console.log((await page.locator('html').getAttribute('data-theme')) + ' footer dot contrast: ' + JSON.stringify(result));
+}
+
+async function submitShortEditor(page) {
+    const original = page.viewportSize();
+    const cdp = await page.context().newCDPSession(page);
+    await cdp.send('Emulation.setSafeAreaInsetsOverride', {insets: {top: 59, bottom: 0}});
+    try {
+        await page.setViewportSize({width: 320, height: 320});
+        // Wait for the viewport resize handler, not for any scrollIntoView.
+        await page.waitForFunction(() => innerWidth === 320 && innerHeight === 320
+            && document.querySelector('#edit-dialog').classList.contains('wb-edit-compact'));
+        const geometry = await page.locator('#edit-dialog').evaluate(dialog => {
+            const rect = dialog.getBoundingClientRect();
+            const controls = ['#edit-close', '#edit-actions button'].map(selector => {
+                const button = dialog.querySelector(selector), r = button.getBoundingClientRect();
+                const x = r.left + r.width / 2, y = r.top + r.height / 2;
+                return {selector, z: Number(getComputedStyle(button).zIndex), top: r.top, bottom: r.bottom, x, y, hit: button.contains(document.elementFromPoint(x, y))};
+            });
+            return {title: dialog.querySelector('h2').textContent, z: Number(getComputedStyle(dialog).zIndex),
+                backdropZ: Number(getComputedStyle(dialog, '::backdrop').zIndex),
+                top: rect.top, bottom: rect.bottom, controls};
+        });
+        assert(geometry.z > 41 && geometry.backdropZ > 41 && geometry.controls[0].z > 41 && geometry.controls.every(c => c.top >= 0 && c.bottom <= 320 && c.hit), JSON.stringify(geometry));
+        await page.mouse.click(geometry.controls[1].x, geometry.controls[1].y);
+        await page.locator('#edit-dialog').waitFor({state: 'hidden'});
+        await saved(page);
+        console.log('Short editor geometry: ' + JSON.stringify(geometry));
+    } finally {
+        await page.setViewportSize(original);
+        await cdp.send('Emulation.setSafeAreaInsetsOverride', {insets: {top: 0, bottom: 0}});
+        await cdp.detach();
+    }
+}
+
 async function addInlineExpense(page, content, amount, category) {
     const form = page.locator('.wb-ledger-form');
     await form.locator('[name=content]').fill(content);
@@ -251,11 +329,15 @@ async function verifyLedgerCalendar(page, screenshots = '') {
     await editorButton.click();
     assert.equal(await field(page, 'date').inputValue(), '2026-11-29');
     await datePicker(page, '2026-11-29');
+    await verifyCategoryGuess(page, page.locator('#edit-dialog'));
     await field(page, 'content').fill('雨天车费');
     await field(page, 'category').selectOption('交通');
     await field(page, 'amount').fill('17.8');
-    await submit(page);
+    await submitShortEditor(page);
     await visible(page.locator('#expense-toast').filter({hasText: '2026年11月29日'}));
+    await visible(day.getByText('¥17.8', {exact: true}));
+    await day.getByRole('button', {name: '编辑 雨天车费'}).click();
+    await submitShortEditor(page);
     await visible(day.getByText('¥17.8', {exact: true}));
     await visible(date('2026-11-29').getByText('¥17.8'));
     await date('2026-11-28').click();
@@ -273,6 +355,7 @@ async function verifyLedgerCalendar(page, screenshots = '') {
     await addLedgerExpense(page, longEntry, '17880.50', longCategory, '2026-11-29');
     for (let index = 1; index <= 8; index++) await addLedgerExpense(page, '流水 ' + index, '17.8', '吃饭');
     await visible(page.locator('.wb-finance-meter.is-over'));
+    assert.equal(await page.locator('.wb-finance-category + progress').first().evaluate(node => node.getBoundingClientRect().height), 9);
     assert.deepEqual(await page.locator('.wb-finance-meter').evaluate(node => [node.value, node.max]), [150000, 150000]);
     const categoryName = page.locator('.wb-finance-category span').first();
     assert.equal(await categoryName.getAttribute('title'), longCategory);
@@ -521,7 +604,7 @@ async function sampleWorkflow(page, fullCrud = false) {
     await visible(noteBrowser.getByText('选中日期的笔记', {exact: true}));
     await action(noteBrowser, 'edit-entry').click();
     await field(page, 'text').fill('编辑后的笔记');
-    await submit(page);
+    await submitShortEditor(page);
     await visible(noteBrowser.getByText('编辑后的笔记', {exact: true}));
     page.once('dialog', dialog => dialog.accept());
     await action(noteBrowser, 'delete-entry').click();
@@ -539,13 +622,14 @@ async function sampleWorkflow(page, fullCrud = false) {
     await action(page, 'edit-progress').click();
     await field(page, 'name').fill('更新后的任务完成度');
     await field(page, 'percent').fill('54');
-    await submit(page);
+    await submitShortEditor(page);
     assert.equal(await progress.getByRole('progressbar').getAttribute('aria-valuenow'), '54');
     await action(page, 'manage').click();
     await editor(page, 'add-progress', {name: '第二条进度', percent: '29'});
     await nav(page, goal);
     await action(page, 'edit-progress').click();
     assert.equal(await action(page, 'edit-progress').textContent().then(s => s.trim()), '完成');
+    assert(await progress.locator('.wb-progress-actions button').evaluateAll(buttons => buttons.every(button => button.getBoundingClientRect().height >= 40)));
     await progress.getByRole('button', {name: '编辑 第二条进度', exact: true}).click();
     await field(page, 'percent').fill('36');
     await submit(page);
@@ -624,7 +708,13 @@ async function sampleWorkflow(page, fullCrud = false) {
     await visible(page.getByText('准备发布材料', {exact: true}));
     await nav(page, 'overview');
     await visible(page.getByText('整理课件', {exact: true}));
+    await verifyFooterDots(page);
+    await verifyCategoryGuess(page, page.locator('.wb-ledger-form'));
     await addInlineExpense(page, '午饭', '16.50', '吃饭');
+    const quickForm = page.locator('.wb-ledger-form');
+    await quickForm.locator('[name=content]').fill('地铁通勤');
+    assert.equal(await quickForm.locator('[name=category]').inputValue(), '交通');
+    await quickForm.locator('[name=content]').fill('');
 
     if (page.viewportSize().width === mobile.width) {
         for (const view of await page.locator('#navigation [data-nav]').evaluateAll(nodes => nodes.map(node => node.dataset.nav))) {
@@ -738,7 +828,7 @@ async function verifyGoalSettings(page) {
     const card = page.locator('.sr-card').filter({has: page.getByRole('heading', {name: '板块设置', exact: true})});
     assert.equal(await card.locator('[data-action="add-note"]').count(), 0);
     assert.deepEqual((await card.locator('button').allTextContents()).map(text => text.trim()), ['修改名称', '修改目标与日期', '添加进度']);
-    for (const viewport of [desktop, mobile, narrow]) {
+    for (const viewport of [desktop, mobile, narrow, {width: 320, height: 640}]) {
         await page.setViewportSize(viewport);
         for (const theme of uiThemes) {
             await setUiTheme(page, theme);
@@ -758,11 +848,12 @@ async function verifyGoalSettings(page) {
                 return {height: node.getBoundingClientRect().height, themed,
                     sameRow: Math.max(...rects.map(r => r.top)) - Math.min(...rects.map(r => r.top)) <= 2,
                     fit: node.scrollWidth <= node.clientWidth && document.documentElement.scrollWidth <= innerWidth,
-                    buttons: buttons.every((button, i) => rects[i].height >= 34 && rects[i].height <= 38
+                    buttons: buttons.every((button, i) => rects[i].height >= 40 && rects[i].height <= 44
                         && button.scrollWidth <= button.clientWidth && getComputedStyle(button).whiteSpace === 'nowrap')};
             });
-            assert(result.sameRow && result.fit && result.buttons && result.themed, JSON.stringify({theme, viewport, result}));
-            assert(result.height <= 100, 'Settings card should be compact: ' + JSON.stringify({theme, viewport, result}));
+            assert((viewport.width === 320 || result.sameRow) && result.fit && result.buttons && result.themed, JSON.stringify({theme, viewport, result}));
+            // One extra 40px row plus the 6px row gap is allowed at 320px.
+            assert(result.height <= (viewport.width === 320 ? 150 : 104), 'Settings card should be compact: ' + JSON.stringify({theme, viewport, result}));
             console.log('Goal settings geometry: ' + JSON.stringify({theme, viewport, ...result}));
             if (process.env.WORKBENCH_MOBILE_UI_SCREENSHOTS && viewport === mobile) {
                 await mkdir(process.env.WORKBENCH_MOBILE_UI_SCREENSHOTS, {recursive:true});
@@ -1085,6 +1176,7 @@ try {
                         document.documentElement.dataset.theme = theme;
                     });
                 }, theme);
+                await verifyFooterDots(page);
                 if (viewport === desktop) await verifyOverviewSticky(page, {theme});
                 await verifyPressureLayout(page, {theme, screenshots: process.env.WORKBENCH_PRESSURE_SCREENSHOTS});
                 if (viewport === mobile) await verifyRadarTouch(page);

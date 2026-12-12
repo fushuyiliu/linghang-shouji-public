@@ -21,15 +21,33 @@ function fields(value, path) {
     return null;
 }
 
-export function replayCloudEdit(base, remote, local, path = []) {
-    if (equal(base, local)) return remote;
-    if (base !== undefined && (local === undefined || remote === undefined)) return undefined;
+export function replayCloudEdit(base, remote, local, path = [], onConflict) {
+    if (equal(base, local) || equal(remote, local)) return remote;
+    const reject = (type = local === undefined ? 'local_deleted' : remote === undefined ? 'remote_deleted' : 'concurrent_edit') => {
+        onConflict(base, remote, local, path, type);
+        return remote;
+    };
+    if (base !== undefined && (local === undefined || remote === undefined)) {
+        return onConflict && !equal(base, remote) ? reject() : undefined;
+    }
     const left = fields(remote, path), right = fields(local, path), prior = fields(base, path);
-    if (!left || !right || Array.isArray(remote) !== Array.isArray(local)) return local;
-    const order = equal([...right.keys()], [...(prior?.keys() ?? [])]) ? left : right;
+    if (!left || !right || Array.isArray(remote) !== Array.isArray(local)) {
+        return onConflict && remote !== undefined && !equal(base, remote) ? reject() : local;
+    }
+    const serverChangedOrder = !equal([...left.keys()], [...(prior?.keys() ?? [])]);
+    const localChangedOrder = !equal([...right.keys()], [...(prior?.keys() ?? [])]);
+    const order = !localChangedOrder || (onConflict && serverChangedOrder) ? left : right;
+    if (onConflict && Array.isArray(local) && !slots.has(path.at(-1)) && order === left && localChangedOrder) {
+        const common = key => prior?.has(key) && left.has(key) && right.has(key);
+        const before = [...(prior?.keys() ?? [])].filter(common);
+        const attempt = [...right.keys()].filter(common);
+        if (!equal(attempt, before) && !equal(attempt, [...left.keys()].filter(common))) {
+            onConflict(base, remote, local, path, 'order_conflict');
+        }
+    }
     const entries = [];
     for (const key of new Set([...order.keys(), ...left.keys(), ...right.keys()])) {
-        const value = replayCloudEdit(prior?.get(key), left.get(key), right.get(key), [...path, key]);
+        const value = replayCloudEdit(prior?.get(key), left.get(key), right.get(key), [...path, key], onConflict);
         if (value !== undefined) entries.push([key, value]);
     }
     if (!Array.isArray(remote)) return Object.fromEntries(entries);
@@ -55,7 +73,7 @@ export function cloudStorage(remote, openLocalStorage, newId) {
     const name = ['navigator-workbench', location.origin, deployment, 'owner', 'cloud'].join(':');
     const lockKey = name + ':logout';
     const disk = openLocalStorage(newId, false, name);
-    let active, retry, again = false, failures = 0, subscribed = false, pageActive = true;
+    let active, retry, again = false, failures = 0, subscribed = false, pageActive = true, forceSerial = 0;
     let notify, refreshView, state = 'offline', lastRevision = -1, lastSuccess = 0;
     const available = () => pageActive && !document.hidden && navigator.onLine && !localStorage.getItem(lockKey);
     const session = () => remote.start(null, new AbortController().signal);
@@ -70,7 +88,7 @@ export function cloudStorage(remote, openLocalStorage, newId) {
         state = next;
         if (!notify) return;
         const saved = await disk.read();
-        notify({state, pending: saved.pending ?? 0, held: saved.held?.length ?? 0});
+        notify({state, pending: saved.pending ?? 0, held: saved.held?.length ?? 0, conflicts: saved.conflicts?.length ?? 0});
     }
     function hold(state, fresh) {
         const held = [...(state.held ?? []), {base: state.base, draft: payload(state)}];
@@ -110,15 +128,35 @@ export function cloudStorage(remote, openLocalStorage, newId) {
         }
         await disk.transact(saved => {
             if (!matches(saved)) return saved;
+            // Commit the acknowledgement and its rejected drafts in one IndexedDB
+            // transaction. The independently stored drafts survive any later projection.
+            const conflicts = new Map((saved.conflicts ?? []).map(entry => [entry.id, entry]));
+            for (const entry of fresh.conflicts ?? []) conflicts.set(entry.id, entry);
+            saved = {...saved, conflicts: [...conflicts.values()]};
             const pending = saved.pending - batch.pending;
             if (pending && !batch.body.restore && fresh.generation !== batch.body.generation) return hold(saved, fresh);
-            const data = pending ? replayCloudEdit(batch.desired, payload(fresh), payload(saved)) : payload(fresh);
-            return {...project(saved, fresh, data), batch: null, pending};
+            const labels = {dashboard: '工作台', days: '每日记录', note: '心得', notes: '航行笔记',
+                blocks: '板块', tasks: '主线任务', done: '完成状态', name: '名称', title: '标题',
+                text: '笔记内容', items: '历史记录', records: '账目', content: '内容',
+                category: '类别', progress: '进度', events: '日程', cards: '看板卡片'};
+            let rebaseIndex = 0;
+            const preserve = (base, server, local, path, type) => {
+                const id = batch.body.batchId + ':rebase:' + rebaseIndex++;
+                conflicts.set(id, {id, path, type, label: path.map(key => labels[key] ??
+                    (typeof key === 'number' ? String(key + 1) : String(key))).join(' / '),
+                    baseRevision: batch.body.revision, occurredAt: new Date().toISOString(),
+                    baseExists: base !== undefined, serverExists: server !== undefined, localExists: local !== undefined,
+                    baseValue: base ?? null, serverValue: server ?? null, localValue: local ?? null});
+            };
+            const data = pending ? replayCloudEdit(batch.desired, payload(fresh), payload(saved), [], preserve) : payload(fresh);
+            return {...project(saved, fresh, data), conflicts: [...conflicts.values()], batch: null,
+                pending: !saved.restore && equal(data, payload(fresh)) ? 0 : pending};
         });
         lastRevision = fresh.revision;
     }
 
     function schedule(force = false) {
+        if (force === true) forceSerial++;
         again = true;
         if (!available()) return;
         if (force === true && retry) {
@@ -127,6 +165,7 @@ export function cloudStorage(remote, openLocalStorage, newId) {
         }
         if (active || retry) return;
         again = false;
+        const requestedAt = forceSerial;
         active = (async () => {
             try {
                 await run();
@@ -140,7 +179,7 @@ export function cloudStorage(remote, openLocalStorage, newId) {
             } catch (error) {
                 const auth = [401, 403].includes(error.status);
                 await status(auth ? 'auth' : 'offline');
-                if (auth) again = false;
+                if (auth) again = forceSerial !== requestedAt;
                 else if (available()) {
                     const delay = Math.min(30000, 600 * 2 ** Math.min(failures++, 6));
                     retry = setTimeout(() => { retry = null; schedule(); }, delay * (0.75 + Math.random() * 0.25));
@@ -189,6 +228,14 @@ export function cloudStorage(remote, openLocalStorage, newId) {
             localStorage.setItem(lockKey, '1');
         },
         syncNow: () => schedule(true),
+        async listConflicts() {
+            return (await disk.read()).conflicts ?? [];
+        },
+        async clearConflicts(ids) {
+            const cleared = new Set(ids);
+            await disk.transact(saved => ({...saved, conflicts: (saved.conflicts ?? []).filter(entry => !cleared.has(entry.id))}));
+            await status();
+        },
         async exportHeld() {
             const saved = await disk.read();
             return [...(saved.held ?? []), ...(saved.pending ? [{base: saved.base, draft: payload(saved)}] : [])];
@@ -206,7 +253,8 @@ export function cloudStorage(remote, openLocalStorage, newId) {
                     // A previous apply may have been deferred while a dialog or write was active.
                     refreshView?.();
                 }, {poll() {
-                    if (state !== 'auth' && performance.now() - lastSuccess > 30000) schedule();
+                    // Recover a missed revision announcement before the SSE reconnect backoff expires.
+                    if (state !== 'auth' && performance.now() - lastSuccess > 10000) schedule();
                 }});
                 window.addEventListener('offline', () => { void status('offline'); });
                 window.addEventListener('pagehide', () => { pageActive = false; });

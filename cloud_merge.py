@@ -50,10 +50,12 @@ def reconcile(base, current, desired, deleted=(), *, later=False):
     tombstones = set(deleted)
 
     def visit(old, remote, local, path):
-        if remote is MISSING and pack(path) in tombstones:
+        if remote is MISSING and path in tombstones:
             return MISSING
-        if old is not MISSING and (remote is MISSING or local is MISSING):
+        if old is not MISSING and remote is MISSING:
             return MISSING
+        if old is not MISSING and local is MISSING:
+            return MISSING if remote == old or later else remote
         if remote == local:
             return remote
         previous, left, right = (children(value, path) for value in (old, remote, local))
@@ -97,3 +99,58 @@ def reconcile(base, current, desired, deleted=(), *, later=False):
     for ledger in ledgers:
         ledger['records'] = [entry for entry in ledger['records'] if entry['id'] not in removed and owners[entry['id']] == ledger['id']]
     return result
+
+
+LABELS = {'dashboard': '工作台', 'days': '每日记录', 'note': '心得', 'notes': '航行笔记',
+          'title': '标题', 'name': '名称', 'blocks': '板块', 'items': '历史记录',
+          'tasks': '主线任务', 'done': '完成状态', 'makeupDone': '补打卡',
+          'records': '账目', 'content': '内容', 'text': '笔记内容', 'detail': '详情', 'category': '类别',
+          'amountCents': '金额（分）', 'progress': '进度', 'percent': '百分比',
+          'description': '描述', 'events': '日程', 'cards': '看板卡片', 'habits': '习惯',
+          'courses': '课程', 'periods': '节次', 'date': '日期', 'columns': '状态列',
+          'categories': '消费类别', 'checks': '打卡', 'budgetCents': '预算（分）'}
+
+
+def rejected_changes(base, current, desired, resulting):
+    """Describe local changes not represented in the committed result.
+
+    Descend by stable entity ID, date or slot, not array position. Missing
+    entities are reported as a whole so deleted records remain recoverable.
+    """
+    conflicts = []
+
+    def visit(old, remote, local, final, path, labels):
+        if local == old or local == final:
+            return
+        previous, left, right, merged = (children(value, path)
+                                         for value in (old, remote, local, final))
+        if right is not None and merged is not None and type(local) is type(final):
+            previous, left = previous or {}, left or {}
+            for key in dict.fromkeys([*previous, *right]):
+                a, b, c, d = (side.get(key, MISSING) for side in (previous, left, right, merged))
+                label = LABELS.get(key, str(key + 1) if isinstance(key, int) else str(key))
+                entity = next((value for value in (c, b, a) if isinstance(value, dict)), {})
+                if key not in LABELS:
+                    label = next((entity[field] for field in ('name', 'title', 'content')
+                                  if isinstance(entity.get(field), str) and entity[field]), label)
+                visit(a, b, c, d, (*path, key), (*labels, label))
+            # Competing ordering changes in named/entity lists are also edits.
+            if isinstance(local, list) and path[-1] not in SLOTS and left:
+                common = set(previous) & set(left) & set(right) & set(merged)
+                orders = [[key for key in side if key in common] for side in (previous, left, right, merged)]
+                if orders[2] != orders[0] and orders[2] != orders[3]:
+                    record(old, remote, local, final, path, labels, 'order_conflict')
+            return
+        kind = ('local_deleted' if local is MISSING else 'remote_deleted' if final is MISSING
+                else 'concurrent_edit')
+        record(old, remote, local, final, path, labels, kind)
+
+    def record(old, remote, local, final, path, labels, kind):
+        conflicts.append({'path': list(path), 'label': ' / '.join(labels), 'type': kind,
+                          'localExists': local is not MISSING, 'serverExists': final is not MISSING,
+                          'localValue': None if local is MISSING else local,
+                          'serverValue': None if final is MISSING else final,
+                          'baseExists': old is not MISSING, 'baseValue': None if old is MISSING else old})
+
+    visit(base, current, desired, resulting, (), ())
+    return conflicts

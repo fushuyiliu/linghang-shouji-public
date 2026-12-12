@@ -3,10 +3,11 @@ import hashlib
 import hmac
 import json
 import secrets
+from datetime import datetime, timezone
 
 from flask import abort
 
-from cloud_merge import EMPTY, entity_map, pack, reconcile
+from cloud_merge import EMPTY, entity_map, pack, reconcile, rejected_changes
 
 
 SCHEMA = """
@@ -22,7 +23,7 @@ CREATE TABLE IF NOT EXISTS cloud_entities (
 );
 CREATE TABLE IF NOT EXISTS cloud_batches (
     device TEXT NOT NULL, batch TEXT NOT NULL, fingerprint TEXT NOT NULL,
-    revision INTEGER NOT NULL, PRIMARY KEY(device,batch)
+    revision INTEGER NOT NULL, conflicts TEXT NOT NULL DEFAULT '[]', PRIMARY KEY(device,batch)
 );
 CREATE TABLE IF NOT EXISTS cloud_rollback (
     revision INTEGER PRIMARY KEY, snapshot TEXT NOT NULL
@@ -57,6 +58,9 @@ def signature(meta, version):
 
 def init(db):
     db.executescript(SCHEMA)
+    db.execute('BEGIN IMMEDIATE')
+    if 'conflicts' not in {row[1] for row in db.execute('PRAGMA table_info(cloud_batches)')}:
+        db.execute("ALTER TABLE cloud_batches ADD COLUMN conflicts TEXT NOT NULL DEFAULT '[]'")
     db.execute('INSERT OR IGNORE INTO cloud_identity VALUES (1,?,?,?)',
                tuple(secrets.token_hex(16) for _ in range(3)))
     track(db, snapshot(db))
@@ -77,7 +81,8 @@ def track(db, before, *, reset=False):
     db.execute('INSERT OR REPLACE INTO cloud_history VALUES (?,?,?)',
                (version, identity(db)['generation'], pack(after)))
     db.execute('DELETE FROM cloud_history WHERE revision < ?', (version - WINDOW,))
-    db.execute('DELETE FROM cloud_batches WHERE revision < ?', (version - WINDOW,))
+    # Retain conflict-bearing acknowledgements even after their baseline expires.
+    db.execute("DELETE FROM cloud_batches WHERE revision < ? AND conflicts='[]'", (version - WINDOW,))
     db.execute('DELETE FROM cloud_entities WHERE deleted=1 AND revision < ?', (version - WINDOW,))
 
 
@@ -103,12 +108,12 @@ def merge_batch(db, body, validate_dashboard, validate_items, write_dashboard):
     if body.get('account') != 'owner' or body.get('deployment') != meta['deployment']:
         abort(403, 'Cloud identity mismatch')
     fingerprint = hashlib.sha256(pack(body).encode()).hexdigest()
-    saved = db.execute('SELECT fingerprint,revision FROM cloud_batches WHERE device=? AND batch=?',
+    saved = db.execute('SELECT fingerprint,revision,conflicts FROM cloud_batches WHERE device=? AND batch=?',
                        (device, batch)).fetchone()
     if saved:
         if saved['fingerprint'] != fingerprint:
             abort(409, 'Batch ID already used with different content')
-        return {**envelope(db), 'duplicate': True}, False
+        return {**envelope(db), 'duplicate': True, 'conflicts': json.loads(saved['conflicts'])}, False
     proof = body.get('proof')
     generation = body.get('generation')
     if generation != meta['generation']:
@@ -127,13 +132,21 @@ def merge_batch(db, body, validate_dashboard, validate_items, write_dashboard):
     restore = body.get('restore', False)
     if restore and base != revision(db):
         abort(409, 'restore_conflict')
-    deleted = [tuple(json.loads(row[0])) for row in db.execute(
-        'SELECT path FROM cloud_entities WHERE deleted=1')]
+    deleted = []
+    for tombstone in db.execute('SELECT path,revision FROM cloud_entities WHERE deleted=1'):
+        path = tuple(json.loads(tombstone['path']))
+        if tombstone['revision'] > base or path[:1] == ('expenses',):
+            deleted.append(path)
     resulting = desired if restore else reconcile(ancestor, before, desired, deleted)
     if resulting != before or restore:
         replace(db, before, resulting, validate_dashboard, validate_items, write_dashboard, restore)
-    db.execute('INSERT INTO cloud_batches VALUES (?,?,?,?)', (device, batch, fingerprint, revision(db)))
-    return envelope(db), resulting != before or restore
+    conflicts = [] if restore else rejected_changes(ancestor, before, desired, resulting)
+    occurred = datetime.now(timezone.utc).isoformat()
+    for index, conflict in enumerate(conflicts):
+        conflict.update(id=f'{fingerprint}:{index}', baseRevision=base, occurredAt=occurred)
+    db.execute('INSERT INTO cloud_batches (device,batch,fingerprint,revision,conflicts) VALUES (?,?,?,?,?)',
+               (device, batch, fingerprint, revision(db), pack(conflicts)))
+    return {**envelope(db), 'conflicts': conflicts}, resulting != before or restore
 
 
 def replace(db, before, resulting, validate_dashboard, validate_items, write_dashboard, restore):

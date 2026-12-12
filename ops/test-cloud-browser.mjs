@@ -249,6 +249,76 @@ try {
         await b.locator('.wb-cartridge-button').getAttribute('data-charge'));
     console.log('Multi-device offline editing, cross-tab visibility, completion preserved');
 
+    // Same-field conflict: the first server commit survives, even if the losing
+    // client's acknowledgement is lost. Preserve the rejected content atomically.
+    await phone.setOffline(true);
+    await edit(b, {note: '手机冲突草稿'});
+    await edit(a, {note: '电脑优先提交'});
+    await synced(a);
+    assert.equal((await current()).dashboard.data.days[date].note, '电脑优先提交');
+    let lostAck, replayAck;
+    const conflictCommitted = Promise.withResolvers(), releaseConflict = Promise.withResolvers();
+    const conflictRoute = async route => {
+        const response = await route.fetch();
+        assert.equal(response.status(), 200);
+        const result = await response.json();
+        if (!lostAck) {
+            lostAck = result;
+            conflictCommitted.resolve();
+            await releaseConflict.promise;
+            await route.abort('connectionreset');
+        } else {
+            replayAck = result;
+            await route.fulfill({response});
+        }
+    };
+    const conflictPattern = '**/api/workbench/cloud-merge';
+    await phone.route(conflictPattern, conflictRoute);
+    try {
+        await phone.setOffline(false);
+        await Promise.race([conflictCommitted.promise, b.waitForTimeout(12000).then(() => { throw Error('conflict request did not arrive'); })]);
+        await edit(b, {note: '手机同步在途再次修改'});
+        releaseConflict.resolve();
+        await b.locator('#cloud-conflicts').waitFor({state: 'visible'});
+        assert.equal(lostAck.conflicts[0].localValue, '手机冲突草稿');
+        assert.equal(lostAck.conflicts[0].serverValue, '电脑优先提交');
+        assert.ok(replayAck.duplicate);
+        assert.deepEqual(replayAck.conflicts, lostAck.conflicts);
+    } finally {
+        releaseConflict.resolve();
+        await phone.unroute(conflictPattern, conflictRoute);
+    }
+    await b.reload({waitUntil: 'domcontentloaded'});
+    await b.locator('#cloud-conflicts').click();
+    const conflicts = b.locator('#conflict-dialog');
+    await conflicts.getByText('手机冲突草稿', {exact: true}).waitFor();
+    await conflicts.getByText('电脑优先提交', {exact: true}).first().waitFor();
+    await conflicts.getByText('手机同步在途再次修改', {exact: true}).waitFor();
+    assert.equal((await current()).dashboard.data.days[date].note, '电脑优先提交');
+    await phone.grantPermissions(['clipboard-read', 'clipboard-write'], {origin: url});
+    await conflicts.getByRole('button', {name: '复制本地内容'}).first().click();
+    assert.equal(await b.evaluate(() => navigator.clipboard.readText()), '手机冲突草稿');
+    const conflictDownload = b.waitForEvent('download');
+    await conflicts.getByRole('button', {name: '导出冲突草稿 JSON'}).click();
+    const exported = JSON.parse(await readFile(await (await conflictDownload).path(), 'utf8'));
+    assert.deepEqual(exported.conflicts.slice(0, 1), lostAck.conflicts);
+    assert.equal(exported.conflicts.length, 2);
+    assert.equal(exported.conflicts[1].localValue, '手机同步在途再次修改');
+    await conflicts.getByRole('button', {name: '关闭'}).click();
+    await edit(b, {t1: '冲突保留时继续同步'});
+    await a.getByText('冲突保留时继续同步', {exact: true}).first().waitFor();
+    assert.ok(await b.locator('#cloud-conflicts').isVisible());
+    await b.locator('#cloud-conflicts').click();
+    b.once('dialog', dialog => dialog.accept());
+    await conflicts.getByRole('button', {name: '确认已处理并清除'}).click();
+    await b.locator('#cloud-conflicts').waitFor({state: 'hidden'});
+    await synced(b);
+    assert.equal(await b.locator('#footer-status').getAttribute('data-sync-conflicts'), null);
+    await b.reload({waitUntil: 'domcontentloaded'});
+    await synced(b);
+    assert.equal(await b.locator('#cloud-conflicts').isVisible(), false);
+    console.log('Conflict acknowledgement replay, persisted draft, copy/export/clear and continued sync passed');
+
     const committed = Promise.withResolvers(), release = Promise.withResolvers();
     let sent = 0;
     const mergePattern = '**/api/workbench/cloud-merge';
@@ -285,6 +355,12 @@ try {
     }
     console.log('Lost committed response retained batch; replayed a newer edit exactly once');
 
+    // The authentication test is not a same-field conflict test. Ensure the
+    // phone has received the desktop's preceding edit before disconnecting.
+    await b.getByText('提交后响应丢失', {exact: true}).first().waitFor();
+    await b.getByText('同步在途继续编辑', {exact: true}).first().waitFor();
+    await synced(b);
+    console.log('401 fixture: phone has observed both preceding desktop edits before offline editing');
     await phone.setOffline(true);
     await edit(b, {note: '旧会话期间待上传'});
     await phone.clearCookies();
@@ -330,10 +406,10 @@ try {
     console.log('Backup restoration changed generation; pending client draft exported unchanged');
 
     const expectedDots = {
-        'star-rail': [[32,168,122], [154,122,214], [200,138,37], [137,146,157], [175,120,44]],
-        'cream-forest': [[24,138,104], [98,152,199], [182,125,40], [130,145,140], [159,106,40]],
-        'clean-saas': [[18,161,129], [101,158,213], [184,129,34], [132,145,161], [169,116,44]],
-        'pink-journal': [[35,167,129], [101,158,213], [191,131,48], [150,141,153], [165,112,52]],
+        'star-rail': [[22,134,95], [128,89,189], [157,100,23], [105,116,127], [151,98,30]],
+        'cream-forest': [[24,138,104], [71,126,174], [148,97,25], [100,115,110], [159,106,40]],
+        'clean-saas': [[18,130,105], [71,125,174], [152,99,20], [102,118,135], [169,116,44]],
+        'pink-journal': [[23,132,101], [72,125,173], [152,99,31], [113,103,119], [165,112,52]],
         'dark-dashboard': [[109,226,188], [137,189,234], [241,195,107], [157,169,186], [219,162,100]],
     };
     for (const theme of ['cream-forest', 'clean-saas', 'pink-journal', 'dark-dashboard', 'star-rail']) {
@@ -384,6 +460,8 @@ try {
         for (const [index, color] of colors.entries()) {
             const [dark, light] = [luminance(color.ink), luminance(color.surface)].sort((x, y) => x - y);
             assert.ok((light + .05) / (dark + .05) >= 4.5, theme + ' badge text contrast');
+            const [dotDark, dotLight] = [luminance(color.dot), luminance(color.surface)].sort((x, y) => x - y);
+            assert.ok((dotLight + .05) / (dotDark + .05) >= 3, theme + ' badge dot contrast');
             assert.equal(color.animation, index === 2 ? 'wb-sync-pulse' : 'none');
             if (theme === 'dark-dashboard') assert.ok(luminance(color.surface) < .16);
         }

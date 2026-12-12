@@ -38,6 +38,30 @@ export function ledgerDate(month, today) {
     return last.toISOString().slice(0, 10);
 }
 
+// Exact configured names take precedence; semantic aliases only select
+// an actual option. No matching category means keep the form's default.
+const expenseKeywords = [
+    [/吃饭|餐饮|早饭|午饭|晚饭|早餐|午餐|晚餐|外卖|食堂|咖啡|奶茶|水果|零食/, /吃饭|餐饮|伙食|饮食|食品/],
+    [/交通|地铁|打车|通勤|公交|车费|高铁|火车|骑行|停车/, /交通|出行|通勤|车费/],
+    [/日用|超市|纸巾|洗衣|洗漱|牙膏|生活用品/, /日用|日常|生活|百货/],
+    [/学习|书|课|资料|文具|考试|打印/, /学习|教育|书|课程|文具/],
+    [/娱乐|游戏|电影|演出|会员|音乐/, /娱乐|游戏|休闲|影音/],
+    [/医疗|药|挂号|医院|看病|诊疗|体检/, /医疗|医药|健康|药|看病/],
+    [/人情|礼物|红包|送礼/, /人情|礼物|社交/],
+];
+
+export function guessLedgerCategory(content, categories) {
+    const direct = categories.filter(name => name && content.includes(name))
+        .sort((a, b) => b.length - a.length)[0];
+    if (direct) return direct;
+    for (const [keyword, aliases] of expenseKeywords) {
+        if (!keyword.test(content)) continue;
+        const match = categories.find(name => aliases.test(name));
+        if (match) return match;
+    }
+    return '';
+}
+
 export function LedgerEntryForm(categories, entry, {multiline = false} = {}) {
     const options = [...new Set([...categories, ...(entry.category ? [entry.category] : [])])];
     const content = multiline
@@ -45,7 +69,7 @@ export function LedgerEntryForm(categories, entry, {multiline = false} = {}) {
         : `<input name="content" value="${esc(entry.content)}" placeholder="午饭、地铁、书籍…" autocomplete="off" required>`;
     return `<div class="wb-ledger-fields">
         ${StarRailDatePicker('date', '日期', entry.date, {required: true})}
-        <label class="sr-field">类别<select name="category" required>
+        <label class="sr-field">类别<select name="category" data-default-category="${esc(entry.category || options[0] || '')}" title="按内容关键词建议类别；手动选择后不再自动修改" required>
             ${options.length ? options.map(category => `<option value="${esc(category)}"${category === entry.category ? ' selected' : ''}>${esc(category)}</option>`).join('')
         : '<option value="">请先设置类别</option>'}</select></label>
         <label class="sr-field">内容${content}</label>

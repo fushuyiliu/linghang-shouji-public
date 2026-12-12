@@ -398,38 +398,42 @@
 
 /* Footer sync status tokens. */
 :root[data-theme="star-rail"] {
-  --sync-synced: #20a87a;
-  --sync-local: #9a7ad6;
-  --sync-syncing: #c88a25;
-  --sync-offline: #89929d;
-  --sync-offline-pending: #af782c;
+  --sync-synced: #16865f;
+  --sync-local: #8059bd;
+  --sync-syncing: #9d6417;
+  --sync-offline: #69747f;
+  --sync-offline-pending: #97621e;
+  --sync-pulse-opacity: .9;
   --sync-surface: #faf8ff;
   --sync-ink: #29243b;
 }
 :root[data-theme="cream-forest"] {
   --sync-synced: #188a68;
-  --sync-local: #6298c7;
-  --sync-syncing: #b67d28;
-  --sync-offline: #82918c;
+  --sync-local: #477eae;
+  --sync-syncing: #946119;
+  --sync-offline: #64736e;
   --sync-offline-pending: #9f6a28;
+  --sync-pulse-opacity: .9;
   --sync-surface: #f8faf1;
   --sync-ink: #233a32;
 }
 :root[data-theme="clean-saas"] {
-  --sync-synced: #12a181;
-  --sync-local: #659ed5;
-  --sync-syncing: #b88122;
-  --sync-offline: #8491a1;
+  --sync-synced: #128269;
+  --sync-local: #477dae;
+  --sync-syncing: #986314;
+  --sync-offline: #667687;
   --sync-offline-pending: #a9742c;
+  --sync-pulse-opacity: .9;
   --sync-surface: #f7fbff;
   --sync-ink: #243449;
 }
 :root[data-theme="pink-journal"] {
-  --sync-synced: #23a781;
-  --sync-local: #659ed5;
-  --sync-syncing: #bf8330;
-  --sync-offline: #968d99;
+  --sync-synced: #178465;
+  --sync-local: #487dad;
+  --sync-syncing: #98631f;
+  --sync-offline: #716777;
   --sync-offline-pending: #a57034;
+  --sync-pulse-opacity: .9;
   --sync-surface: #fff8fb;
   --sync-ink: #463143;
 }
@@ -439,6 +443,7 @@
   --sync-syncing: #f1c36b;
   --sync-offline: #9da9ba;
   --sync-offline-pending: #dba264;
+  --sync-pulse-opacity: .9;
   --sync-surface: #1b2532;
   --sync-ink: #e5edf6;
 }

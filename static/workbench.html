@@ -135,7 +135,7 @@
         </svg>
         <span class="wb-footer-brand"><span class="wb-footer-checker" aria-hidden="true"></span><span aria-hidden="true">✦</span> {{brand.appName}}</span>
         <span class="wb-footer-motto"><span class="wb-footer-motto-star" aria-hidden="true">✦</span>把想做的事放在眼前，把走过的路留在身后。</span>
-        <span class="wb-footer-end"><span id="footer-status" class="wb-footer-status" data-sync-state="syncing" role="status">SYNCING</span><span class="wb-footer-pixels" aria-hidden="true"></span><span class="wb-footer-plus" aria-hidden="true">+</span></span>
+        <span class="wb-footer-end"><span id="footer-status" class="wb-footer-status" data-sync-state="syncing" role="status">SYNCING</span><button type="button" id="cloud-conflicts" class="sr-button sr-button--secondary" hidden></button><span class="wb-footer-pixels" aria-hidden="true"></span><span class="wb-footer-plus" aria-hidden="true">+</span></span>
       </footer>
     </main>
   </div>
@@ -265,6 +265,16 @@
     </div>
   </dialog>
   <div id="lan-toast" class="wb-expense-toast" role="status" hidden></div>
+  <dialog id="conflict-dialog" class="sr-dialog" aria-labelledby="conflict-title">
+    <div class="dialog-head"><h2 id="conflict-title">冲突草稿</h2><button type="button" class="sr-button sr-button--ghost" data-close="conflict-dialog">关闭</button></div>
+    <p>已保留云端最新内容，你离线编写的本地内容已安全保存。待处理草稿不会阻塞其他修改同步。</p>
+    <div id="conflict-list"></div>
+    <p id="conflict-message" role="status"></p>
+    <div class="wb-actions">
+      <button type="button" id="conflict-export" class="sr-button sr-button--secondary">导出冲突草稿 JSON</button>
+      <button type="button" id="conflict-clear" class="sr-button sr-button--primary">确认已处理并清除</button>
+    </div>
+  </dialog>
   <dialog id="local-mode-dialog" class="sr-dialog" aria-labelledby="local-mode-title">
     <div class="dialog-head"><h2 id="local-mode-title">本机模式</h2><button type="button" class="sr-button sr-button--ghost" data-close="local-mode-dialog" autofocus>关闭</button></div>
     <p>当前数据仅保存在本设备的这个浏览器中。请定期导出备份，并在清理浏览器站点数据前再保存一份。</p>

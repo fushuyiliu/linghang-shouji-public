@@ -274,6 +274,7 @@ html, body, *, *::before, *::after { -webkit-tap-highlight-color: transparent }
 dialog.sr-dialog[aria-labelledby] {
   width: min(580px, calc(100% - 28px));
   max-height: 90dvh;
+  z-index: 60;
   padding: 22px;
   overflow: auto;
   border: 2px solid var(--wb-strong-line, var(--star-strong-line-01));
@@ -281,7 +282,8 @@ dialog.sr-dialog[aria-labelledby] {
   background: linear-gradient(180deg, var(--wb-surface, var(--star-surface-01)) 55%, var(--wb-well, var(--star-well-12)));
   color: var(--sr-ink);
 }
-.sr-dialog::backdrop { background: var(--wb-dialog-scrim); }
+.sr-dialog::backdrop { background: var(--wb-dialog-scrim); z-index: 59; }
+.sr-dialog .dialog-head button { position: relative; z-index: 61; }
 .sr-dialog .dialog-head { display: flex; justify-content: space-between; align-items: center; gap: 12px }
 .sr-dialog h2 { margin: 0; color: var(--wb-accent-ink, var(--star-accent-ink-07)); font-size: 21px }
 .sr-field { display: block; min-width: 0; margin: 12px 0 0; color: var(--wb-accent-ink, var(--star-accent-ink-08)); font-weight: 600 }
@@ -477,6 +479,15 @@ dialog.sr-dialog[aria-labelledby] {
 .wb-footer-status[data-sync-state="local"] { --sync-dot: var(--sync-local) }
 .wb-footer-status[data-sync-state="syncing"] { --sync-dot: var(--sync-syncing) }
 .wb-footer-status[data-sync-state="offline"][data-sync-pending] { --sync-dot: var(--sync-offline-pending) }
+.wb-footer-status[data-sync-state][data-sync-conflicts] { --sync-dot: var(--sync-offline-pending) }
+.wb-footer-end #cloud-conflicts { min-height: 28px; padding: 3px 6px; font-size: 10px; white-space: nowrap }
+.wb-footer-end:has(#cloud-conflicts:not([hidden])) :is(.wb-footer-pixels, .wb-footer-plus) { display: none }
+.wb-conflict-draft { padding: 12px; margin-block: 10px; border: 1px solid var(--wb-line, var(--star-line-04)); border-radius: 10px }
+.wb-conflict-draft :is(h3, h4) { margin: 8px 0; overflow-wrap: anywhere }
+.wb-conflict-draft pre { white-space: pre-wrap; overflow-wrap: anywhere; user-select: text; font: inherit; padding: 8px; background: var(--wb-well, var(--star-well-12)); border-radius: 8px }
+@media (max-width: 359px) {
+  .wb-footer-end:has(#cloud-conflicts:not([hidden])) { flex-wrap: wrap; justify-content: flex-end; gap: 3px }
+}
 :root[data-theme] .wb-footer-status[data-sync-state]::before {
   content: "";
   flex: none;
@@ -492,7 +503,7 @@ dialog.sr-dialog[aria-labelledby] {
 @media (prefers-reduced-motion: no-preference) {
   .wb-footer-status[data-sync-state="syncing"]::before { animation: wb-sync-pulse 1.4s ease-in-out infinite alternate }
 }
-@keyframes wb-sync-pulse { to { opacity: .57 } }
+@keyframes wb-sync-pulse { to { opacity: var(--sync-pulse-opacity, .57) } }
 .wb-footer-checker, .wb-footer-pixels { color: var(--wb-footer-pixel, var(--sr-muted)); flex: none }
 .wb-footer-checker {
   width: 16px;

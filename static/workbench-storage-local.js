@@ -14,14 +14,19 @@ export function openLocalStorage(newId, lan = false, cloudName) {
     const scope = new URL('.', location.href).pathname;
     const name = cloudName ?? 'navigator-workbench:' + scope;
     const storeName = 'state';
+    const conflictStore = 'conflicts';
     const key = 'snapshot';
     let opened, channel;
 
     function start() {
         if (!opened) {
             opened = new Promise((resolve, reject) => {
-                const request = indexedDB.open(name, 1);
-                request.onupgradeneeded = () => request.result.createObjectStore(storeName);
+                const request = indexedDB.open(name, cloudName ? 2 : 1);
+                request.onupgradeneeded = () => {
+                    const db = request.result;
+                    if (!db.objectStoreNames.contains(storeName)) db.createObjectStore(storeName);
+                    if (cloudName && !db.objectStoreNames.contains(conflictStore)) db.createObjectStore(conflictStore);
+                };
                 request.onsuccess = () => {
                     const db = request.result;
                     db.onversionchange = () => { db.close(); opened = undefined; };
@@ -36,21 +41,28 @@ export function openLocalStorage(newId, lan = false, cloudName) {
     async function transact(update) {
         const db = await start();
         return new Promise((resolve, reject) => {
-            let transaction, records, request;
+            let transaction, records, request, drafts, draftRequest;
             try {
-                transaction = db.transaction(storeName, update ? 'readwrite' : 'readonly');
+                transaction = db.transaction(cloudName ? [storeName, conflictStore] : storeName,
+                    update ? 'readwrite' : 'readonly');
                 records = transaction.objectStore(storeName);
                 request = records.get(key);
+                if (cloudName) {
+                    drafts = transaction.objectStore(conflictStore);
+                    draftRequest = drafts.get('drafts');
+                }
             } catch (error) {
                 reject(new LocalStorageError(error));
                 return;
             }
             let result, failure, changed = false;
-            request.onsuccess = () => {
-                const snapshot = request.result ?? {
+            const apply = () => {
+                if (request.readyState !== 'done' || (draftRequest && draftRequest.readyState !== 'done')) return;
+                const stored = request.result ?? {
                     dashboard: {data: null, version: 0},
                     items: {items: [], revision: 0},
                 };
+                const snapshot = cloudName ? {...stored, conflicts: draftRequest.result ?? []} : stored;
                 try {
                     result = update ? update(snapshot) : snapshot;
                     if (update && result !== snapshot) {
@@ -61,7 +73,11 @@ export function openLocalStorage(newId, lan = false, cloudName) {
                             result.lan = {...previous, clock};
                         }
                         try {
-                            records.put(result, key);
+                            if (cloudName) {
+                                const {conflicts, ...persisted} = result;
+                                records.put(persisted, key);
+                                if (conflicts !== snapshot.conflicts) drafts.put(conflicts ?? [], 'drafts');
+                            } else records.put(result, key);
                         } catch (error) {
                             throw new LocalStorageError(error);
                         }
@@ -72,6 +88,8 @@ export function openLocalStorage(newId, lan = false, cloudName) {
                     transaction.abort();
                 }
             };
+            request.onsuccess = apply;
+            if (draftRequest) draftRequest.onsuccess = apply;
             transaction.oncomplete = () => {
                 resolve(result);
                 try {

@@ -7,7 +7,7 @@ const themePalette = {
     'star-rail': ['rgba(246, 242, 255, 0.78)', 'rgb(245, 158, 11)', 'rgb(159, 18, 57)'],
     'cream-forest': ['rgb(243, 239, 230)', 'rgb(198, 166, 106)', 'rgb(158, 71, 57)'],
     'clean-saas': ['rgb(248, 250, 252)', 'rgb(37, 99, 235)', 'rgb(220, 38, 38)'],
-    'pink-journal': ['rgb(255, 247, 249)', 'rgb(232, 138, 163)', 'rgb(217, 83, 111)'],
+    'pink-journal': ['rgb(255, 247, 249)', 'rgb(232, 138, 163)', 'rgb(184, 60, 88)'],
     'dark-dashboard': ['rgb(29, 34, 46)', 'rgb(245, 197, 24)', 'rgb(185, 28, 28)'],
 };
 const buttonPalette = {
@@ -194,6 +194,7 @@ export async function verifyPressureLayout(page, {theme = 'star-rail', screensho
     }
     await verifyPressureTiles(page, phone ? 44 : 60);
     await verifyPressureColors(page, theme);
+    if (theme === 'pink-journal') await verifyHotContrast(page, 'overview');
     await verifyPressureHeader(page, theme, true);
     await capture('overview', card);
     await schedule(page);
@@ -207,6 +208,7 @@ export async function verifyPressureLayout(page, {theme = 'star-rail', screensho
     await verifyPressureHeader(page, theme);
     await verifyPressureTiles(page, phone ? 42 : 88);
     await verifyPressureColors(page, theme);
+    if (theme === 'pink-journal') await verifyHotContrast(page, 'schedule');
     assert.deepEqual(await pressureCounts(page), ['2', '1', '0', '3', '0', '0', '0', '1']);
     await capture('schedule', section);
     if (theme === 'dark-dashboard') {
@@ -228,6 +230,43 @@ export async function verifyPressureLayout(page, {theme = 'star-rail', screensho
             else window.scrollTo(0, 0);
         }, surface === 'overview');
         await page.screenshot({path: join(screenshots, `${theme}-${width}-${surface}.png`), animations: 'disabled'});
+    }
+}
+
+async function verifyHotContrast(page, surface) {
+    const tile = page.locator('.wb-pressure button[data-hot]').first();
+    const contrast = async (state) => {
+        const values = await tile.evaluate(button => {
+            const style = getComputedStyle(button);
+            const factor = Number(style.filter.match(/brightness\(([^)]+)\)/)?.[1] ?? 1);
+            const rgb = color => color.match(/[\d.]+/g).slice(0, 3).map(value => Number(value) * factor);
+            const lum = values => values.reduce((sum, value, i) => {
+                const c = value / 255;
+                return sum + [.2126, .7152, .0722][i] * (c <= .04045 ? c / 12.92 : ((c + .055) / 1.055) ** 2.4);
+            }, 0);
+            const bg = lum(rgb(style.backgroundColor));
+            return [...button.querySelectorAll('strong, span')].map(node => {
+                const fg = lum(rgb(getComputedStyle(node).color));
+                return {font: getComputedStyle(node).fontSize, ratio: (Math.max(fg, bg) + .05) / (Math.min(fg, bg) + .05), factor};
+            });
+        });
+        assert(values.every(value => value.ratio >= 4.5), JSON.stringify({surface, state, values}));
+        if (state === 'pressed' && surface === 'schedule') assert(values.every(value => value.factor < 1));
+        console.log('Pink hot contrast: ' + JSON.stringify({surface, state, width: page.viewportSize().width, values}));
+    };
+    await contrast('normal');
+    // Overview tiles are read-only; exercise the same selected styling via DOM state.
+    const old = await tile.getAttribute('aria-pressed');
+    await tile.evaluate(node => node.setAttribute('aria-pressed', 'true'));
+    await contrast('selected');
+    await tile.evaluate((node, old) => old === null ? node.removeAttribute('aria-pressed') : node.setAttribute('aria-pressed', old), old);
+    if (await tile.isEnabled()) {
+        await tile.scrollIntoViewIfNeeded();
+        const box = await tile.boundingBox();
+        await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+        await page.mouse.down();
+        try { await contrast('pressed'); }
+        finally { await page.mouse.move(0, 0); await page.mouse.up(); }
     }
 }
 

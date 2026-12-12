@@ -81,6 +81,7 @@ class CloudSyncTest(unittest.TestCase):
         day = merged['dashboard']['data']['days']['2026-12-09']
         self.assertEqual(day['note'], 'offline desktop')
         self.assertEqual(day['tasks'][1], 'offline phone')
+        self.assertEqual(merged['conflicts'], [])
         legacy = {'kind': 'note', 'title': 'old editor', 'detail': '', 'due': '', 'done': False}
         item_id = str(uuid.uuid4())
         url = '/api/workbench/items/' + item_id
@@ -93,8 +94,67 @@ class CloudSyncTest(unittest.TestCase):
         result = self.merge(stale)
         self.assertEqual(result.status_code, 200)
         self.assertEqual(result.json['items']['items'], [])
+        conflict, = result.json['conflicts']
+        self.assertEqual(conflict['type'], 'remote_deleted')
+        self.assertEqual(conflict['localValue']['title'], 'stale edit')
+        self.assertFalse(conflict['serverExists'])
         with self.app.store.db() as db:
             self.assertTrue(db.execute('SELECT path FROM cloud_entities WHERE deleted=1').fetchall())
+
+    def test_conflicting_scalar_and_rejected_deletion_replay(self):
+        base = self.put(document())
+        desktop = self.merge(self.batch(base, {'dashboard': document('desktop')})).json
+        phone = self.batch(base, {'dashboard': document('phone')}, deviceId='phone')
+        first = self.merge(phone, self.b, self.csrf_b).json
+        self.assertEqual(first['revision'], desktop['revision'])
+        conflict, = first['conflicts']
+        self.assertEqual(conflict['path'], ['dashboard', 'days', '2026-12-09', 'note'])
+        self.assertEqual(conflict['localValue'], 'phone')
+        self.assertEqual(conflict['serverValue'], 'desktop')
+        self.assertEqual(conflict['baseRevision'], base['revision'])
+        self.assertTrue(conflict['label'])
+        self.assertTrue(conflict['occurredAt'])
+        replay = self.merge(phone, self.b, self.csrf_b).json
+        self.assertTrue(replay['duplicate'])
+        self.assertEqual(replay['conflicts'], first['conflicts'])
+        deletion = self.merge(self.batch(base, {'dashboard': {'schema': 1, 'days': {}, 'blocks': []}})).json
+        self.assertEqual(deletion['dashboard']['data']['days']['2026-12-09']['note'], 'desktop')
+        rejected, = deletion['conflicts']
+        self.assertEqual(rejected['type'], 'local_deleted')
+        self.assertFalse(rejected['localExists'])
+        self.assertEqual(rejected['serverValue']['note'], 'desktop')
+
+    def test_day_can_be_recreated_after_observing_deletion(self):
+        base = self.put(document())
+        empty = {'schema': 1, 'days': {}, 'blocks': []}
+        removed = self.merge(self.batch(base, {'dashboard': empty})).json
+        self.assertEqual(removed['dashboard']['data'], empty)
+        self.assertEqual(removed['conflicts'], [])
+        recreated = self.merge(self.batch(removed, {'dashboard': document('new day')})).json
+        self.assertEqual(recreated['dashboard']['data']['days']['2026-12-09']['note'], 'new day')
+        self.assertEqual(recreated['conflicts'], [])
+
+    def test_list_edit_conflict_survives_generation_and_history_change(self):
+        note_id, goal_id = str(uuid.uuid4()), str(uuid.uuid4())
+        goal = {'id': goal_id, 'type': 'goal', 'name': 'Review', 'title': 'Goal',
+                'date': '', 'progress': [], 'notes': [{'id': note_id, 'date': '2026-12-09', 'text': 'base'}]}
+        base = self.put(document(blocks=[goal]))
+        desktop = copy.deepcopy(base['dashboard']['data'])
+        phone = copy.deepcopy(desktop)
+        desktop['blocks'][0]['notes'][0]['text'] = 'desktop note'
+        phone['blocks'][0]['notes'][0]['text'] = 'phone note'
+        self.assertEqual(self.merge(self.batch(base, {'dashboard': desktop})).status_code, 200)
+        batch = self.batch(base, {'dashboard': phone}, deviceId='phone')
+        result = self.merge(batch).json
+        conflict, = result['conflicts']
+        self.assertEqual(conflict['path'], ['dashboard', 'blocks', goal_id, 'notes', note_id, 'text'])
+        self.assertEqual(conflict['localValue'], 'phone note')
+        self.assertEqual(conflict['serverValue'], 'desktop note')
+        latest = self.put(document('restored'), restore=True)
+        replay = self.merge(batch).json
+        self.assertTrue(replay['duplicate'])
+        self.assertEqual(replay['generation'], latest['generation'])
+        self.assertEqual(replay['conflicts'], result['conflicts'])
 
     def test_restore_changes_generation_and_atomic_snapshot_rollback(self):
         original = self.put(document())

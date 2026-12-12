@@ -9,7 +9,7 @@ import {goalNotes, mountGoalNoteCalendar, noteDate} from './workbench-notes.js';
 import {ReflectionList, historyDayStatus, historyDayBody, mountReflection} from './workbench-history.js';
 import {StarRailCalendar, StarRailDatePicker, closeOnBackdrop, localDate as today} from './star-rail-calendar.js';
 import {defaultBudgetCents, defaultCategories, defaultColumns, expenseDateLabel, maxMoneyCents, money, monthTotal,
-    LedgerEntryForm, ledgerDate, ledgerForm, ledgerRecords, mountLedgerCalendar, readLedgerEntry, splitNames, toCents} from './workbench-planning.js';
+    guessLedgerCategory, LedgerEntryForm, ledgerDate, ledgerForm, ledgerRecords, mountLedgerCalendar, readLedgerEntry, splitNames, toCents} from './workbench-planning.js';
 
 import {createWorkbenchStorage, newId as uid} from './workbench-storage.js';
 import {LocalStorageError} from './workbench-storage-local.js';
@@ -87,15 +87,71 @@ function status(message) {
     const state = local ? 'local' : !navigator.onLine ? 'offline' : synced ? 'synced' : pending ? 'syncing' : 'offline';
     footerStatus(state, state === 'offline' && (dirty || saving) ? 1 : 0);
 }
-function cloudStatus({state, pending, held}) {
+function cloudStatus({state, pending, held, conflicts = 0}) {
     cloudState = state;
     footerStatus(state === 'auth' ? 'offline' : state, pending, state === 'auth');
+    $('#footer-status').toggleAttribute('data-sync-conflicts', conflicts > 0);
+    const entry = $('#cloud-conflicts');
+    entry.hidden = !conflicts;
+    entry.textContent = conflicts ? conflicts + ' 条冲突草稿' : '';
     $('#cloud-sync-now').hidden = false;
     $('#cloud-sync-now').textContent = state === 'auth' ? '重新绑定' : '立即同步';
     $('#cloud-held').hidden = !held && !pending;
     $('#cloud-held').title = held ? '有 ' + held + ' 份旧代际或冲突修改待处理' : '导出未上传修改';
 }
 if (cloud) {
+    let displayedConflicts = [];
+    const dialog = $('#conflict-dialog');
+    const message = text => { $('#conflict-message').textContent = text; };
+    const valueText = (value, exists) => !exists ? '（已删除或请求删除）' :
+        typeof value === 'string' ? value : JSON.stringify(value, null, 2);
+    async function showConflicts() {
+        displayedConflicts = await storage.listConflicts();
+        $('#conflict-list').innerHTML = displayedConflicts.map((entry, index) =>
+            `<article class="wb-conflict-draft">
+                <h3>${esc(entry.label)}</h3>
+                <p class="wb-muted">基线版本 ${esc(entry.baseRevision)} · ${esc(new Date(entry.occurredAt).toLocaleString())}</p>
+                <h4>你的本地内容</h4><pre class="wb-conflict-local">${esc(valueText(entry.localValue, entry.localExists))}</pre>
+                <button type="button" class="sr-button sr-button--secondary" data-copy-conflict="${index}">复制本地内容</button>
+                <h4>云端当前内容（冲突确认时）</h4><pre>${esc(valueText(entry.serverValue, entry.serverExists))}</pre>
+            </article>`).join('');
+        $('#conflict-clear').disabled = $('#conflict-export').disabled = !displayedConflicts.length;
+        message(displayedConflicts.length ? '' : '没有待处理的冲突草稿。');
+    }
+    $('#cloud-conflicts').addEventListener('click', async () => {
+        try {
+            await showConflicts();
+            dialog.showModal();
+        } catch (error) { notice('无法读取冲突草稿，请重试：' + error.message); }
+    });
+    $('#conflict-list').addEventListener('click', async event => {
+        const button = event.target.closest('[data-copy-conflict]');
+        if (!button) return;
+        const entry = displayedConflicts[Number(button.dataset.copyConflict)];
+        try {
+            await navigator.clipboard.writeText(valueText(entry.localValue, entry.localExists));
+            message('已复制本地内容。');
+        } catch {
+            const range = document.createRange();
+            range.selectNodeContents(button.previousElementSibling);
+            const selection = window.getSelection();
+            selection.removeAllRanges();
+            selection.addRange(range);
+            message('自动复制不可用，已选中本地内容，请手动复制。');
+        }
+    });
+    $('#conflict-export').addEventListener('click', () => {
+        writeBackup({format: 'navigator-workbench-conflicts', conflicts: displayedConflicts},
+            '领航手记-冲突草稿-' + today() + '.json');
+    });
+    $('#conflict-clear').addEventListener('click', async () => {
+        if (!confirm('确认这些冲突草稿已处理？清除后本设备将不再保留这些草稿。')) return;
+        try {
+            await storage.clearConflicts(displayedConflicts.map(entry => entry.id));
+            await showConflicts();
+            if (!displayedConflicts.length) dialog.close();
+        } catch (error) { message('清除失败，草稿仍保留，请重试：' + error.message); }
+    });
     const syncOrBind = () => {
         if (cloudState !== 'auth') return storage.syncNow();
         $('#device-dialog').close();
@@ -585,6 +641,10 @@ function render() {
             const field = nextForm.elements[name];
             if (name !== 'category' || [...field.options].some(option => option.value === value)) field.value = value;
         }
+        if (oldForm.elements.category.dataset.manual === 'true' &&
+            [...nextForm.elements.category.options].some(option => option.value === oldForm.elements.category.value)) {
+            nextForm.elements.category.dataset.manual = 'true';
+        }
         if (nextForm.dataset.defaultDate === oldForm.dataset.defaultDate) {
             nextForm.elements.date.value = oldForm.elements.date.value;
         }
@@ -644,6 +704,7 @@ function modal(title, fields, submit) {
     if (!dialog.open) dialog.showModal();
     else ($('#edit-fields input, #edit-fields textarea, #edit-fields button') || $('#edit-close')).focus();
     dialog.querySelectorAll(autosizeFields).forEach(fitTextarea);
+    fitDayDialog();
 }
 function textField(form, name, errorMessage) {
     const value = String(form.get(name)).trim();
@@ -702,6 +763,9 @@ async function appendLedgerEntry(target, fields, inline) {
         financeViews.set(id, {...ledgerView(target ?? ''), date: fields.date});
         if (inline) {
             inline.elements.content.value = inline.elements.amount.value = '';
+            const category = inline.elements.category;
+            delete category.dataset.manual;
+            category.value = category.dataset.defaultCategory;
             ledgerHint(inline, '');
         }
         status('已保存');
@@ -1422,6 +1486,10 @@ function setTodayTask(index, checked) {
 }
 document.addEventListener('change', event => {
     const field = event.target;
+    if (field.matches('.wb-ledger-fields select[name="category"]')) {
+        field.dataset.manual = 'true';
+        return;
+    }
     if (field.id === 'restore-file') return restoreFile(field);
     if (field.name === 'type' && $('#new-planning-fields') && field.closest('#edit-form')) {
         $('#new-planning-fields').innerHTML = planningFields(field.value);
@@ -1442,6 +1510,15 @@ document.addEventListener('change', event => {
         changed();
         refreshPressureRadar();
     }
+});
+document.addEventListener('input', event => {
+    const field = event.target;
+    if (!field.matches('.wb-ledger-fields [name="content"]')) return;
+    const category = field.closest('.wb-ledger-fields').querySelector('select[name="category"]');
+    if (!category || category.dataset.manual === 'true') return;
+    const names = [...category.options].map(option => option.value).filter(Boolean);
+    const suggested = guessLedgerCategory(field.value, names) || category.dataset.defaultCategory;
+    if (names.includes(suggested)) category.value = suggested;
 });
 document.addEventListener('submit', submitExpense);
 const historyDialog = $('#history-dialog');
@@ -1476,11 +1553,13 @@ $('#edit-form').addEventListener('keydown', event => {
 });
 function fitDayDialog() {
     const dialog = $('#edit-dialog');
-    if (!dialog.open || !$('.wb-day-fields')) return;
+    if (!dialog.open) return;
     const viewport = window.visualViewport;
-    const compact = viewport && viewport.height < window.innerHeight - 80;
-    dialog.classList.toggle('wb-day-keyboard', Boolean(compact));
-    if (compact) {
+    const keyboard = viewport && viewport.height < window.innerHeight - 80;
+    const compact = keyboard || (viewport?.height ?? window.innerHeight) <= 480;
+    dialog.classList.toggle('wb-edit-compact', Boolean(compact));
+    dialog.classList.toggle('wb-day-keyboard', Boolean(keyboard));
+    if (keyboard) {
         dialog.style.setProperty('--wb-keyboard-top', viewport.offsetTop + 'px');
         dialog.style.setProperty('--wb-keyboard-height', viewport.height + 'px');
     }
@@ -1496,7 +1575,7 @@ window.addEventListener('resize', () => {
 });
 $('#edit-dialog').addEventListener('close', () => {
     if (!$('#edit-dialog').open) {
-        $('#edit-dialog').classList.remove('wb-day-keyboard');
+        $('#edit-dialog').classList.remove('wb-day-keyboard', 'wb-edit-compact');
         if (historyDialog.open && historyEditDate) {
             const entry = $('#history-detail [data-action="edit-history"]');
             (entry || $('#history-recent')).focus({preventScroll: true});
