@@ -443,6 +443,8 @@
 
 @media (width < 640px) {
   :root[data-theme="star-rail"] .sr-layout .sr-banner.wb-hero {
+    --wb-banner-border: 1.5px solid transparent;
+    --wb-banner-shadow: 0 6px 16px -6px #57349847;
     background: linear-gradient(111deg,#201343,#392072 53%,#392269);
   }
   :root[data-theme="star-rail"] .sr-layout .sr-banner.wb-hero .wb-hero-orbits {
