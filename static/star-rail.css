@@ -603,3 +603,13 @@ sr-starlight { display: none }
   .sr-layout .sr-banner .sr-banner-actions { margin-top: 4px }
   .sr-layout .sr-banner .tt-preview button.sr-button { padding-inline: 9px; min-height: 30px }
 }
+@media (width < 640px) {
+  .wb-goal-stack--multi, .wb-goal-more, .wb-goal-cards { grid-template-columns: minmax(0, 1fr) }
+  .wb-goal-deck, .wb-goal-clip, .wb-goal-cards { min-width: 0 }
+}
+@media (width < 640px) {
+  .sr-layout .wb-goal-stack .sr-banner h2 {
+    display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical;
+    white-space: normal; overflow-wrap: anywhere;
+  }
+}

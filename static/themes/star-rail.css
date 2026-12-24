@@ -457,7 +457,7 @@
     width: min(220px, 62%); transform: translateX(-80%);
     mix-blend-mode: screen;
   }
-  :root[data-theme="star-rail"] .wb-goal-stack .sr-banner sr-starlight { left: calc(var(--goal-divider, 65%) - 22px) }
+  :root[data-theme="star-rail"] .wb-goal-stack:not(.wb-goal-stack--empty) .sr-banner sr-starlight { left: calc(var(--goal-divider, 65%) - 22px) }
   :root[data-theme="star-rail"] .sr-banner:not(:has(.wb-counter,.tt-date,.sr-banner-actions)) sr-starlight { left: 75% }
   :root[data-theme="star-rail"] .sr-banner .wb-hero-orbits path { display: block }
   sr-starlight canvas { display: block; width: 100%; height: 100% }
