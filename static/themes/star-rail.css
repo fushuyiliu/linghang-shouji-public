@@ -419,36 +419,6 @@
     width: 11px;
     margin-inline-start: 3px;
   }
-  :root[data-theme="star-rail"] :is(.wb-goal-stack:not(.wb-goal-stack--empty) .sr-banner:has(.wb-counter), .sr-banner:has(h1)) .wb-hero-comet::before {
-    top: 43%;
-    left: calc(var(--goal-divider) - 17px);
-    width: 108px;
-  }
-  :root[data-theme="star-rail"] :is(.wb-goal-stack:not(.wb-goal-stack--empty) .sr-banner:has(.wb-counter), .sr-banner:has(h1)) .wb-hero-comet {
-    mask-image: linear-gradient(to bottom, transparent, #000 8px, #000 calc(100% - 16px), transparent),
-      linear-gradient(to right, transparent calc(var(--goal-divider) - 52px),
-        #000 calc(var(--goal-divider) - 26px) calc(var(--goal-divider) - 5px), transparent var(--goal-divider));
-    mask-composite: intersect;
-    opacity: .9;
-  }
-  :root[data-theme="star-rail"] :is(.wb-goal-stack:not(.wb-goal-stack--empty) .sr-banner:has(.wb-counter), .sr-banner:has(h1)) {
-    background: linear-gradient(112deg, #332070, #493394 56%, #5943a2);
-  }
-  :root[data-theme="star-rail"] :is(.wb-goal-stack:not(.wb-goal-stack--empty) .sr-banner:has(.wb-counter), .sr-banner:has(h1)) .wb-hero-orbits {
-    background: url("./star-rail-section-orbits.svg") center / 100% 100% no-repeat;
-  }
-  :root[data-theme="star-rail"] :is(.wb-goal-stack:not(.wb-goal-stack--empty) .sr-banner:has(.wb-counter), .sr-banner:has(h1))::before {
-    position: absolute;
-    z-index: -1;
-    top: calc(43% - 27px);
-    left: calc(var(--goal-divider) - 191px);
-    width: 180px;
-    height: 86px;
-    background: url("./star-rail-goal-trail.svg") center / contain no-repeat;
-    mix-blend-mode: screen;
-    pointer-events: none;
-    content: "";
-  }
   :root[data-theme="star-rail"] .wb-goal-stack:not(.wb-goal-stack--empty) .sr-banner .wb-counter small {
     text-shadow: 0 1px 2px #1a0e4259;
   }
@@ -469,4 +439,39 @@
   :root[data-theme="star-rail"] :is(.wb-main, .wb-side, .wb-nav-bar, .wb-orbit-footer, .wb-top)::before,
   :root[data-theme="star-rail"] :is(.wb-main, .wb-top, .wb-side, .wb-side nav button.active, .wb-orbit-footer, .sr-card, .wb-exp-value)::after,
   :root[data-theme="star-rail"] :is(.wb-editorial-rail, .wb-hero-comet, .wb-hero-desktop-prism) { display: none; }
+}
+
+@media (width < 640px) {
+  :root[data-theme="star-rail"] .sr-layout .sr-banner.wb-hero {
+    background: linear-gradient(111deg,#201343,#392072 53%,#392269);
+  }
+  :root[data-theme="star-rail"] .sr-layout .sr-banner.wb-hero .wb-hero-orbits {
+    background: none;
+    opacity: .56;
+  }
+  :root[data-theme="star-rail"] .sr-layout .sr-banner.wb-hero .wb-hero-comet { display: none }
+  :root[data-theme="star-rail"] .sr-layout .sr-banner.wb-hero::before { content: none }
+  :root[data-theme="star-rail"] .sr-banner sr-starlight {
+    display: block; position: absolute; pointer-events: none; z-index: -1;
+    left: calc(var(--star-divider) - 23px); top: 0; height: 100%;
+    width: min(220px, 62%); transform: translateX(-80%);
+    mix-blend-mode: screen;
+  }
+  :root[data-theme="star-rail"] .wb-goal-stack .sr-banner sr-starlight { left: calc(var(--goal-divider, 65%) - 22px) }
+  :root[data-theme="star-rail"] .sr-banner:not(:has(.wb-counter,.tt-date,.sr-banner-actions)) sr-starlight { left: 75% }
+  :root[data-theme="star-rail"] .sr-banner .wb-hero-orbits path { display: block }
+  sr-starlight canvas { display: block; width: 100%; height: 100% }
+  .sr-layout .sr-banner .sr-banner-actions { position: relative }
+  .sr-layout .sr-banner .wb-hero-kicker { white-space: nowrap; overflow: hidden }
+}
+@media (forced-colors: active) {
+  :root[data-theme="star-rail"] .sr-banner sr-starlight { display: none }
+}
+@media (width < 640px) {
+  sr-starlight:empty { background: url("./star-rail-goal-trail.svg") center / contain no-repeat, url("./star-rail-section-orbits.svg") center / cover no-repeat }
+}
+@media (width < 360px) {
+  :root[data-theme="star-rail"] .sr-layout .wb-goal-stack:not(.wb-goal-stack--empty) .sr-banner:has(.wb-counter) { column-gap: 19px }
+  .sr-layout .wb-goal-stack .sr-banner h2 { font-size: 17px }
+  .sr-layout .wb-goal-stack .sr-banner .wb-hero-kicker { font-size: 10px }
 }

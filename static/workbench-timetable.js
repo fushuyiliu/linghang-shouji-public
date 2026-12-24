@@ -81,7 +81,7 @@ export function renderTimetable(block, calendar, view) {
     const week = schoolWeek(block.anchor, calendar);
     const currentParity = week > 0 && week % 2 === 0 ? 'even' : 'odd';
     const parity = view.preview || currentParity;
-    const weekText = week === null ? '周次待校准' : week < 1 ? '学期未开始' : `第 ${week} 周 · ${parityLabels[currentParity]}`;
+    const weekText = week === null ? '周次待校准' : week < 1 ? '学期未开始' : `第 <b>${week}</b> 周 · ${parityLabels[currentParity]}`;
     const cardTitle = view.preview ? parityLabels[parity] + '课表 · 预览'
         : week > 0 ? `第 ${week} 周课表 · ${parityLabels[parity]}` : parityLabels[parity] + '课表';
     const [year, month, date] = calendar.activeDate.split('-').map(Number);
@@ -89,7 +89,7 @@ export function renderTimetable(block, calendar, view) {
         StarRailButton(label, {pressed: parity === key, variant: 'ghost',
             data: {action: 'tt-preview', value: key === currentParity ? 'auto' : key}})), 'tt-preview');
     const aside = `<div class="tt-date">
-        <strong><time datetime="${calendar.activeDate}">${year}年${month}月${date}日</time><span>${weekdays[today]}</span></strong>
+        <strong><time datetime="${calendar.activeDate}"><span>${year}年</span>${month}月${date}日</time><span>${weekdays[today]}</span></strong>
         <div><span>${weekText}</span>${StarRailButton('校准周次', {data: {action: 'tt-anchor', id: block.id}})}</div>
         </div>`;
     const banner = StarRailBanner({title: block.name.trim() || '课表', titleAction: preview, aside});

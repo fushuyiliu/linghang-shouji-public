@@ -560,3 +560,46 @@ dialog.sr-dialog[aria-labelledby] {
   .sr-badge { border: 1px solid CanvasText }
   .wb-counter strong { text-shadow: none }
 }
+
+sr-starlight { display: none }
+@media (width < 640px) {
+  .sr-layout .sr-banner.wb-hero,
+  .sr-layout .wb-goal-stack .sr-banner.wb-hero {
+    box-sizing: border-box;
+    height: 118px;
+    min-height: 118px !important;
+    padding-block: 7px !important;
+    padding-inline: clamp(10px, 3.7vw, 16px);
+    gap: 6px;
+    --star-divider: min(58%, 100% - 136px);
+  }
+  .sr-layout .sr-banner :is(h1,h2,p) {
+    white-space: nowrap;
+    text-overflow: ellipsis;
+    overflow: hidden;
+    display: block;
+    margin-block: 2px;
+  }
+  .sr-layout .sr-banner .sr-banner-copy { min-width: 0 }
+  .sr-layout .sr-banner .sr-banner-title-row { flex-direction: column; align-items: start }
+  .sr-layout .sr-banner-title-row h1 { max-width: 100% }
+  .sr-layout .sr-banner.wb-hero:has(.tt-date),
+  .sr-layout .sr-banner.wb-hero:has(h1):has(.wb-counter) { padding-right: 8px }
+  .sr-layout .sr-banner.wb-hero :is(.tt-date,.wb-counter) {
+    box-sizing: border-box;
+    flex: 0 0 max(43%, 128px);
+    max-width: none;
+    padding-inline-start: 9px;
+  }
+  .sr-layout .sr-banner .tt-date > strong {
+    justify-content: start; font-size: 12px; gap: 5px; white-space: nowrap;
+  }
+  .sr-layout .sr-banner .tt-date > div { display: grid; justify-items: start; justify-content: start; gap: 4px }
+  .tt-date time span { display: none }
+  .tt-date b { font-size: 28px; line-height: 1.08; color: var(--wb-banner-highlight) }
+  .sr-layout .sr-banner .wb-counter small { font-size: 11px }
+  .sr-layout .sr-banner .wb-counter strong { font-size: 28px }
+  .sr-layout .sr-banner .wb-counter { line-height: 1.25 }
+  .sr-layout .sr-banner .sr-banner-actions { margin-top: 4px }
+  .sr-layout .sr-banner .tt-preview button.sr-button { padding-inline: 9px; min-height: 30px }
+}

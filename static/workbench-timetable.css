@@ -127,3 +127,6 @@
 @media (prefers-reduced-motion: reduce) {
   .tt-table [data-tt-day] > :is(.tt-course, button) { transition: none }
 }
+
+.tt-date b { font-weight: inherit }
+@media (width < 640px) { .tt-date b { font-weight: 800 } }

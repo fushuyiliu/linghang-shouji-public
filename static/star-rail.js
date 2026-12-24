@@ -1,5 +1,118 @@
 import {DesktopBannerArtwork} from './star-rail-banner-art.js';
 
+// Cache the soft brushes once. Only visible mobile banners animate.
+const brushes = new Map();
+function paintStar(ctx, phase) {
+    const pulse = (1 - Math.cos(2 * Math.PI * (phase - .09))) / 2;
+    ctx.clearRect(0, 0, 220, 124);
+    function glow(x, y, w, h, color, alpha) {
+        if (!brushes.has(color)) {
+            const tile = document.createElement('canvas');
+            tile.width = tile.height = 96;
+            const brush = tile.getContext('2d');
+            const gradient = brush.createRadialGradient(48, 48, 0, 48, 48, 48);
+            gradient.addColorStop(0, color);
+            gradient.addColorStop(.35, color + '72');
+            gradient.addColorStop(1, color + '00');
+            brush.fillStyle = gradient;
+            brush.fillRect(0, 0, 96, 96);
+            brushes.set(color, tile);
+        }
+        ctx.globalAlpha = Math.min(1, alpha);
+        ctx.drawImage(brushes.get(color), x - w, y - h, w * 2, h * 2);
+    }
+    const point = (s, bend) => [36 + 140*s, 124 - 8*s - 68*s**3 + bend*Math.sin(Math.PI*s)];
+    const layers = [[0,19,'#9962ff',.045], [-4,8,'#ff768c',.09], [4,7,'#4aafff',.13],
+        [-1,4,'#ffdbaa',.13], [0,2.5,'#ffebd2',.11]];
+    for (let j = 0; j < 48; j++) {
+        const s = j / 48;
+        const wave = Math.exp(-100 * (s - (phase * 1.8 - .16))**2);
+        for (const [bend, size, color, strength] of layers) {
+            glow(...point(s, bend), size, size, color, strength * s**1.8 * (1.45 + .79*pulse + 1.05*wave));
+        }
+    }
+    for (let k = -4; k <= 4; k++) {
+        ctx.beginPath();
+        for (let i = 0; i <= 80; i++) {
+            const s = i / 80;
+            ctx.lineTo(...point(s, k*1.65 + .85*Math.sin(s*7+k)));
+        }
+        const silk = ctx.createLinearGradient(45, 0, 176, 0);
+        silk.addColorStop(0, '#be72ff00');
+        silk.addColorStop(.52, k < 0 ? '#ff809965' : '#7aeaff50');
+        silk.addColorStop(1, '#fff7cf');
+        ctx.strokeStyle = silk;
+        ctx.lineWidth = k === 0 ? 1.15 : .42;
+        ctx.globalAlpha = (k === 0 ? .72 : .29) + .19*pulse;
+        ctx.stroke();
+    }
+    for (let i = 0; i < 28; i++) {
+        const s = (i*.618 + phase) % 1;
+        glow(...point(s, Math.sin(i*24)*13), 1.4, 1.4, '#ffedcd',
+            s * Math.sin(Math.PI*s)**2 * (.55 + .4*Math.sin(i*3 + phase*2*Math.PI)));
+    }
+    glow(176, 48, 34+9*pulse, 34+9*pulse, '#ffa96a', .15+.22*pulse);
+    glow(176, 48, 14+5*pulse, 14+5*pulse, '#ffe59c', .52+.4*pulse);
+    glow(176, 48, 32, 1.2, '#fff6d7', .36+.45*pulse);
+    glow(176, 48, 1, 31, '#fff6d7', .2+.45*pulse);
+    ctx.save();
+    ctx.translate(176, 48);
+    ctx.rotate(.13);
+    ctx.scale(.76+.27*pulse, .76+.27*pulse);
+    ctx.fillStyle = '#fff6d8';
+    ctx.globalAlpha = .95;
+    ctx.fill(new Path2D('M0 -21 Q1 -1 16 0 Q1 1 0 21 Q-1 1 -16 0 Q-1 -1 0 -21'));
+    ctx.restore();
+}
+
+if (typeof customElements !== 'undefined' && !customElements.get('sr-starlight')) {
+    customElements.define('sr-starlight', class extends HTMLElement {
+        connectedCallback() {
+            const motion = matchMedia('(prefers-reduced-motion: reduce)');
+            let frame, ctx, visible = false, last = -Infinity;
+            const tick = time => {
+                if (time - last >= 39) {
+                    paintStar(ctx, (time % 6000) / 6000);
+                    last = time;
+                }
+                frame = requestAnimationFrame(tick);
+            };
+            const update = () => {
+                cancelAnimationFrame(frame);
+                if (!visible || document.hidden || !this.isConnected || !this.offsetWidth) return;
+                if (!ctx) {
+                    const canvas = document.createElement('canvas');
+                    const scale = Math.min(3, Math.ceil(devicePixelRatio || 1));
+                    canvas.width = 220 * scale;
+                    canvas.height = 124 * scale;
+                    ctx = canvas.getContext('2d');
+                    if (!ctx) return;
+                    ctx.scale(scale, scale);
+                    ctx.globalCompositeOperation = 'lighter';
+                    this.replaceChildren(canvas);
+                }
+                if (motion.matches) paintStar(ctx, .4);
+                else frame = requestAnimationFrame(tick);
+            };
+            const observer = new IntersectionObserver(([entry]) => {
+                visible = entry.isIntersecting;
+                update();
+            });
+            observer.observe(this);
+            motion.addEventListener('change', update);
+            document.addEventListener('visibilitychange', update);
+            this.cleanup = () => {
+                observer.disconnect();
+                cancelAnimationFrame(frame);
+                motion.removeEventListener('change', update);
+                document.removeEventListener('visibilitychange', update);
+            };
+        }
+        disconnectedCallback() { this.cleanup?.(); }
+    });
+}
+
+
 export const esc = value => String(value ?? '').replace(/[&<>"']/g, char => ({
     '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;',
 })[char]);
@@ -89,6 +202,7 @@ export function StarRailBanner({title, kicker = '', description = '', aside = ''
           ${action ? `<div class="wb-actions sr-banner-actions">${action}</div>` : ''}
         </div>
         ${aside}
+        <sr-starlight aria-hidden="true"></sr-starlight>
         ${prism}
         <svg class="wb-hero-orbits" viewBox="0 0 680 160" preserveAspectRatio="xMidYMid slice" aria-hidden="true" focusable="false">
             <path d="M-110 161C101 186 282-65 527 22c92 33 162 116 255 134M-110 173C101 198 282-53 527 34c92 33 162 116 255 134M381 179C488 102 620 81 756 94"
