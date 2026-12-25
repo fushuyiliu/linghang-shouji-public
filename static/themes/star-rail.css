@@ -257,15 +257,38 @@
   .sr-sky[data-detail="minimal"] { opacity: .32 }
   .sr-sky .sr-spark { transform-box: fill-box; transform-origin: center; animation: sr-pulse 6s ease-in-out infinite }
   @keyframes sr-pulse { 0%,100% { opacity: .91; transform: scale(.84) } 50% { opacity: 1; transform: scale(1.04) } }
-  @media (prefers-reduced-motion: reduce) { .sr-sky .sr-spark { animation: none } }
+  .sr-sky .sr-stream {
+    fill: none; stroke: #fff9db; stroke-width: 2; stroke-linecap: round;
+    stroke-dasharray: 20 120; animation: sr-flow 6s linear infinite;
+  }
+  .sr-sky .sr-stream-soft { stroke-width: 7; stroke: #ffebcc; animation-delay: -.12s }
+  @keyframes sr-flow {
+    0% { stroke-dashoffset: 20; opacity: 0 }
+    12% { opacity: .55 }
+    41% { opacity: .98 }
+    53%,100% { stroke-dashoffset: -101; opacity: 0 }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .sr-sky .sr-spark { animation: none }
+    .sr-sky .sr-stream { display: none; animation: none }
+  }
   @media (forced-colors: active) { :root[data-theme="star-rail"] .sr-banner .sr-sky { display: none } }
   :root[data-theme="star-rail"] .sr-layout .sr-banner.wb-hero {
     align-items: center;
-    min-height: 116px;
-    padding: 16px clamp(20px, 3vw, 28px);
+    box-sizing: border-box;
+    height: 104px;
+    min-height: 104px;
+    padding: 4px clamp(20px, 3vw, 28px);
     gap: 16px;
   }
-  :root[data-theme="star-rail"] .sr-layout .sr-banner:has(.wb-counter) { min-height: 136px; }
+  :root[data-theme="star-rail"] .sr-banner :is(h1,h2,p,.wb-hero-kicker) {
+    min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis;
+  }
+  :root[data-theme="star-rail"] .sr-banner .sr-banner-text { min-width: 0 }
+  :root[data-theme="star-rail"] .sr-banner .sr-banner-title-row { flex-wrap: nowrap }
+  :root[data-theme="star-rail"] .sr-banner .tt-preview { flex-shrink: 0 }
+  :root[data-theme="star-rail"] .sr-banner .wb-hero-kicker,
+  :root[data-theme="star-rail"] .sr-banner p { line-height: 1.35 }
   :root[data-theme="star-rail"] .sr-banner .wb-counter { display: grid; gap: 4px; line-height: 1.3; }
   :root[data-theme="star-rail"] .sr-banner .wb-counter > div { line-height: 1.05; }
   :root[data-theme="star-rail"] .sr-banner .wb-counter strong { line-height: 1; }
@@ -275,9 +298,9 @@
   :root[data-theme="star-rail"] .sr-banner-copy:has(> .sr-banner-actions) {
     display: grid;
     align-items: center;
-    grid-template-columns: minmax(0, max-content) minmax(0, 1fr);
+    grid-template-columns: minmax(0, max-content) max-content;
     column-gap: 12px;
-    row-gap: 5px;
+    row-gap: 3px;
   }
   :root[data-theme="star-rail"] .sr-banner-copy:has(> .sr-banner-actions) .sr-banner-text { display: contents; }
   :root[data-theme="star-rail"] .sr-banner-copy:has(> .sr-banner-actions) :is(.wb-hero-kicker, p) {
@@ -478,7 +501,10 @@
   :root[data-theme="star-rail"] .wb-goal-deck::before,
   :root[data-theme="star-rail"] .wb-goal-deck::after { background: linear-gradient(110deg,#8163b5,#b89add); border-color: #8163b5 }
   .sr-layout .sr-banner .tt-date > div { margin-top: 2px; gap: 2px }
-  .sr-layout .sr-banner:has(.wb-counter) .sr-banner-text { line-height: 1.15 }
+  .sr-layout .sr-banner:has(.wb-counter) .sr-banner-text { line-height: 1.1 }
+  .sr-layout .sr-banner:has(.wb-counter) .sr-banner-text h1 { margin: 0; line-height: 1.1 }
+  .sr-layout .sr-banner:has(.wb-counter) .sr-banner-text :is(small,p) { line-height: 1.2 }
+  .sr-layout .sr-banner .tt-date { line-height: 1.2 }
   .sr-layout .sr-banner:has(.wb-counter) .sr-banner-actions { margin-top: 2px }
   .sr-layout .sr-banner:has(.wb-counter) .sr-banner-text p { margin-block: 1px }
   .sr-layout .sr-banner .wb-counter small { color: white }

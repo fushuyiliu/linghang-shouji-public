@@ -566,8 +566,8 @@ sr-starlight, .sr-facets { display: none }
   .sr-layout .sr-banner.wb-hero,
   .sr-layout .wb-goal-stack .sr-banner.wb-hero {
     box-sizing: border-box;
-    height: 100px;
-    min-height: 100px !important;
+    height: 92px;
+    min-height: 92px !important;
     padding-block: 3px !important;
     padding-inline: clamp(10px, 3.7vw, 16px);
     gap: 6px;

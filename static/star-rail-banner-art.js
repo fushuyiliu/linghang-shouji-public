@@ -79,6 +79,8 @@ export function DesktopBannerArtwork() {
           <path d="M10 134 Q119 116 254 51 Q118 120 10 134Z"/>
           <path d="M55 155 Q187 110 254 51 Q179 117 55 155Z"/>
         </g>
+        <path class="sr-stream sr-stream-soft" pathLength="100" d="M5 142 Q148 112 254 51" filter="url(#${id}blur)"/>
+        <path class="sr-stream" pathLength="100" d="M5 142 Q148 112 254 51"/>
         <g fill="#fff0d4" opacity=".8">
           <circle cx="118" cy="111" r="1.4"/><circle cx="157" cy="89" r="1"/>
           <circle cx="170" cy="99" r="1.6"/><circle cx="205" cy="71" r="1.2"/>
