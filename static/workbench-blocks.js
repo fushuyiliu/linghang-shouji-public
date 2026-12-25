@@ -124,7 +124,7 @@ export function renderBlock(block, calendar, view) {
     if (block.type === 'timetable') return renderTimetable(block, calendar, view);
     if (block.type === 'kanban' || block.type === 'finance') {
         const finance = block.type === 'finance';
-        return StarRailBanner({title: blockName(block), description: block.subtitle,
+        return StarRailBanner({title: blockName(block), description: block.subtitle, asideIsAction: true,
             aside: `<div class="wb-planning-banner-tools">${StarRailButton('编辑板块', {data: {action: 'manage', id: block.id}})}</div>`,
         }) + (finance ? financeCards(block, calendar.activeDate, view?.date) : kanbanCards(block));
     }

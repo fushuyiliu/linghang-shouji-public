@@ -469,10 +469,15 @@
     display: block; position: absolute; inset: 0; width: 100%; height: 100%; z-index: -2; pointer-events: none;
   }
   .sr-banner .sr-facets { mask-image: linear-gradient(90deg,transparent 6%,#000 43%,#000 78%,#0004) }
-  .sr-banner:has(.wb-counter,.tt-date) .sr-facets { opacity: .46; mask-image: linear-gradient(90deg,transparent 20%,black 46%,transparent 66%) }
   .sr-banner:has(.wb-planning-banner-tools) .sr-facets { mask-image: linear-gradient(90deg,transparent 28%,#000 48%,#000 74%,#0004) }
   .sr-layout .sr-banner .wb-planning-banner-tools { flex-shrink: 0 }
-  .sr-banner:has(.wb-counter,.tt-date) .sr-crystal { display: none }
+  .sr-banner[data-quiet] .sr-crystal { display: none }
+  .sr-layout .sr-banner:not(.sr-banner-details) .sr-banner-text > h1 {
+    display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical;
+    white-space: normal; overflow-wrap: anywhere;
+  }
+  .sr-banner sr-starlight.sr-star-muted { opacity: .12 }
+  .sr-banner[data-quiet] .sr-facets { opacity: .46; mask-image: linear-gradient(90deg,transparent 20%,black 52%,transparent 90%) }
   .sr-banner:not(:has(.wb-counter,.tt-date,.sr-banner-actions,.wb-planning-banner-tools)) .sr-crystal { transform: translateX(42px) }
   :root[data-theme="star-rail"] .wb-goal-deck::before,
   :root[data-theme="star-rail"] .wb-goal-deck::after { background: linear-gradient(110deg,#8163b5,#b89add); border-color: #8163b5 }

@@ -65,6 +65,38 @@ function paintStar(ctx, phase) {
     ctx.restore();
 }
 
+// Measure rendered copy, including custom block names, rather than guessing from character counts.
+function fitMobileArt(light) {
+    const banner = light.closest('.sr-banner');
+    if (!banner || !light.offsetWidth) return;
+    const text = banner.querySelector('.sr-banner-text');
+    const box = banner.getBoundingClientRect();
+    const buttons = [...banner.querySelectorAll('button, [role="button"], a[href], input, select')];
+    const range = document.createRange();
+    const words = document.createTreeWalker(text, NodeFilter.SHOW_TEXT);
+    let end = box.left;
+    while (words.nextNode()) {
+        if (!words.currentNode.textContent.trim()) continue;
+        range.selectNodeContents(words.currentNode);
+        end = Math.max(end, range.getBoundingClientRect().right);
+    }
+    const controls = buttons.map(b => b.getBoundingClientRect()).filter(r => r.width);
+    const right = Math.min(box.right, ...controls.map(r => r.left));
+    const gap = right - end;
+    const details = banner.classList.contains('sr-banner-details') || banner.querySelector('.sr-banner-title-row');
+    const busy = details || controls.length > 1 || text.children.length > 2 ||
+        end - box.left > box.width * .46 || gap < 98;
+    banner.toggleAttribute('data-quiet', !!busy);
+    // A bright star needs room on both sides. Leave just the orbits when the gap closes.
+    const crowded = !details && gap < 56;
+    light.classList.toggle('sr-star-muted', crowded);
+    if (busy && !details && !crowded) {
+        light.style.left = (end + gap * .55 - box.left - banner.clientLeft) + 'px';
+    } else {
+        light.style.removeProperty('left');
+    }
+}
+
 if (typeof customElements !== 'undefined' && !customElements.get('sr-starlight')) {
     customElements.define('sr-starlight', class extends HTMLElement {
         connectedCallback() {
@@ -99,12 +131,26 @@ if (typeof customElements !== 'undefined' && !customElements.get('sr-starlight')
                 visible = entry.isIntersecting;
                 update();
             });
+            const banner = this.closest('.sr-banner');
+            const fit = () => fitMobileArt(this);
+            const resize = new ResizeObserver(fit);
+            const changes = new MutationObserver(fit);
+            resize.observe(this);
+            for (const node of banner?.querySelectorAll('.sr-banner-text,.sr-banner-actions,.wb-planning-banner-tools') ?? []) {
+                resize.observe(node);
+                changes.observe(node, {childList: true, subtree: true, characterData: true});
+            }
+            document.fonts?.addEventListener('loadingdone', fit);
             update();
+            fit();
             observer.observe(this);
             motion.addEventListener('change', update);
             document.addEventListener('visibilitychange', update);
             this.cleanup = () => {
                 observer.disconnect();
+                resize.disconnect();
+                changes.disconnect();
+                document.fonts?.removeEventListener('loadingdone', fit);
                 cancelAnimationFrame(frame);
                 motion.removeEventListener('change', update);
                 document.removeEventListener('visibilitychange', update);
@@ -190,11 +236,11 @@ export function StarRailCard({
         </section>`;
 }
 
-export function StarRailBanner({title, kicker = '', description = '', aside = '', action = '', titleAction = '', subheading = false}) {
+export function StarRailBanner({title, kicker = '', description = '', aside = '', action = '', titleAction = '', subheading = false, asideIsAction = false}) {
     const {prism, comet} = DesktopBannerArtwork();
     const heading = subheading ? 'h2' : 'h1';
     const headingMarkup = `<${heading}${subheading ? '' : ` title="${esc(title)}"`}>${esc(title)}</${heading}>`;
-    return `<header class="wb-hero sr-banner${action && !aside ? ' sr-banner--side-actions' : ''}">
+    return `<header class="wb-hero sr-banner${aside && !asideIsAction ? ' sr-banner-details' : ''}${action && !aside ? ' sr-banner--side-actions' : ''}">
         <div class="sr-banner-copy">
           <div class="sr-banner-text">
           ${kicker ? `<small class="wb-hero-kicker">${star()}${esc(kicker)}</small>` : ''}
