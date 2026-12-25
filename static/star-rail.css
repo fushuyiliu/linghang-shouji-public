@@ -561,14 +561,14 @@ dialog.sr-dialog[aria-labelledby] {
   .wb-counter strong { text-shadow: none }
 }
 
-sr-starlight { display: none }
+sr-starlight, .sr-facets { display: none }
 @media (width < 640px) {
   .sr-layout .sr-banner.wb-hero,
   .sr-layout .wb-goal-stack .sr-banner.wb-hero {
     box-sizing: border-box;
-    height: 118px;
-    min-height: 118px !important;
-    padding-block: 7px !important;
+    height: 100px;
+    min-height: 100px !important;
+    padding-block: 3px !important;
     padding-inline: clamp(10px, 3.7vw, 16px);
     gap: 6px;
     --star-divider: min(58%, 100% - 136px);

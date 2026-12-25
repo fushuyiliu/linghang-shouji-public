@@ -69,7 +69,7 @@ if (typeof customElements !== 'undefined' && !customElements.get('sr-starlight')
     customElements.define('sr-starlight', class extends HTMLElement {
         connectedCallback() {
             const motion = matchMedia('(prefers-reduced-motion: reduce)');
-            let frame, ctx, visible = false, last = -Infinity;
+            let frame, ctx, visible = true, last = -Infinity;
             const tick = time => {
                 if (time - last >= 39) {
                     paintStar(ctx, (time % 6000) / 6000);
@@ -91,13 +91,15 @@ if (typeof customElements !== 'undefined' && !customElements.get('sr-starlight')
                     ctx.globalCompositeOperation = 'lighter';
                     this.replaceChildren(canvas);
                 }
+                // Render at the current phase before the first observer callback on every remount.
                 if (motion.matches) paintStar(ctx, .4);
-                else frame = requestAnimationFrame(tick);
+                else tick(performance.now());
             };
             const observer = new IntersectionObserver(([entry]) => {
                 visible = entry.isIntersecting;
                 update();
             });
+            update();
             observer.observe(this);
             motion.addEventListener('change', update);
             document.addEventListener('visibilitychange', update);
@@ -203,6 +205,20 @@ export function StarRailBanner({title, kicker = '', description = '', aside = ''
         </div>
         ${aside}
         <sr-starlight aria-hidden="true"></sr-starlight>
+        <svg class="sr-facets" aria-hidden="true" focusable="false" viewBox="0 0 360 100" preserveAspectRatio="none">
+          <g fill="none" stroke="#e4eaff" stroke-width=".65">
+            <ellipse cx="203" cy="56" rx="156" ry="31" transform="rotate(-13 203 56)" opacity=".36"/>
+            <path d="M5 112 Q158 -6 368 16 M89 110 Q224 100 337 -10" opacity=".3"/>
+          </g>
+          <g class="sr-crystal" stroke="#f8eeff" stroke-width=".65" stroke-linejoin="round">
+            <path d="M113 80 159 8 215 63Z" fill="#c0dfff" fill-opacity=".13" stroke-opacity=".46"/>
+            <path d="M159 8 170 68 113 80Z" fill="#99efff" fill-opacity=".12" stroke-opacity=".35"/>
+            <path d="M159 8 191 40 170 68Z" fill="#ffdcef" fill-opacity=".18" stroke="none"/>
+            <path d="M113 80 170 68 215 63 163 90Z" fill="#f6c4ff" fill-opacity=".1" stroke-opacity=".28"/>
+          </g>
+          <path fill="#ffebae" d="M122 26l1 3 3 1-3 1-1 3-1-3-3-1 3-1zM285 76l1 3 3 1-3 1-1 3-1-3-3-1 3-1z"/>
+          <g fill="white" opacity=".7"><circle cx="91" cy="72" r="1"/><circle cx="239" cy="22" r="1.25"/><circle cx="255" cy="68" r=".8"/><circle cx="203" cy="14" r=".9"/></g>
+        </svg>
         ${prism}
         <svg class="wb-hero-orbits" viewBox="0 0 680 160" preserveAspectRatio="xMidYMid slice" aria-hidden="true" focusable="false">
             <path d="M-110 161C101 186 282-65 527 22c92 33 162 116 255 134M-110 173C101 198 282-53 527 34c92 33 162 116 255 134M381 179C488 102 620 81 756 94"

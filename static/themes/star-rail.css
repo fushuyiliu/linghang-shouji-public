@@ -445,33 +445,52 @@
   :root[data-theme="star-rail"] .sr-layout .sr-banner.wb-hero {
     --wb-banner-border: 1.5px solid transparent;
     --wb-banner-shadow: 0 6px 16px -6px #57349847;
-    background: linear-gradient(111deg,#201343,#392072 53%,#392269);
+    background: radial-gradient(ellipse at 56% 112%, #ef9eca88, transparent 58%), linear-gradient(112deg,#533794,#7957bd 53%,#5457ab);
   }
   :root[data-theme="star-rail"] .sr-layout .sr-banner.wb-hero .wb-hero-orbits {
     background: none;
-    opacity: .56;
+    opacity: .42;
   }
   :root[data-theme="star-rail"] .sr-layout .sr-banner.wb-hero .wb-hero-comet { display: none }
   :root[data-theme="star-rail"] .sr-layout .sr-banner.wb-hero::before { content: none }
   :root[data-theme="star-rail"] .sr-banner sr-starlight {
     display: block; position: absolute; pointer-events: none; z-index: -1;
-    left: calc(var(--star-divider) - 23px); top: 0; height: 100%;
-    width: min(220px, 62%); transform: translateX(-80%);
+    left: calc(var(--star-divider) - 23px); top: 2%; height: 100%;
+    width: min(188px, 58%); transform: translateX(-80%);
     mix-blend-mode: screen;
   }
   :root[data-theme="star-rail"] .wb-goal-stack:not(.wb-goal-stack--empty) .sr-banner sr-starlight { left: calc(var(--goal-divider, 65%) - 22px) }
-  :root[data-theme="star-rail"] .sr-banner:not(:has(.wb-counter,.tt-date,.sr-banner-actions)) sr-starlight { left: 75% }
+  :root[data-theme="star-rail"] .sr-banner:not(:has(.wb-counter,.tt-date,.sr-banner-actions,.wb-planning-banner-tools)) sr-starlight { left: 74% }
+  :root[data-theme="star-rail"] .sr-banner:has(.wb-planning-banner-tools,.sr-banner-actions):not(:has(.wb-counter)) sr-starlight {
+    left: min(59%, 100% - 121px);
+  }
+  :root[data-theme="star-rail"] .sr-banner--side-actions .sr-banner-actions { flex-direction: column; align-items: end }
+  :root[data-theme="star-rail"] .sr-banner .sr-facets {
+    display: block; position: absolute; inset: 0; width: 100%; height: 100%; z-index: -2; pointer-events: none;
+  }
+  .sr-banner .sr-facets { mask-image: linear-gradient(90deg,transparent 6%,#000 43%,#000 78%,#0004) }
+  .sr-banner:has(.wb-counter,.tt-date) .sr-facets { opacity: .46; mask-image: linear-gradient(90deg,transparent 20%,black 46%,transparent 66%) }
+  .sr-banner:has(.wb-planning-banner-tools) .sr-facets { mask-image: linear-gradient(90deg,transparent 28%,#000 48%,#000 74%,#0004) }
+  .sr-layout .sr-banner .wb-planning-banner-tools { flex-shrink: 0 }
+  .sr-banner:has(.wb-counter,.tt-date) .sr-crystal { display: none }
+  .sr-banner:not(:has(.wb-counter,.tt-date,.sr-banner-actions,.wb-planning-banner-tools)) .sr-crystal { transform: translateX(42px) }
+  :root[data-theme="star-rail"] .wb-goal-deck::before,
+  :root[data-theme="star-rail"] .wb-goal-deck::after { background: linear-gradient(110deg,#8163b5,#b89add); border-color: #8163b5 }
+  .sr-layout .sr-banner .tt-date > div { margin-top: 2px; gap: 2px }
+  .sr-layout .sr-banner:has(.wb-counter) .sr-banner-text { line-height: 1.15 }
+  .sr-layout .sr-banner:has(.wb-counter) .sr-banner-actions { margin-top: 2px }
+  .sr-layout .sr-banner:has(.wb-counter) .sr-banner-text p { margin-block: 1px }
+  .sr-layout .sr-banner .wb-counter small { color: white }
+  .sr-layout .sr-banner .sr-banner-text { text-shadow: 0 1px 3px #29115b55 }
   :root[data-theme="star-rail"] .sr-banner .wb-hero-orbits path { display: block }
   sr-starlight canvas { display: block; width: 100%; height: 100% }
   .sr-layout .sr-banner .sr-banner-actions { position: relative }
   .sr-layout .sr-banner .wb-hero-kicker { white-space: nowrap; overflow: hidden }
 }
 @media (forced-colors: active) {
-  :root[data-theme="star-rail"] .sr-banner sr-starlight { display: none }
+  :root[data-theme="star-rail"] .sr-banner :is(sr-starlight,.sr-facets) { display: none }
 }
-@media (width < 640px) {
-  sr-starlight:empty { background: url("./star-rail-goal-trail.svg") center / contain no-repeat, url("./star-rail-section-orbits.svg") center / cover no-repeat }
-}
+
 @media (width < 360px) {
   :root[data-theme="star-rail"] .sr-layout .wb-goal-stack:not(.wb-goal-stack--empty) .sr-banner:has(.wb-counter) { column-gap: 19px }
   .sr-layout .wb-goal-stack .sr-banner h2 { font-size: 17px }
