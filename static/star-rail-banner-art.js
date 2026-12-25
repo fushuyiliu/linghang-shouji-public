@@ -1,167 +1,93 @@
-const meteorGradients = [
-    ['halo', -373, 96, [[0, '#c4b5fd', 0], [.28, '#bbacff', .15], [.61, '#dfbeff', .28], [1, '#ffdca1', .30]]],
-    ['wake', -349, 98, [[0, '#8aa5ed', 0], [.29, '#a1ceff', .29], [.52, '#bdf2ed', .69], [.75, '#e5f4df', .69], [1, '#fff0bd', .48]]],
-    ['wake-core', -333, 93, [[0, '#a0c7ff', 0], [.34, '#b7e4ff', .36], [.59, '#e1ffef', .75], [.85, '#fff4cc', .70], [1, '#fff4c0', .76]]],
-    ['body', -370, 91, [[0, '#c4b5fd', 0], [.26, '#d8c5fe', .24], [.54, '#ffdda1', .70], [.77, '#ffeaa8', .94], [1, '#fff6d5', .97]]],
-    ['core', -351, 87, [[0, '#e4d3ff', 0], [.36, '#ffecc1', .35], [.60, '#fff1ba', .90], [.84, '#fff9dc', 1], [1, '#fffdf2', 1]]],
-    ['gold-edge', -391, 104, [[0, '#d4bcff', 0], [.32, '#e9c4e6', .18], [.56, '#ffe0a5', .61], [.82, '#ffefb5', .94], [1, '#fff2bb', .84]]],
-    ['silk', -330, 70, [[0, '#c3caff', 0], [.3, '#d1d8ff', .19], [.63, '#e9e9ff', .59], [.84, '#fff7cf', .75], [1, '#fff8de', .67]]],
-];
+let serial = 0;
 
-function meteorGradient(uid, [layer, x, y, stops]) {
-    return `<linearGradient id="${uid}-${layer}" gradientUnits="userSpaceOnUse" x1="${x}" y1="${y}" x2="0" y2="0">
-        ${stops.map(([offset, color, opacity]) => `<stop offset="${offset}" stop-color="${color}" stop-opacity="${opacity}"/>`).join('')}
-    </linearGradient>`;
+// Keep the map inside the widest uninterrupted span between actual text and controls.
+export function fitDesktopArt(banner) {
+    const sky = banner.querySelector('.sr-sky');
+    if (!sky || !sky.offsetHeight) return;
+    const origin = banner.getBoundingClientRect().left + banner.clientLeft;
+    const width = banner.clientWidth;
+    const spans = [];
+    const range = document.createRange();
+    const walker = document.createTreeWalker(banner, NodeFilter.SHOW_TEXT);
+    while (walker.nextNode()) {
+        const word = walker.currentNode;
+        if (!word.textContent.trim() || word.parentElement.closest('[aria-hidden="true"],button,.tt-date,.wb-counter')) continue;
+        range.selectNodeContents(word);
+        spans.push(...range.getClientRects());
+    }
+    for (const node of banner.querySelectorAll('button,input,select,[role="button"],.tt-date,.wb-counter,.tt-switch')) {
+        spans.push(...node.getClientRects());
+    }
+    let start = 20, left = 0, gap = 0;
+    for (const rect of [...spans.sort((a,b) => a.left-b.left), {left:origin+width-20,right:origin+width}]) {
+        const space = rect.left - origin - start;
+        if (space > gap) { left = start; gap = space; }
+        start = Math.max(start, rect.right - origin);
+    }
+    sky.style.left = (left + 12) + 'px';
+    sky.style.width = Math.max(0, gap - 24) + 'px';
+    sky.dataset.detail = gap < 140 ? 'minimal' : gap < 370 ? 'comet' :
+        gap < 570 || gap < width * .68 ? 'orbit' : 'atlas';
 }
 
-const prismArc = 'M136 185C245 219 290 100 389 84S514 28 606-39';
-const prismGlowStrokes = [
-    [65, .03], [61, .035], [57, .04], [53, .045], [49, .05], [45, .055],
-    [41, .06], [37, .065], [33, .07], [29, .08], [25, .09], [21, .10],
-];
-
-let nextBanner = 0;
-
 export function DesktopBannerArtwork() {
-    const uid = `sr-banner-${++nextBanner}`;
-    return {
-        prism: `<svg class="wb-hero-desktop-prism" aria-hidden="true" focusable="false" viewBox="0 25 960 120" preserveAspectRatio="none">
-  <defs>
-    <linearGradient id="${uid}-ribbon" x1="0" y1="1" x2="1" y2="0">
-      <stop stop-color="#f472b6" stop-opacity="0"/><stop offset=".34" stop-color="#f472b6"/>
-      <stop offset=".59" stop-color="#fde047"/><stop offset=".74" stop-color="#fff2b3"/>
-      <stop offset=".85" stop-color="#67e8f9"/><stop offset=".96" stop-color="#38bdf8"/><stop offset="1" stop-color="#bae6fd" stop-opacity=".38"/>
-    </linearGradient>
-    <linearGradient id="${uid}-glass-edge" x2=".8" y2="1">
-      <stop stop-color="#67e8f9" stop-opacity=".65"/>
-      <stop offset=".49" stop-color="#fff" stop-opacity=".55"/>
-      <stop offset="1" stop-color="#c4b5fd" stop-opacity=".45"/>
-    </linearGradient>
-    <linearGradient id="${uid}-cyan-edge">
-      <stop stop-color="#38bdf8" stop-opacity="0"/>
-      <stop offset=".47" stop-color="#38bdf8" stop-opacity=".55"/>
-      <stop offset=".82" stop-color="#67e8f9" stop-opacity=".92"/>
-      <stop offset="1" stop-color="#bae6fd" stop-opacity=".1"/>
-    </linearGradient>
-    <linearGradient id="${uid}-fade">
-      <stop stop-color="#fff" stop-opacity="0"/><stop offset=".22" stop-color="#fff"/>
-      <stop offset=".79" stop-color="#fff"/><stop offset="1" stop-color="#fff" stop-opacity="0"/>
-    </linearGradient>
-    <mask id="${uid}-edges" maskUnits="userSpaceOnUse" x="0" y="0" width="960" height="170">
-      <rect width="960" height="170" fill="url(#${uid}-fade)"/>
-    </mask>
-  </defs>
-  <g mask="url(#${uid}-edges)">
-    <g fill="none" stroke-linecap="round">
-      ${prismGlowStrokes.map(([width, opacity]) =>
-          `<path d="${prismArc}" stroke="url(#${uid}-ribbon)" stroke-width="${width}" opacity="${opacity}"/>`).join('')}
-      <path d="M130 192C244 207 303 98 397 87S507 29 611-39 M184 170C259 169 305 103 393 86S517 19 584-26" stroke="url(#${uid}-ribbon)" stroke-width="11" opacity=".74"/>
-      <path d="M185 185C288 179 329 111 413 94S531 29 603-32" stroke="url(#${uid}-cyan-edge)" stroke-width="8"/>
-      <path d="M205 187C298 173 339 110 419 97S533 35 608-29" stroke="url(#${uid}-cyan-edge)" stroke-width="2"/>
-      <g transform="rotate(-6 523 91)">
-        <rect x="439" y="19" width="179" height="145" rx="13" fill="#bae6fd" fill-opacity=".08" stroke="url(#${uid}-glass-edge)" stroke-width="1.2" vector-effect="non-scaling-stroke"/>
-        <rect x="447" y="26" width="163" height="130" rx="10" stroke="#fff" stroke-opacity=".20"/>
-      </g>
-      <path d="M102 168C246 103 340 36 470 26S699 38 704 67 630 136 515 140 437 81 540 54 786 56 899 135
-               M147 184C279 116 383 50 484 35S670 44 683 70 617 127 524 130
-               M223 189C364 111 488 39 635 23S810 62 893 113" stroke="#ffebbc" stroke-opacity=".44" stroke-width="1"/>
-      <path d="m338 135 59-32 64 9 68-31m81 54 48-22 53-34 80 27" stroke="#f7ecff" stroke-opacity=".22"/>
-    </g>
-    <g fill="#fff1c4">
-      <circle cx="397" cy="103" r="2.9"/><circle cx="461" cy="112" r="2"/><circle cx="529" cy="81" r="2.6"/>
-      <circle cx="610" cy="135" r="2.2"/><circle cx="658" cy="113" r="2.7"/><circle cx="791" cy="106" r="2"/>
-      <circle cx="337" cy="135" r="1.9"/>
-    </g>
-    <g opacity=".86" fill="#efe0ff">
-      <path d="M341 35h5v5h-5zm10 0h5v5h-5zm-5 5h5v5h-5zm-5 5h5v5h-5zm10 0h5v5h-5z"/>
-      <path d="M561 67h6v6h-6zm12 0h6v6h-6zm-6 6h6v6h-6zm-6 6h6v6h-6zm12 0h6v6h-6z"/>
-      <path d="M690 131h4v4h-4zm8 0h4v4h-4zm-4 4h4v4h-4zm-4 4h4v4h-4zm8 0h4v4h-4z"/>
-      <path fill="#bae6fd" d="M412 51h5v5h-5zM515 146h7v7h-7zM756 40h5v5h-5z"/>
-      <path fill="#fde68a" d="M299 67h5v5h-5zM618 41h4v4h-4zM669 28h6v6h-6zM825 130h4v4h-4z"/>
-    </g>
-  </g>
-</svg>`,
-        comet: `<span class="wb-hero-desktop-tail"><svg class="wb-hero-desktop-comet" viewBox="0 0 220 112" shape-rendering="geometricPrecision"
-    aria-hidden="true" focusable="false">
-  <defs>
-    ${meteorGradients.map(gradient => meteorGradient(uid, gradient)).join('')}
-    <radialGradient id="${uid}-wake-light" gradientUnits="userSpaceOnUse" cx="0" cy="0" r="1"
-        gradientTransform="translate(-145 20) rotate(-13) scale(144 19)">
-      <stop stop-color="#ffce7d" stop-opacity=".28"/>
-      <stop offset=".46" stop-color="#ffdb91" stop-opacity=".14"/>
-      <stop offset="1" stop-color="#ffdb91" stop-opacity="0"/>
-    </radialGradient>
-  </defs>
-  <g class="star-rail-meteor-tail" transform="translate(175 43) scale(.66)">
-    <rect x="-300" y="-42" width="330" height="115" fill="url(#${uid}-wake-light)"/>
-    <path d="M-384 118C-272 44-121-3 0 0C-103 17-224 77-273 132Z" fill="url(#${uid}-halo)"/>
-    <path d="M-356 128C-252 64-146 25 0 1C-113 33-212 88-268 135Z" fill="url(#${uid}-wake)"/>
-    <path d="M-345 126C-249 70-129 20-2 2C-125 26-228 81-327 129Z" fill="url(#${uid}-wake-core)"/>
-    <path d="M-376 114C-265 48-130 4 0 0C-120 20-246 66-346 123Z" fill="url(#${uid}-body)"/>
-    <path d="M-352 114C-250 56-130 7 0 0C-115 16-242 67-339 118Z" fill="url(#${uid}-core)"/>
-    <g fill="none" stroke="url(#${uid}-silk)" stroke-linecap="round">
-      <path d="M-391 104C-283 37-138-6 0 0" stroke="url(#${uid}-gold-edge)" stroke-width="2.9"/>
-      <path d="M-383 102C-276 41-136 1 0 0" stroke-width="1.25" opacity=".73"/>
-      <path d="M-372 126C-256 60-123 15 0 1" stroke-width="1.35" opacity=".78"/>
-      <path d="M-310 139C-216 78-112 24-8 4" stroke-width="1.15" opacity=".55"/>
-    </g>
-    <g fill="#fff4ce">
-      <circle cx="-41" cy="-9" r="1.4" opacity=".81"/>
-      <circle cx="-65" cy="19" r="1.45" opacity=".9"/>
-      <circle cx="-81" cy="-6" r="1.9" opacity=".89"/>
-      <circle cx="-104" cy="27" r="1.2" opacity=".83"/>
-      <circle cx="-122" cy="7" r="1.8" opacity=".76"/>
-      <circle cx="-155" cy="18" r="1.85" opacity=".88"/>
-      <circle cx="-175" cy="52" r="1.4" opacity=".81"/>
-      <circle cx="-194" cy="8" r="2.35" opacity=".83"/>
-      <circle cx="-214" cy="45" r="1.9" opacity=".84"/>
-      <circle cx="-235" cy="62" r="2.2" opacity=".73"/>
-      <circle cx="-245" cy="37" r="1.15" opacity=".70"/>
-      <circle cx="-274" cy="68" r="1.75" opacity=".75"/>
-      <circle cx="-288" cy="48" r="1.9" opacity=".88"/>
-      <circle cx="-314" cy="62" r="1.1" opacity=".60"/>
-      <circle cx="-332" cy="65" r="2.25" opacity=".85"/>
-      <circle cx="-267" cy="25" r="2.75" opacity=".89"/>
-    </g>
-  </g>
-</svg></span>
-<svg class="wb-hero-desktop-comet" viewBox="0 0 220 112" shape-rendering="geometricPrecision"
-    aria-hidden="true" focusable="false">
-  <defs>
-    <radialGradient id="${uid}-outer">
-      <stop stop-color="#fff4ce" stop-opacity=".65"/>
-      <stop offset=".28" stop-color="#fef08a" stop-opacity=".33"/>
-      <stop offset=".62" stop-color="#f59e0b" stop-opacity=".16"/>
-      <stop offset="1" stop-color="#f59e0b" stop-opacity="0"/>
-    </radialGradient>
-    <radialGradient id="${uid}-inner">
-      <stop stop-color="#fff" stop-opacity=".7"/>
-      <stop offset=".35" stop-color="#fef08a" stop-opacity=".32"/>
-      <stop offset="1" stop-color="#facc15" stop-opacity="0"/>
-    </radialGradient>
-    <radialGradient id="${uid}-needle">
-      <stop stop-color="#fff"/>
-      <stop offset=".35" stop-color="#fef08a" stop-opacity=".96"/>
-      <stop offset=".8" stop-color="#facc15" stop-opacity=".8"/>
-      <stop offset="1" stop-color="#f59e0b" stop-opacity=".2"/>
-    </radialGradient>
-    <radialGradient id="${uid}-filament" gradientUnits="userSpaceOnUse" cx="0" cy="0" r="29">
-      <stop stop-color="#fff" stop-opacity=".94"/>
-      <stop offset="1" stop-color="#fff" stop-opacity="0"/>
-    </radialGradient>
-  </defs>
-  <g transform="translate(175 43)">
-    <circle r="34" fill="url(#${uid}-outer)"/>
-    <circle r="15" fill="url(#${uid}-inner)"/>
-    <g transform="rotate(8)">
-      <path d="M0-12Q.7-.7 12 0Q.7.7 0 12Q-.7.7-12 0Q-.7-.7 0-12Z"
-            transform="rotate(45)" fill="url(#${uid}-needle)" opacity=".7"/>
-      <path d="M0-33C.85-5 1.65-1.65 31 0C1.65 1.65 .85 5 0 33C-.85 5-1.65 1.65-31 0C-1.65-1.65-.85-5 0-33Z"
-            fill="url(#${uid}-needle)"/>
-      <path d="M0-29V29M-27 0H27" fill="none" stroke="url(#${uid}-filament)" stroke-width=".9" stroke-linecap="round"/>
-      <circle r="2.65" fill="#fff"/>
-    </g>
-  </g>
-</svg>`,
-    };
+    const id = 'sky-' + ++serial;
+    const dust = Array.from({length: 54}, (_, i) =>
+        `<circle cx="${(i*277+56)%900}" cy="${(i*i*11+23*i+29)%140}" r="${i%8 ? .75 : 1.45}" opacity="${.25+(i%5)*.13}"/>`).join('');
+    return `<span class="sr-sky" aria-hidden="true">
+      <svg class="sr-map" viewBox="0 0 900 140" preserveAspectRatio="none">
+        <g stroke="#e5ddff" stroke-width=".85" fill="none">
+          <path d="M-35 151 Q307 -95 956 54 M-50 175 Q318 -90 935 62 M20 169 Q586 172 892 -19" opacity=".38"/>
+          <ellipse cx="498" cy="72" rx="307" ry="53" transform="rotate(-9 498 72)" opacity=".42"/>
+          <path d="M202 131 Q435 173 825 10" stroke-dasharray="1 6" opacity=".75"/>
+          <path d="M305 32 Q542 -44 840 90" opacity=".22"/>
+        </g>
+        <g fill="#fff8e5">${dust}</g>
+        <g class="sr-constellation" opacity=".74">
+          <path d="M22 70L94 42 140 74 198 54 258 86 300 72 M140 74L156 108 212 119" fill="none" stroke="#ffe9db" stroke-opacity=".54" stroke-width="1"/>
+          <g fill="#fff3c9">${[[22,70],[94,42],[140,74],[198,54],[258,86],[300,72],[156,108],[212,119]].map(([x,y],i)=>`<circle cx="${x}" cy="${y}" r="${i%3===1?3:1.8}"/>`).join('')}</g>
+          <circle cx="94" cy="42" r="7" fill="none" stroke="#ffe4b4" opacity=".55"/>
+        </g>
+      </svg>
+      <svg class="sr-planet" viewBox="0 0 192 136">
+        <defs>
+          <radialGradient id="${id}p" cx=".24" cy=".16" r=".91">
+            <stop stop-color="#fff2d7"/><stop offset=".32" stop-color="#f2c1e6"/><stop offset=".68" stop-color="#af94ec"/><stop offset="1" stop-color="#6957bd"/>
+          </radialGradient>
+        </defs>
+        <g transform="rotate(-21 96 68)">
+          <circle cx="96" cy="68" r="54" stroke="#ece7ff" stroke-dasharray="1 6" opacity=".55" fill="none"/>
+          <ellipse cx="96" cy="68" rx="87" ry="14" fill="none" stroke="#eae3ff" stroke-opacity=".6"/>
+          <circle cx="96" cy="68" r="34" fill="url(#${id}p)" stroke="#ffe5ee" stroke-opacity=".8"/>
+          <path d="M64 56 Q97 64 129 61 M62 64 Q95 71 130 68 M69 88 Q99 93 124 87" stroke="white" stroke-opacity=".22" fill="none"/>
+          <path d="M9 68 A87 14 0 0 0 183 68" fill="none" stroke="#ffefd4" stroke-width="2"/>
+          <path d="M18 68 A78 10 0 0 0 174 68" fill="none" stroke="white" opacity=".62"/>
+          <circle cx="148" cy="34" r="4" fill="#fff3c6"/>
+        </g>
+      </svg>
+      <svg class="sr-meteor" viewBox="0 0 310 136">
+        <defs>
+          <linearGradient id="${id}t"><stop stop-color="#ffd5ef" stop-opacity="0"/><stop offset=".65" stop-color="#fff0ff" stop-opacity=".6"/><stop offset="1" stop-color="#ffefbd"/></linearGradient>
+          <filter id="${id}blur" x="-30%" y="-50%" width="160%" height="200%">
+            <feGaussianBlur stdDeviation="4"/>
+          </filter>
+          <radialGradient id="${id}g"><stop stop-color="#fffce6"/><stop offset=".26" stop-color="#ffdcaf" stop-opacity=".6"/><stop offset="1" stop-color="#f9c1ec" stop-opacity="0"/></radialGradient>
+        </defs>
+        <g fill="url(#${id}t)">
+          <path d="M0 145 Q157 113 254 51 Q173 123 0 167Z" opacity=".56" filter="url(#${id}blur)"/>
+          <path d="M5 142 Q148 112 254 51 Q168 110 5 146Z"/>
+          <path d="M10 134 Q119 116 254 51 Q118 120 10 134Z"/>
+          <path d="M55 155 Q187 110 254 51 Q179 117 55 155Z"/>
+        </g>
+        <g fill="#fff0d4" opacity=".8">
+          <circle cx="118" cy="111" r="1.4"/><circle cx="157" cy="89" r="1"/>
+          <circle cx="170" cy="99" r="1.6"/><circle cx="205" cy="71" r="1.2"/>
+        </g>
+        <g class="sr-spark">
+          <circle cx="254" cy="51" r="46" fill="url(#${id}g)"/>
+          <path d="M256 16 Q255 50 284 51 Q254 52 252 86 Q253 52 224 51 Q253 50 256 16" fill="#fff9df"/>
+          <circle cx="254" cy="51" r="6" fill="white"/>
+        </g>
+      </svg>
+    </span>`;
 }

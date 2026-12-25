@@ -232,37 +232,33 @@
     pointer-events: none;
     background: url("./star-rail-chart.svg") center top / min(100%, 1250px) auto no-repeat;
   }
-  :root[data-theme="star-rail"] .wb-hero-desktop-prism {
-    display: block;
-    position: absolute;
-    inset: 0;
-    width: 100%;
-    height: 100%;
-    z-index: -1;
-    pointer-events: none;
+  :root[data-theme="star-rail"] .sr-layout .sr-banner.wb-hero {
+    --wb-banner-border: 1.5px solid transparent;
+    --wb-banner-shadow: 0 6px 16px -6px #57349847;
+    background: radial-gradient(ellipse at 56% 112%, #ef9eca88, transparent 58%), linear-gradient(112deg,#533794,#7957bd 53%,#5457ab);
   }
-  :root[data-theme="star-rail"] .wb-hero-orbits {
-    background: linear-gradient(90deg, #201344e8, #2013448c 26%, transparent 42% 74%, #291448b8 93%);
+  :root[data-theme="star-rail"] .wb-goal-deck::before,
+  :root[data-theme="star-rail"] .wb-goal-deck::after { background: linear-gradient(110deg,#8163b5,#b89add); border-color: #8163b5 }
+  :root[data-theme="star-rail"] .sr-banner :is(.wb-hero-orbits,.wb-hero-comet) { display: none }
+  :root[data-theme="star-rail"] .sr-banner .sr-sky {
+    position: absolute; display: block; top: 0; height: 100%; width: 0; z-index: -1;
+    pointer-events: none; overflow: hidden;
+    mask-image: linear-gradient(to right, transparent, black 8%, black 92%, transparent);
   }
-  :root[data-theme="star-rail"] .wb-hero-comet { mask-image: none; }
-  :root[data-theme="star-rail"] .wb-hero-comet::before { content: none; }
-  :root[data-theme="star-rail"] .wb-hero-desktop-tail {
-    position: absolute;
-    inset: 0;
-  }
-  :root[data-theme="star-rail"] .sr-banner:not(:has(.wb-counter)) .wb-hero-desktop-tail {
-    mask-image: linear-gradient(to bottom, #000 82%, transparent);
-  }
-  :root[data-theme="star-rail"] .wb-hero-desktop-comet {
-    display: block;
-    position: absolute;
-    top: 47%;
-    left: 73%;
-    width: min(330px, 59%);
-    aspect-ratio: 220 / 112;
-    transform: translate(-79.55%, -38.39%);
-    overflow: visible;
-  }
+  .sr-sky svg { position: absolute; height: 100%; top: 0 }
+  .sr-sky .sr-map { inset: 0; width: 100% }
+  .sr-sky .sr-planet { width: min(32%, 182px); left: 47%; transform: translateX(-50%) }
+  .sr-sky .sr-meteor { width: min(55%, 328px); right: 6% }
+  .sr-sky:not([data-detail="atlas"]) .sr-constellation,
+  .sr-sky:is([data-detail="comet"],[data-detail="minimal"]) .sr-planet,
+  .sr-sky[data-detail="minimal"] .sr-meteor { display: none }
+  .sr-sky[data-detail="orbit"] .sr-planet { left: 33% }
+  .sr-sky[data-detail="comet"] .sr-meteor { width: 89% }
+  .sr-sky[data-detail="minimal"] { opacity: .32 }
+  .sr-sky .sr-spark { transform-box: fill-box; transform-origin: center; animation: sr-pulse 6s ease-in-out infinite }
+  @keyframes sr-pulse { 0%,100% { opacity: .91; transform: scale(.84) } 50% { opacity: 1; transform: scale(1.04) } }
+  @media (prefers-reduced-motion: reduce) { .sr-sky .sr-spark { animation: none } }
+  @media (forced-colors: active) { :root[data-theme="star-rail"] .sr-banner .sr-sky { display: none } }
   :root[data-theme="star-rail"] .sr-layout .sr-banner.wb-hero {
     align-items: center;
     min-height: 116px;

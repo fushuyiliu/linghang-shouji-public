@@ -1,4 +1,4 @@
-import {DesktopBannerArtwork} from './star-rail-banner-art.js';
+import {DesktopBannerArtwork, fitDesktopArt} from './star-rail-banner-art.js';
 
 // Cache the soft brushes once. Only visible mobile banners animate.
 const brushes = new Map();
@@ -132,14 +132,20 @@ if (typeof customElements !== 'undefined' && !customElements.get('sr-starlight')
                 update();
             });
             const banner = this.closest('.sr-banner');
-            const fit = () => fitMobileArt(this);
+            const fit = () => {
+                if (!banner) return;
+                if (this.offsetWidth) fitMobileArt(this);
+                else fitDesktopArt(banner);
+            };
             const resize = new ResizeObserver(fit);
             const changes = new MutationObserver(fit);
             resize.observe(this);
-            for (const node of banner?.querySelectorAll('.sr-banner-text,.sr-banner-actions,.wb-planning-banner-tools') ?? []) {
+            if (banner) resize.observe(banner);
+            for (const node of banner?.querySelectorAll('.sr-banner-text,.sr-banner-actions,.wb-planning-banner-tools,.wb-counter,.tt-date') ?? []) {
                 resize.observe(node);
                 changes.observe(node, {childList: true, subtree: true, characterData: true});
             }
+            window.addEventListener('resize', fit);
             document.fonts?.addEventListener('loadingdone', fit);
             update();
             fit();
@@ -150,6 +156,7 @@ if (typeof customElements !== 'undefined' && !customElements.get('sr-starlight')
                 observer.disconnect();
                 resize.disconnect();
                 changes.disconnect();
+                window.removeEventListener('resize', fit);
                 document.fonts?.removeEventListener('loadingdone', fit);
                 cancelAnimationFrame(frame);
                 motion.removeEventListener('change', update);
@@ -237,7 +244,6 @@ export function StarRailCard({
 }
 
 export function StarRailBanner({title, kicker = '', description = '', aside = '', action = '', titleAction = '', subheading = false, asideIsAction = false}) {
-    const {prism, comet} = DesktopBannerArtwork();
     const heading = subheading ? 'h2' : 'h1';
     const headingMarkup = `<${heading}${subheading ? '' : ` title="${esc(title)}"`}>${esc(title)}</${heading}>`;
     return `<header class="wb-hero sr-banner${aside && !asideIsAction ? ' sr-banner-details' : ''}${action && !aside ? ' sr-banner--side-actions' : ''}">
@@ -265,12 +271,12 @@ export function StarRailBanner({title, kicker = '', description = '', aside = ''
           <path fill="#ffebae" d="M122 26l1 3 3 1-3 1-1 3-1-3-3-1 3-1zM285 76l1 3 3 1-3 1-1 3-1-3-3-1 3-1z"/>
           <g fill="white" opacity=".7"><circle cx="91" cy="72" r="1"/><circle cx="239" cy="22" r="1.25"/><circle cx="255" cy="68" r=".8"/><circle cx="203" cy="14" r=".9"/></g>
         </svg>
-        ${prism}
+        ${DesktopBannerArtwork()}
         <svg class="wb-hero-orbits" viewBox="0 0 680 160" preserveAspectRatio="xMidYMid slice" aria-hidden="true" focusable="false">
             <path d="M-110 161C101 186 282-65 527 22c92 33 162 116 255 134M-110 173C101 198 282-53 527 34c92 33 162 116 255 134M381 179C488 102 620 81 756 94"
                 fill="none" stroke="white" stroke-opacity=".18" stroke-width=".8" vector-effect="non-scaling-stroke"/>
         </svg>
-        <span class="wb-hero-comet" aria-hidden="true">${comet}</span>
+        <span class="wb-hero-comet" aria-hidden="true"></span>
         <span class="wb-hero-pixels" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span>
         <svg class="wb-watermark" viewBox="0 0 520 96" preserveAspectRatio="xMidYMax slice" aria-hidden="true" focusable="false">
             <path d="M0 78H520 M16 76h83l42-25h86l35 25h104l49-30h94 M0 90H520 M22 65h67l45-28h99l38 26h85l52-32h111"
