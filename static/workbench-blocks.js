@@ -130,7 +130,6 @@ export function renderBlock(block, calendar, view) {
     }
     const isGoal = block.type === 'goal';
     const banner = StarRailBanner({
-        kicker: block.type === 'schedule' ? '时间规划' : blockTypes[block.type],
         title: blockName(block),
         description: isGoal ? block.title?.trim() || '目标待填写' : '',
         aside: isGoal ? goalCountdown(block.date, calendar.activeDate, calendar.diff) : '',

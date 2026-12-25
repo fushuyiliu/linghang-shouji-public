@@ -522,7 +522,7 @@ function admin() {
             <input id="restore-file" type="file" accept="application/json,.json" hidden>
             <p class="wb-muted">恢复会用备份替换其中包含的记录。清空新版数据会保留历史数据。</p>`,
     });
-    return StarRailBanner({title: '后台管理', kicker: '工作台设置'})
+    return StarRailBanner({title: '后台管理'})
         + `<div class="wb-stack wb-section-grid">${main}${backup}</div>`;
 }
 
@@ -910,7 +910,7 @@ function showLevelDetails() {
 
 function manage(b) {
     const banner = StarRailBanner({
-        title: '填写 · ' + blockName(b), kicker: '后台管理',
+        title: '填写 · ' + blockName(b),
         action: StarRailButton('返回后台', {data: {action: 'back-admin'}})
             + StarRailButton('查看板块', {data: {action: 'view-block', id: b.id}}),
     });
