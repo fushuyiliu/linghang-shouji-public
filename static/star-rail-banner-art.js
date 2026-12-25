@@ -28,6 +28,12 @@ export function fitDesktopArt(banner) {
     sky.style.width = Math.max(0, gap - 24) + 'px';
     sky.dataset.detail = gap < 140 ? 'minimal' : gap < 370 ? 'comet' :
         gap < 570 || gap < width * .68 ? 'orbit' : 'atlas';
+    // Map the shared canvas into the free span without stretching it across the entire banner.
+    const free = Math.max(0, gap - 24);
+    const size = sky.dataset.detail === 'minimal' ? 0 :
+        Math.min(302, free * (sky.dataset.detail === 'comet' ? .89 : .55));
+    banner.style.setProperty('--meteor-x', (left + 12 + free * .94 - size) + 'px');
+    banner.style.setProperty('--meteor-width', size + 'px');
 }
 
 export function DesktopBannerArtwork() {
@@ -63,32 +69,6 @@ export function DesktopBannerArtwork() {
           <path d="M9 68 A87 14 0 0 0 183 68" fill="none" stroke="#ffefd4" stroke-width="2"/>
           <path d="M18 68 A78 10 0 0 0 174 68" fill="none" stroke="white" opacity=".62"/>
           <circle cx="148" cy="34" r="4" fill="#fff3c6"/>
-        </g>
-      </svg>
-      <svg class="sr-meteor" viewBox="0 0 310 136">
-        <defs>
-          <linearGradient id="${id}t"><stop stop-color="#ffd5ef" stop-opacity="0"/><stop offset=".65" stop-color="#fff0ff" stop-opacity=".6"/><stop offset="1" stop-color="#ffefbd"/></linearGradient>
-          <filter id="${id}blur" x="-30%" y="-50%" width="160%" height="200%">
-            <feGaussianBlur stdDeviation="4"/>
-          </filter>
-          <radialGradient id="${id}g"><stop stop-color="#fffce6"/><stop offset=".26" stop-color="#ffdcaf" stop-opacity=".6"/><stop offset="1" stop-color="#f9c1ec" stop-opacity="0"/></radialGradient>
-        </defs>
-        <g fill="url(#${id}t)">
-          <path d="M0 145 Q157 113 254 51 Q173 123 0 167Z" opacity=".56" filter="url(#${id}blur)"/>
-          <path d="M5 142 Q148 112 254 51 Q168 110 5 146Z"/>
-          <path d="M10 134 Q119 116 254 51 Q118 120 10 134Z"/>
-          <path d="M55 155 Q187 110 254 51 Q179 117 55 155Z"/>
-        </g>
-        <path class="sr-stream sr-stream-soft" pathLength="100" d="M5 142 Q148 112 254 51" filter="url(#${id}blur)"/>
-        <path class="sr-stream" pathLength="100" d="M5 142 Q148 112 254 51"/>
-        <g fill="#fff0d4" opacity=".8">
-          <circle cx="118" cy="111" r="1.4"/><circle cx="157" cy="89" r="1"/>
-          <circle cx="170" cy="99" r="1.6"/><circle cx="205" cy="71" r="1.2"/>
-        </g>
-        <g class="sr-spark">
-          <circle cx="254" cy="51" r="46" fill="url(#${id}g)"/>
-          <path d="M256 16 Q255 50 284 51 Q254 52 252 86 Q253 52 224 51 Q253 50 256 16" fill="#fff9df"/>
-          <circle cx="254" cy="51" r="6" fill="white"/>
         </g>
       </svg>
     </span>`;

@@ -1,8 +1,8 @@
 import {DesktopBannerArtwork, fitDesktopArt} from './star-rail-banner-art.js';
 
-// Cache the soft brushes once. Only visible mobile banners animate.
+// Cache the soft brushes once. Only visible banners animate.
 const brushes = new Map();
-function paintStar(ctx, phase) {
+function paintStar(ctx, phase, wide = false, aspect = 1) {
     const pulse = (1 - Math.cos(2 * Math.PI * (phase - .09))) / 2;
     ctx.clearRect(0, 0, 220, 124);
     function glow(x, y, w, h, color, alpha) {
@@ -21,12 +21,16 @@ function paintStar(ctx, phase) {
         ctx.globalAlpha = Math.min(1, alpha);
         ctx.drawImage(brushes.get(color), x - w, y - h, w * 2, h * 2);
     }
-    const point = (s, bend) => [36 + 140*s, 124 - 8*s - 68*s**3 + bend*Math.sin(Math.PI*s)];
+    const point = (s, bend) => wide
+        ? [8 + 168*s, 124 - 25*s - 51*s*s + bend*Math.sin(Math.PI*s)]
+        : [36 + 140*s, 124 - 8*s - 68*s**3 + bend*Math.sin(Math.PI*s)];
     const layers = [[0,19,'#9962ff',.045], [-4,8,'#ff768c',.09], [4,7,'#4aafff',.13],
         [-1,4,'#ffdbaa',.13], [0,2.5,'#ffebd2',.11]];
     for (let j = 0; j < 48; j++) {
         const s = j / 48;
-        const wave = Math.exp(-100 * (s - (phase * 1.8 - .16))**2);
+        const wave = wide
+            ? .5 + .5 * Math.cos(2*Math.PI*(s*1.6 - phase*2))
+            : Math.exp(-100 * (s - (phase * 1.8 - .16))**2);
         for (const [bend, size, color, strength] of layers) {
             glow(...point(s, bend), size, size, color, strength * s**1.8 * (1.45 + .79*pulse + 1.05*wave));
         }
@@ -35,7 +39,8 @@ function paintStar(ctx, phase) {
         ctx.beginPath();
         for (let i = 0; i <= 80; i++) {
             const s = i / 80;
-            ctx.lineTo(...point(s, k*1.65 + .85*Math.sin(s*7+k)));
+            const drift = wide ? 1.1*Math.sin(s*8 + k - phase*2*Math.PI) : 0;
+            ctx.lineTo(...point(s, k*1.65 + .85*Math.sin(s*7+k) + drift));
         }
         const silk = ctx.createLinearGradient(45, 0, 176, 0);
         silk.addColorStop(0, '#be72ff00');
@@ -51,6 +56,11 @@ function paintStar(ctx, phase) {
         glow(...point(s, Math.sin(i*24)*13), 1.4, 1.4, '#ffedcd',
             s * Math.sin(Math.PI*s)**2 * (.55 + .4*Math.sin(i*3 + phase*2*Math.PI)));
     }
+    // Compensate for the desktop tail's wider drawing area around the star only.
+    ctx.save();
+    ctx.translate(176, 48);
+    ctx.scale(aspect, 1);
+    ctx.translate(-176, -48);
     glow(176, 48, 34+9*pulse, 34+9*pulse, '#ffa96a', .15+.22*pulse);
     glow(176, 48, 14+5*pulse, 14+5*pulse, '#ffe59c', .52+.4*pulse);
     glow(176, 48, 32, 1.2, '#fff6d7', .36+.45*pulse);
@@ -62,6 +72,7 @@ function paintStar(ctx, phase) {
     ctx.fillStyle = '#fff6d8';
     ctx.globalAlpha = .95;
     ctx.fill(new Path2D('M0 -21 Q1 -1 16 0 Q1 1 0 21 Q-1 1 -16 0 Q-1 -1 0 -21'));
+    ctx.restore();
     ctx.restore();
 }
 
@@ -101,10 +112,12 @@ if (typeof customElements !== 'undefined' && !customElements.get('sr-starlight')
     customElements.define('sr-starlight', class extends HTMLElement {
         connectedCallback() {
             const motion = matchMedia('(prefers-reduced-motion: reduce)');
-            let frame, ctx, visible = true, last = -Infinity;
+            const desktop = matchMedia('(width >= 640px)');
+            let frame, ctx, visible = true, last = -Infinity, aspect = 1;
+            const draw = phase => paintStar(ctx, phase, desktop.matches, aspect);
             const tick = time => {
                 if (time - last >= 39) {
-                    paintStar(ctx, (time % 6000) / 6000);
+                    draw((time % 6000) / 6000);
                     last = time;
                 }
                 frame = requestAnimationFrame(tick);
@@ -114,7 +127,7 @@ if (typeof customElements !== 'undefined' && !customElements.get('sr-starlight')
                 if (!visible || document.hidden || !this.isConnected || !this.offsetWidth) return;
                 if (!ctx) {
                     const canvas = document.createElement('canvas');
-                    const scale = Math.min(3, Math.ceil(devicePixelRatio || 1));
+                    const scale = Math.min(3, Math.max(2, Math.ceil(devicePixelRatio || 1)));
                     canvas.width = 220 * scale;
                     canvas.height = 124 * scale;
                     ctx = canvas.getContext('2d');
@@ -124,7 +137,7 @@ if (typeof customElements !== 'undefined' && !customElements.get('sr-starlight')
                     this.replaceChildren(canvas);
                 }
                 // Render at the current phase before the first observer callback on every remount.
-                if (motion.matches) paintStar(ctx, .4);
+                if (motion.matches) draw(.4);
                 else tick(performance.now());
             };
             const observer = new IntersectionObserver(([entry]) => {
@@ -134,8 +147,14 @@ if (typeof customElements !== 'undefined' && !customElements.get('sr-starlight')
             const banner = this.closest('.sr-banner');
             const fit = () => {
                 if (!banner) return;
-                if (this.offsetWidth) fitMobileArt(this);
-                else fitDesktopArt(banner);
+                if (desktop.matches) {
+                    this.style.removeProperty('left');
+                    fitDesktopArt(banner);
+                } else fitMobileArt(this);
+                aspect = desktop.matches && this.offsetWidth
+                    ? (220 * this.offsetHeight) / (124 * this.offsetWidth) : 1;
+                last = -Infinity;
+                update();
             };
             const resize = new ResizeObserver(fit);
             const changes = new MutationObserver(fit);
@@ -147,7 +166,6 @@ if (typeof customElements !== 'undefined' && !customElements.get('sr-starlight')
             }
             window.addEventListener('resize', fit);
             document.fonts?.addEventListener('loadingdone', fit);
-            update();
             fit();
             observer.observe(this);
             motion.addEventListener('change', update);
