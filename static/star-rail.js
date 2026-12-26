@@ -1,3 +1,4 @@
+import {mountPreset} from './preset-banner.js';
 import {DesktopBannerArtwork, fitDesktopArt} from './star-rail-banner-art.js';
 
 // Cache the soft brushes once. Only visible banners animate.
@@ -111,6 +112,7 @@ function fitMobileArt(light) {
 if (typeof customElements !== 'undefined' && !customElements.get('sr-starlight')) {
     customElements.define('sr-starlight', class extends HTMLElement {
         connectedCallback() {
+            if (mountPreset(this)) return;
             const motion = matchMedia('(prefers-reduced-motion: reduce)');
             const desktop = matchMedia('(width >= 640px)');
             let frame, ctx, visible = true, last = -Infinity, aspect = 1;

@@ -153,3 +153,93 @@ html[data-theme] #welcome.b-login .login-card {
   }
   .sr-layout .wb-side nav { border-color: var(--wb-sidebar-line); }
 }
+
+/* Shared layout for the four optional themes. */
+:root[data-theme="cream-forest"] .sr-banner {
+  --scene: linear-gradient(110deg,#10372c,#285844 65%,#163b32);
+  --title: #fdf4d9;
+  --edge: #d6bd81;
+  --button: #173d32;
+  --wb-banner-highlight: #ffe29d;
+}
+:root[data-theme="clean-saas"] .sr-banner {
+  --scene: linear-gradient(110deg,#f7fbff,#d9eaff 65%,#eef7ff);
+  --grid: #478ddd16;
+  --title: #143366;
+  --edge: #a7c6ff;
+  --button-ink: #195de3;
+}
+:root[data-theme="pink-journal"] .sr-banner {
+  --scene: linear-gradient(116deg,#fff4e9,#ffcdda 64%,#ffe4eb);
+  --grid: #d556711a;
+  --title: #762e4a;
+  --edge: #eaa3b7;
+}
+:root[data-theme="dark-dashboard"] .sr-banner {
+  --scene: radial-gradient(ellipse at 65% 40%,#423223,#1c1f27 60%,#171a22);
+  --grid: #facb6010;
+  --title: #fff4dc;
+  --edge: #9f8146;
+  --button: #29251f;
+}
+.sr-layout .sr-banner.wb-hero {
+  --wb-banner-ink: var(--title);
+  --wb-banner-muted: var(--title);
+  --wb-banner-divider: var(--edge);
+  box-sizing: border-box;
+  align-items: center;
+  background: linear-gradient(var(--grid,transparent) 1px,transparent 1px) 0 0/18px 18px,
+    linear-gradient(90deg,var(--grid,transparent) 1px,transparent 1px) 0 0/18px 18px,var(--scene);
+  color: var(--title);
+}
+.sr-layout .sr-banner :is(.wb-hero-orbits,.wb-hero-pixels) { display: none }
+.sr-layout .sr-banner sr-starlight {
+  display: block;
+  position: absolute;
+  z-index: -1;
+  top: 50%;
+  transform: translate(-50%,-50%);
+  aspect-ratio: 480 / 194;
+  pointer-events: none;
+  mask-image: linear-gradient(90deg,transparent 12%,black 34%,black 69%,transparent 89%);
+}
+.sr-layout .sr-banner .sr-button:not([aria-pressed=true]) {
+  background: var(--button,#ffffffde);
+  border: 1px solid var(--edge);
+  color: var(--button-ink,var(--title));
+}
+.sr-layout .sr-banner .sr-button:hover { filter: brightness(.93) }
+.sr-layout .sr-banner .sr-button:focus-visible { outline: 2px solid var(--title) }
+.sr-layout .sr-banner .sr-banner-actions { margin: 0; flex: none; gap: 4px }
+.sr-layout .sr-banner .wb-planning-banner-tools { flex: none }
+.sr-layout .sr-banner .sr-banner-text { min-width: 0 }
+.sr-layout .sr-banner :is(h1,h2,p,small) { margin-block: 1px; line-height: 1.16 }
+.sr-layout .sr-banner :is(.wb-counter,.tt-date) { line-height: 1.16 }
+.sr-layout .sr-banner .wb-counter strong { color: var(--wb-banner-highlight) }
+.sr-layout .sr-banner .tt-date > div { margin-top: 2px }
+.sr-layout .sr-banner .wb-hero-kicker { overflow: hidden; white-space: nowrap }
+@media (width >= 640px) {
+  .sr-layout .sr-banner.wb-hero, .sr-layout .wb-goal-stack .sr-banner.wb-hero {
+    height: 104px;
+    min-height: 104px;
+    padding: 4px clamp(14px,2vw,28px);
+    gap: 12px;
+  }
+  .sr-layout .sr-banner--side-actions .sr-banner-copy { display: flex; align-items: center; justify-content: space-between; gap: 8px }
+  .sr-layout .sr-banner :is(h1,h2,p) { overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
+  .sr-layout .sr-banner :is(h1,h2) { font-size: clamp(20px,2vw,26px) }
+  .sr-layout .sr-banner:has(.wb-counter) .sr-button { min-height: 28px; padding-block: 3px }
+}
+@media (width < 640px) {
+  .sr-layout .sr-banner sr-starlight { mask-image: linear-gradient(90deg,transparent 21%,black 35%,black 66%,transparent 78%) }
+  .sr-layout .sr-banner--side-actions .sr-banner-actions { flex-direction: column; align-items: end }
+  .sr-layout .sr-banner .tt-date > div { gap: 2px }
+}
+@media (forced-colors: active) {
+  .sr-layout .sr-banner sr-starlight { display: none }
+}
+@media (width < 640px) {
+  :root[data-theme] .sr-layout .sr-banner .wb-counter small { font-size: 11px; line-height: 1.15 }
+  .sr-layout .sr-banner .wb-counter-date time { display: inline-block }
+  .sr-layout .sr-banner .wb-counter strong { line-height: 1.06 }
+}
