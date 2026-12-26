@@ -37,6 +37,7 @@ try {
         } else {
             await toast.locator('[data-release=open]').click();
             assert.equal(await dialog.locator('li').count(),3);
+            assert.equal(await dialog.locator('section[data-kind="fixed"] b').innerText(), '✅ 问题修复');
             assert.ok(!(await dialog.innerText()).includes(current.title));
             if (mode === 'apply') {
                 await dialog.locator('[data-release=apply]').click();

@@ -5,7 +5,7 @@ const here = new URL('./workbench-release.js', import.meta.url);
 const official = new URL('https://fushuyiliu.github.io/linghang-shouji-public/static/workbench-release.js');
 const compare = (a,b) => a.version.localeCompare(b.version,'en',{numeric:true});
 const groups = {added:'新增功能', improved:'体验优化', fixed:'问题修复'};
-const icons = {added:'✨', improved:'🛠️', fixed:'🐛'};
+const icons = {added:'✨', improved:'🛠️', fixed:'✅'};
 const celebrate = '<span aria-hidden="true">🎉</span>';
 const key = 'navigator.updates.' + location.pathname + '.';
 function read(name) { try { return localStorage.getItem(key + name); } catch { return null; } }
@@ -81,7 +81,7 @@ export function updateCenter({nativeAndroid, local, busy}) {
         dialog.innerHTML = `<div class="release-top"><strong>${celebrate} 更新中心</strong>${button('close','关闭')}</div>
             <header><small>最新版本 · v${latest.version}　${esc(latest.date)}</small>
             <h2 id="wb-release-title">${esc(latest.title)}</h2>${newer() ? '<span>当前版本 v' + current.version + '</span>' : ''}</header>
-            ${Object.entries(groups).map(([k,title]) => latest[k].length ? `<section><b><span aria-hidden="true">${icons[k]}</span> ${title}</b><ul>${latest[k].map(t=>'<li>'+esc(t)+'</li>').join('')}</ul></section>` : '').join('')}
+            ${Object.entries(groups).map(([k,title]) => latest[k].length ? `<section data-kind="${k}"><b><span aria-hidden="true">${icons[k]}</span> ${title}</b><ul>${latest[k].map(t=>'<li>'+esc(t)+'</li>').join('')}</ul></section>` : '').join('')}
             <p role="status">${esc(hint)}</p><div class="wb-actions">${action}${button('check','检查更新')}</div>
             <textarea hidden readonly aria-label="AI 更新指令"></textarea>`;
         dialog.querySelector('[data-release="check"]').disabled = checking;
