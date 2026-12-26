@@ -58,6 +58,19 @@ try {
             await page.reload();
             await page.waitForSelector('#workspace');
             assert.equal(await toast.isVisible(),false);
+            for (const width of [320,360,390,412,1440]) {
+                await page.setViewportSize({width,height:800});
+                const sizes = await page.evaluate(()=>{
+                    const devices=document.querySelector('#devices');
+                    devices.textContent='绑定设备';
+                    return ['#wb-update-bell','#devices'].map(sel=>{
+                        const btn=document.querySelector(sel);
+                        const {width,height,x,y}=btn.getBoundingClientRect();
+                        return [width,height,btn.contains(document.elementFromPoint(x+width/2,y-4)),x+width<=innerWidth];
+                    });
+                });
+                assert.deepEqual(sizes,[[68,32,true,true],[68,32,true,true]]);
+            }
             await page.click('#wb-update-bell');
             await dialog.getByText(current.title).waitFor();
         } else {

@@ -226,10 +226,22 @@ html[data-theme=dark] .workspace {
     #wb-updates header { margin: 8px 0; padding: 12px 16px; }
 }
 
-#wb-update-bell { position:relative; display:inline-flex; align-items:center; gap:4px; padding:6px 10px; min-height:36px; white-space:nowrap; }
+/* Keep the compact visual pills aligned while retaining a 44px touch target. */
+.wb-top :is(#wb-update-bell, #devices:not([data-lan-state])) {
+    position:relative; display:inline-flex; align-items:center; justify-content:center;
+    box-sizing:border-box; flex:none; width:68px; min-width:68px; height:32px; min-height:32px;
+    padding:0; gap:3px; border-radius:999px; font-size:13px; line-height:1.2;
+    white-space:nowrap; overflow:visible;
+}
+.wb-top :is(#wb-update-bell, #devices:not([data-lan-state]))::before {
+    content:""; position:absolute; inset:-6px 0;
+}
 [data-update-ready] #wb-update-bell::after { content:""; position:absolute; top:1px; right:1px; width:9px; height:9px; background:#dc315d; border:2px solid white; border-radius:50%; }
 .wb-top .wb-workspace-name { min-width:0; overflow:hidden; text-overflow:ellipsis; }
 .wb-top > div { flex-shrink:0; }
-@media(max-width:360px) { #wb-update-bell span:last-child { display:none; } }
+@media(max-width:420px) {
+    .wb-top:has(#devices[data-lan-state]) #wb-update-bell { width:36px; min-width:36px; }
+    .wb-top:has(#devices[data-lan-state]) #wb-update-bell span:last-child { display:none; }
+}
 #wb-release-notice[hidden] { display:none; }
 #wb-release-notice { max-height:70dvh; overflow:auto; }

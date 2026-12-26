@@ -1,8 +1,8 @@
-# 领航手记 2.9.3
+# 领航手记 2.9.4
 
 每天选三件最重要的事，给长期目标记进度，再用日历回看哪几天最忙。课表、习惯、看板和账本都能按需添加。
 
-[直接试用浏览器本机版](https://fushuyiliu.github.io/linghang-shouji-public/) · 公开版源码当前版本为 **2.9.3**。
+[直接试用浏览器本机版](https://fushuyiliu.github.io/linghang-shouji-public/) · 公开版源码当前版本为 **2.9.4**。
 
 > [!IMPORTANT]
 > **AI Agent 强制入口｜把这句话复制给 WorkBuddy、Cursor 或 Claude Code**
