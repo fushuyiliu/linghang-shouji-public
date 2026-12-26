@@ -207,8 +207,8 @@ html[data-theme=dark] .workspace {
 #wb-updates .release-top { display:flex; justify-content:space-between; align-items:center; font-size:17px; }
 #wb-updates section { margin-top:14px; }
 #wb-updates section b { display:inline-block; margin-bottom:5px; padding:1px 8px; border-radius:9px; color:#594598; background:#eee8ff; }
-#wb-updates section:nth-of-type(2) b { background:#e1f1fa; color:#225d7a; }
-#wb-updates section:nth-of-type(3) b { background:#dff5ee; color:#216554; }
+#wb-updates section[data-kind="improved"] b { background:#e1f1fa; color:#225d7a; }
+#wb-updates section[data-kind="fixed"] b { background:#dff5ee; color:#216554; }
 #wb-updates ul { list-style:none; padding:0; margin:0; }
 #wb-updates li + li { margin-top:6px; }
 #wb-updates textarea { width:100%; min-height:120px; }
