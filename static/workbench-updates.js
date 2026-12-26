@@ -61,6 +61,9 @@ export function updateCenter({nativeAndroid, local, busy}) {
         const cached = parse(read('latest'));
         if (compare(cached,current) > 0) latest = cached;
     } catch {}
+    const bundled = nativeAndroid && (location.protocol !== 'https:' || ['localhost','127.0.0.1'].includes(location.hostname)) ||
+        Boolean(window.Capacitor?.isNativePlatform?.()) || location.hostname === 'appassets.androidplatform.net';
+    let pending = false, lastCheck = 0, timer, applying = false;
     const newer = () => compare(latest,current) > 0;
     const dialog = document.createElement('dialog');
     dialog.id = 'wb-updates';
@@ -70,11 +73,22 @@ export function updateCenter({nativeAndroid, local, busy}) {
     notice.hidden = true;
     notice.setAttribute('role','status');
     document.body.append(dialog,notice);
+    const bell = document.createElement('button');
+    bell.id = 'wb-update-bell';
+    bell.type = 'button';
+    bell.dataset.release = 'open';
+    bell.className = 'sr-button sr-button--secondary';
+    bell.title = '更新中心';
+    bell.setAttribute('aria-label','更新中心');
+    bell.setAttribute('aria-haspopup','dialog');
+    bell.innerHTML = '<span aria-hidden="true">🔔</span><span>更新</span>';
+    document.querySelector('#devices').before(bell);
     const button = (action,label) => '<button type="button" class="sr-button" data-release="' + action + '">' + label + '</button>';
     function paint() {
         document.documentElement.toggleAttribute('data-update-ready',newer());
         const label = document.querySelector('#wb-update-label');
         if (label) label.textContent = newer() ? '发现新版 v' + latest.version : '当前版本 v' + current.version;
+        bell.setAttribute('aria-label', newer() ? '更新中心，有新版 v' + latest.version : '更新中心');
         const action = !newer() ? '' : ready ? button('apply','立即更新') : button('copy','复制 AI 更新指令');
         const hint = message || (checking ? '正在检查更新…' : newer() ? ready ? '当前站点已就绪，保存好输入后可刷新升级。' :
             '此安装需要 AI 协助升级。复制指令后交给能操作安装环境的 AI。' : '已安装 v' + current.version);
@@ -86,16 +100,22 @@ export function updateCenter({nativeAndroid, local, busy}) {
             <textarea hidden readonly aria-label="AI 更新指令"></textarea>`;
         dialog.querySelector('[data-release="check"]').disabled = checking;
         if (checking) dialog.querySelector('[data-release="apply"]')?.setAttribute('disabled','');
-        if (!notice.hidden) notice.innerHTML = `<strong>${celebrate} ${newer() ? '发现新版' : '已更新至'} v${latest.version}</strong>
+        if (!notice.hidden) notice.innerHTML = `<strong>${celebrate} ${newer() ? '发现新版' : firstVisit ? '欢迎使用领航手记' : '已更新至'} v${latest.version}</strong>
             <p>${esc(latest.title)}</p><div class="wb-actions">${action}${button('open','查看更新内容')}${button('later',newer()?'稍后':'知道了')}</div>`;
     }
+    let firstVisit = false;
     function notify() {
-        if (dialog.open || document.querySelector('dialog[open]')) return;
+        pending = true;
+        if (document.hidden || document.querySelector('dialog[open]')) return;
+        pending = false;
+        clearTimeout(timer);
+        if (!newer()) timer = setTimeout(()=>{notice.hidden=true;},9000);
         notice.hidden = false;
         paint();
     }
     async function check(manual=false) {
-        if (checking) return;
+        if (checking || applying) return;
+        lastCheck = Date.now();
         checking = true;
         message = '';
         paint();
@@ -104,13 +124,13 @@ export function updateCenter({nativeAndroid, local, busy}) {
         const published = here.href === official.href ? deployed : remote.value;
         for (const r of [deployed,published]) if (r && compare(r,latest)>0) latest = r;
         remember('latest',JSON.stringify(latest));
-        ready = !nativeAndroid && /^https?:$/.test(here.protocol) && deployed?.version === latest.version && newer();
+        ready = !bundled && /^https?:$/.test(here.protocol) && deployed?.version === latest.version && newer();
         checking = false;
         if (!published && !ready && !newer()) message = '暂时无法核对官方版本，显示本机已知内容。可稍后重试。';
         else if (!newer()) message = '已是最新版本';
         if (published) remember('checked',Date.now());
         paint();
-        if (!manual && newer() && Date.now() - Number(read('later.' + latest.version)) > 86400000) notify();
+        if (!manual && newer() && !dialog.open && Date.now()-Number(read('later.' + latest.version))>86400000) notify();
     }
     function promptText() {
         const mode = nativeAndroid ? '安卓 APK' : local ? '本机存储网页' : '服务端工作台';
@@ -120,11 +140,14 @@ export function updateCenter({nativeAndroid, local, busy}) {
     async function act(event) {
         const action = event.target.closest('[data-release]')?.dataset.release;
         if (!action) return;
+        pending = false;
+        clearTimeout(timer);
         notice.hidden = true;
         if (action === 'later') return remember('later.' + latest.version,Date.now());
         if (action === 'close') return dialog.close();
         if (!dialog.open) dialog.showModal();
         if (action === 'check') return check(true);
+        if (action === 'open' && navigator.onLine && Date.now()-lastCheck>60000) return check(true);
         if (action === 'copy') {
             const text = promptText();
             try {
@@ -141,6 +164,7 @@ export function updateCenter({nativeAndroid, local, busy}) {
         if (action === 'apply' && ready && !checking) {
             const status = dialog.querySelector('[role=status]');
             if (busy()) { status.textContent = '请先完成编辑、保存或处理同步冲突。'; return; }
+            applying = true;
             event.target.disabled = true;
             status.textContent = '正在核对站点版本…';
             try {
@@ -150,14 +174,17 @@ export function updateCenter({nativeAndroid, local, busy}) {
                 remember('target',latest.version);
                 location.reload();
             } catch (error) {
+                applying = false;
                 message = error.message === 'tabs' ? '请先保存并关闭其他工作台标签页，再重试。' : '暂时无法刷新升级，请确认网络和保存状态后重试。';
                 paint();
             }
         }
     }
     document.addEventListener('click',act);
-    function auto() {
-        if (navigator.onLine && (newer() || Date.now()-Number(read('checked')) > 86400000)) check();
+    function auto(force=false) {
+        if (document.hidden) return;
+        if (pending) notify();
+        if (navigator.onLine && !dialog.open && (force || Date.now()-lastCheck>60000)) check();
     }
     return () => {
         const label = document.querySelector('#wb-update-label');
@@ -165,15 +192,19 @@ export function updateCenter({nativeAndroid, local, busy}) {
         if (started) return;
         started = true;
         const previous = read('installed');
+        firstVisit = !previous;
         remember('installed',current.version);
         const target = read('target');
         remember('target','');
-        if (target && target !== current.version) message = '新版资源尚未生效，请稍后重新检查。';
-        if (newer() && Date.now()-Number(read('later.' + latest.version))>86400000 ||
-            !newer() && previous && compare(current,{version:previous})>0) notify();
-        else paint();
-        window.addEventListener('online',auto);
-        document.addEventListener('visibilitychange',()=>{if (!document.hidden && !newer()) auto();});
-        auto();
+        paint();
+        if (!newer() && (firstVisit || compare(current,{version:previous})>0 || target===current.version)) notify();
+        if (newer() && !navigator.onLine && Date.now()-Number(read('later.'+latest.version))>86400000) notify();
+        document.addEventListener('close',()=>{if (pending) notify();},true);
+        window.addEventListener('online',()=>auto(true));
+        window.addEventListener('pageshow',e=>{if(e.persisted) auto(true);});
+        document.addEventListener('visibilitychange',()=>auto());
+        window.addEventListener('focus',()=>auto());
+        setInterval(()=>auto(),15*60*1000);
+        auto(true);
     };
 }
