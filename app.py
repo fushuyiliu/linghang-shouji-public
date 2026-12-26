@@ -127,7 +127,7 @@ def create_app(root, secure_cookie=False, *, legacy_archive=False, workbench=Fal
         response.headers['Content-Security-Policy'] = (
             "default-src 'self'; script-src 'self'; style-src 'self'; "
             "img-src 'self' blob: https://mmbiz.qpic.cn https://mmbiz.qlogo.cn; "
-            "connect-src 'self'; frame-src 'self'; worker-src 'self'; "
+            "connect-src 'self' https://fushuyiliu.github.io/linghang-shouji-public/static/workbench-release.js; frame-src 'self'; worker-src 'self'; "
             + ("frame-ancestors 'self'; " if request.path.startswith('/toolkit/') else "frame-ancestors 'none'; ")
             + "base-uri 'none'; form-action 'self'")
         return response
@@ -216,7 +216,7 @@ def create_app(root, secure_cookie=False, *, legacy_archive=False, workbench=Fal
         with store.db() as db:
             if workbench:
                 db.execute('SELECT revision FROM workbench_state').fetchone()
-                response = jsonify(ok=True, service='wechat-hub', version='2.8.3', workbench_ready=True)
+                response = jsonify(ok=True, service='wechat-hub', version='2.9.0', workbench_ready=True)
                 instance = app.config.get('WORKBENCH_LOCAL_INSTANCE')
                 if instance and request.host.split(':', 1)[0] == '127.0.0.1':
                     response.headers['X-Workbench-Local-Instance'] = instance

@@ -1,3 +1,4 @@
+import {updateCenter} from './workbench-updates.js';
 import {replayCloudEdit} from './workbench-cloud.js';
 import {esc, starPath, StarRailBadge, StarRailBanner, StarRailButton, StarRailCard} from './star-rail.js';
 import {blockName, blockTypes, goalCountdown, goalProgress, habitMark, renderBlock, scheduleEntry,
@@ -523,7 +524,10 @@ function admin() {
             <p class="wb-muted">恢复会用备份替换其中包含的记录。清空新版数据会保留历史数据。</p>`,
     });
     return StarRailBanner({title: '后台管理'})
-        + `<div class="wb-stack wb-section-grid">${main}${backup}</div>`;
+        + `<div class="wb-stack wb-section-grid">${main}${backup}${StarRailCard({
+            title: '更新中心', dense: true,
+            children: '<p id="wb-update-label"></p><button class="sr-button" type="button" data-release="open">查看更新内容</button>'
+        })}</div>`;
 }
 
 function input(name,label,value='',type='text',extra=''){return `<label class="sr-field">${esc(label)}<input name="${name}" type="${type}" value="${esc(value)}" ${extra}></label>`}
@@ -589,6 +593,12 @@ function fitCanvasChart() {
 }
 let reflectionObservers = [];
 let progressEditing = null;
+const refreshUpdates = updateCenter({nativeAndroid, local,
+    busy: () => saving || dirty || conflicted || replacing ||
+        !!document.querySelector('dialog[open]:not(#wb-updates)') ||
+        [...document.querySelectorAll('#content input, #content textarea')].some(field =>
+            !['hidden','button','checkbox','radio'].includes(field.type) && field.value !== field.defaultValue)});
+
 function render() {
     if (!data) return;
     const date = today();
@@ -677,6 +687,7 @@ function render() {
     mountTimetableGrid(timetableGrid, timetableGrid?.dataset.today === previousGrid?.dataset.today ? gridScroll : undefined);
     renderedView = current;
     nav();
+    refreshUpdates();
     if ($('#level-dialog').open) updateLevelDetails(experience());
     if ($('#history-dialog').open) renderHistory(dayChanged);
 }

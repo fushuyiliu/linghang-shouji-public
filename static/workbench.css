@@ -189,3 +189,34 @@ html[data-theme=dark] .workspace {
   .lan-desktop-grid { grid-template-columns: minmax(0, 1fr); gap: 14px; }
   .lan-guide { justify-items: center; }
 }
+
+/* 更新中心 */
+#wb-updates, #wb-release-notice {
+    box-sizing: border-box; color: #302c4b; background: #fcfbff;
+    border: 1px solid #ddd7f2; border-radius: 21px; padding: 20px;
+    box-shadow: 0 16px 60px #36295633; line-height: 1.6; font-size: 14px;
+    overflow-wrap: anywhere;
+}
+#wb-updates { width: min(520px, 94vw); max-height: 86dvh; overflow: auto; }
+#wb-updates::backdrop { background: #241d464a; backdrop-filter: blur(3px); }
+#wb-updates header {
+    background: radial-gradient(circle at 88% 22%, #ffffffbf, transparent 26%), linear-gradient(115deg,#e5defd,#e6efff);
+    border-radius: 16px; padding: 16px 20px; margin: 12px 0;
+}
+#wb-updates h2 { font-size: 22px; line-height: 1.3; margin: 6px 0; }
+#wb-updates .release-top { display:flex; justify-content:space-between; align-items:center; font-size:17px; }
+#wb-updates section { display:flex; align-items:baseline; gap:12px; margin-top:14px; }
+#wb-updates section b { flex:none; padding:1px 8px; border-radius:9px; color:#594598; background:#eee8ff; }
+#wb-updates section:nth-of-type(2) b { background:#e1f1fa; color:#225d7a; }
+#wb-updates section:nth-of-type(3) b { background:#dff5ee; color:#216554; }
+#wb-updates ul { list-style:none; padding:0; margin:0; }
+#wb-updates li + li { margin-top:6px; }
+#wb-updates textarea { width:100%; min-height:120px; }
+#wb-updates [role=status] { border-top:1px solid #e3def0; padding-top:12px; color:#645c80; }
+#wb-release-notice { position:fixed; z-index:1200; right:16px; bottom:calc(18px + env(safe-area-inset-bottom)); width:min(370px,calc(100vw - 32px)); }
+#wb-release-notice p { margin:4px 0 12px; }
+:is(#wb-updates,#wb-release-notice) .sr-button { background:#ece9fa; color:#473873; border:none; min-height:36px; padding:6px 12px; border-radius:12px; cursor:pointer; }
+:is(#wb-updates,#wb-release-notice) .wb-actions { display:flex; gap:8px; flex-wrap:wrap; }
+:is(#wb-updates,#wb-release-notice) .wb-actions button:first-child { background:#6552b4; color:white; }
+:is(#wb-updates,#wb-release-notice) button:hover { filter:brightness(.95); }
+[data-update-ready] [data-nav="admin"] span:last-child::after { content:""; display:inline-block; width:7px; height:7px; border-radius:50%; background:#e55679; vertical-align:top; }

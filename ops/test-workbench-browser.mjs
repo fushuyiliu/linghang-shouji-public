@@ -96,7 +96,7 @@ async function launchServer() {
         assert.notEqual(result.port, requested);
         const origin = 'http://127.0.0.1:' + result.port;
         const health = await fetch(origin + '/api/health').then(response => response.json());
-        assert.equal(health.version, '2.8.3');
+        assert.equal(health.version, JSON.parse(await readFile(join(root, 'release.json'), 'utf8')).version);
         assert.equal(health.workbench_ready, true);
         assert.equal((await fetch(origin + '/api/workbench/dashboard')).status, 401);
         return {...result, child, origin};
@@ -112,6 +112,8 @@ async function launchServer() {
 async function newPage(browser, viewport, local, deviceScaleFactor = 1) {
     const phone = viewport.width <= mobile.width;
     const context = await browser.newContext({viewport, deviceScaleFactor, isMobile: phone, hasTouch: phone, timezoneId: 'Asia/Shanghai'});
+    await context.route('https://fushuyiliu.github.io/linghang-shouji-public/static/workbench-release.js*',
+        route => route.fulfill({path: join(root, 'static/workbench-release.js'), headers: {'access-control-allow-origin':'*'}}));
     const problems = [], backend = [];
     const page = await context.newPage();
     page.setDefaultTimeout(8000);
@@ -562,7 +564,7 @@ async function sampleWorkflow(page, fullCrud = false) {
         const response = await page.request.get(new URL('/', page.url()).href);
         assert.equal(response.headers()['content-security-policy'],
             "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' blob: https://mmbiz.qpic.cn https://mmbiz.qlogo.cn; " +
-            "connect-src 'self'; frame-src 'self'; worker-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'");
+            "connect-src 'self' https://fushuyiliu.github.io/linghang-shouji-public/static/workbench-release.js; frame-src 'self'; worker-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'");
         for (const view of ['manage', 'front']) {
             if (view === 'front') await nav(page, goal);
             for (const theme of ['star-rail', 'cream-forest', 'clean-saas', 'pink-journal', 'dark-dashboard']) {

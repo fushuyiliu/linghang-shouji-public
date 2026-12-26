@@ -1,9 +1,11 @@
 {
   "name": "linghang-shouji-ui",
-  "version": "2.8.3",
+  "version": "2.9.0",
   "private": true,
   "type": "module",
   "scripts": {
+    "release:record": "node ops/record-release.mjs",
+    "prebuild:static": "node ops/record-release.mjs",
     "build:static": "node ops/build-workbench-static.mjs",
     "test:workbench": "node ops/test-workbench-browser.mjs",
     "test:cloud": "node ops/test-cloud-browser.mjs",

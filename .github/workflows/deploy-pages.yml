@@ -21,6 +21,7 @@ jobs:
       - uses: actions/setup-node@v7
         with:
           node-version: '22'
+      - run: node ops/record-release.mjs --check
       - run: npm run build:static
       - uses: actions/upload-pages-artifact@v4
         with:

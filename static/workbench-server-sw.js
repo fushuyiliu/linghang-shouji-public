@@ -14,6 +14,13 @@ function workerStatus() {
 }
 
 self.addEventListener('message', event => {
+    if (event.data === 'workbench-activate-update' && ready && event.source?.type === 'window') {
+        event.waitUntil((async () => {
+            const windows = await self.clients.matchAll({type:'window', includeUncontrolled:true});
+            if (windows.length === 1 && windows[0].id === event.source.id) await self.skipWaiting();
+            else event.ports[0]?.postMessage('busy');
+        })());
+    }
     if (event.data === 'workbench-shell-status') event.ports[0]?.postMessage(workerStatus());
 });
 
