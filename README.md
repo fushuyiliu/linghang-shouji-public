@@ -1,6 +1,8 @@
 # 领航手记 2.9.0
 
-把每天的主线任务、心得、日程和账目放在一个工作台里。公开版源码当前版本为 **2.9.0**。
+每天选三件最重要的事，给长期目标记进度，再用日历回看哪几天最忙。课表、习惯、看板和账本都能按需添加。
+
+[直接试用浏览器本机版](https://fushuyiliu.github.io/linghang-shouji-public/) · 公开版源码当前版本为 **2.9.0**。
 
 > [!IMPORTANT]
 > **AI Agent 强制入口｜把这句话复制给 WorkBuddy、Cursor 或 Claude Code**
@@ -9,7 +11,22 @@
 >
 > Agent 必须先读 [AGENTS.md](AGENTS.md)。安装命令集中在[安装执行手册](docs/AGENT_INSTALL_NAVIGATOR.md)。
 
-## 当前界面
+## 🎉 更新中心
+
+<img align="right" src="docs/screenshots/readme-update.png" alt="手机上的更新中心，分为新增功能、体验优化和问题修复" width="184">
+
+打开 **后台管理 → 更新中心 → 查看更新内容**，就能看到最新一版的 ✨ 新增功能、🛠️ 体验优化和 🐛 问题修复。
+
+- **收到新版提醒**　点「查看更新内容」了解变化，正在忙可以选「稍后」。
+- **网页已准备好新版**　先保存手头的编辑，再点「立即更新」。如有提示，请先关闭其他工作台标签页。
+- **需要升级服务器或安卓安装包**　点「复制 AI 更新指令」，粘贴给能操作安装环境的 AI。先核验备份，再保留原数据、外观和入口升级。
+- **离线查看**　断网时仍能阅读上次保存的版本说明，恢复联网后可以手动检查更新。
+
+版本检查只请求当前站点和官方 GitHub Pages 的公开版本文件，不上传任务、账目或笔记。完整的版本沿革保存在仓库的 `CHANGELOG.md`，工作台只展示最新一版。
+
+<br clear="both">
+
+## 工作台界面
 
 - 总览与日程清单支持未来八周的高压周预警和按周筛选。
 - 页脚集中显示同步状态。目标冲刺前台可编辑现有进度，后台可新增和删除进度，并用月历查看、填写航行笔记。
@@ -17,8 +34,8 @@
 
 以下截图来自当前主线的浏览器本机版，使用虚构测试数据。
 
-<img src="docs/screenshots/readme-desktop.png" alt="领航手记公开版桌面总览" width="640">
-<img src="docs/screenshots/readme-mobile.png" alt="领航手记公开版手机总览" width="200">
+<img src="docs/screenshots/readme-desktop.png" alt="领航手记公开版桌面总览" width="600">
+<img src="docs/screenshots/readme-mobile.png" alt="领航手记公开版手机总览" width="156">
 
 [查看公开版默认启动图](static/brand/default/splash-violet.webp)
 
@@ -44,7 +61,7 @@ iPhone 想免费双端使用，可先实测同 Wi-Fi 下用 Safari 打开仍在�
 
 回复「默认」即可跳过。也可以给 Agent 发参考图定制界面，或单独更换应用图标和启动加载图。安卓可以选好外观，再打包、扫码安装。[外观设置](docs/THEME_CUSTOMIZATION.md) · [安卓安装与配对](docs/ANDROID_LAN_SYNC.md)
 
-## 老用户一键无损升级
+## 旧版没有更新中心时如何升级
 
 > 帮我把领航手记更新到最新版。先备份并确认能恢复，保留我原来的数据、外观和入口。告诉我新版有什么变化，再问我要不要换外观或覆盖安装安卓包。
 
@@ -65,7 +82,3 @@ npm run test:lan-sync
 ~~~
 
 浏览器测试默认使用仓库内 .venv。可用 WORKBENCH_PYTHON、WORKBENCH_CHROMIUM 指定解释器和浏览器，WORKBENCH_TEST_ROOT 指定工作台浏览器测试的临时目录。
-
-## 更新中心
-
-打开「后台管理 → 更新中心 → 查看更新内容」，只展示最新版的新增、优化和修复。网页已部署新版时可点击「立即更新」。自托管尚未部署或安卓安装包需要升级时，复制 AI 更新指令。联网检查会向当前站点和官方 GitHub Pages 请求公开版本信息，不发送工作台内容。完整记录见 [CHANGELOG.md](CHANGELOG.md)。
