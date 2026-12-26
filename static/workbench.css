@@ -225,3 +225,11 @@ html[data-theme=dark] .workspace {
     #wb-updates section { margin-top: 10px; }
     #wb-updates header { margin: 8px 0; padding: 12px 16px; }
 }
+
+#wb-update-bell { position:relative; display:inline-flex; align-items:center; gap:4px; padding:6px 10px; min-height:36px; white-space:nowrap; }
+[data-update-ready] #wb-update-bell::after { content:""; position:absolute; top:1px; right:1px; width:9px; height:9px; background:#dc315d; border:2px solid white; border-radius:50%; }
+.wb-top .wb-workspace-name { min-width:0; overflow:hidden; text-overflow:ellipsis; }
+.wb-top > div { flex-shrink:0; }
+@media(max-width:360px) { #wb-update-bell span:last-child { display:none; } }
+#wb-release-notice[hidden] { display:none; }
+#wb-release-notice { max-height:70dvh; overflow:auto; }
