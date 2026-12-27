@@ -687,6 +687,7 @@ async function sampleWorkflow(page, fullCrud = false) {
     await visible(page.getByText('阶段目标二', {exact: true}));
     await page.locator('[data-goal-toggle]').click();
 
+    assert.equal(await page.locator('.wb-overview-expense, .wb-overview-pressure, .wb-overview-upcoming').count(), 0);
     const schedule = await addBlock(page, 'schedule', '验收日程');
     await action(page, 'add-event').click();
     await field(page, 'title').fill('整理课件');
@@ -711,6 +712,9 @@ async function sampleWorkflow(page, fullCrud = false) {
     await nav(page, 'overview');
     await visible(page.getByText('整理课件', {exact: true}));
     await verifyFooterDots(page);
+    assert.equal(await page.locator('.wb-overview-expense, .wb-source-badge, [name=schedule-target]').count(), 0);
+    await addBlock(page, 'finance', '日常记账');
+    await nav(page, 'overview');
     await verifyCategoryGuess(page, page.locator('.wb-ledger-form'));
     await addInlineExpense(page, '午饭', '16.50', '吃饭');
     const quickForm = page.locator('.wb-ledger-form');
@@ -1048,12 +1052,69 @@ async function verifyPwa(browser, url, viewport) {
     return {...client, backup};
 }
 
+async function verifyOverviewCombinations(browser, url) {
+    const client = await newPage(browser, mobile, true);
+    const {page} = client;
+    await page.clock.setFixedTime(new Date('2026-12-04T04:00:00Z'));
+    await open(page, url);
+    const [ledger, schedule] = pressureBackup.dashboard.blocks.filter(b => ['finance', 'schedule'].includes(b.type));
+    const second = {...schedule, id: 'second', name: '个人计划',
+        events: [{id: 'extra', title: '预约体检', date: '2026-12-06', kind: '', done: false}]};
+    const other = {...ledger, id: 'other', name: '旅行', categories: ['住宿', '门票']};
+    for (const blocks of [[], [ledger], [schedule], [ledger, schedule], [ledger, other, schedule, second]]) {
+        if (blocks.length) {
+            await restore(page, {...pressureBackup, dashboard: {schema: 1, blocks, days: {}}});
+            await visible(page.getByText('备份已恢复', {exact: true}));
+        }
+        await nav(page, 'overview');
+        for (const width of [320, 390, 768, 1024, 1440]) {
+            await page.setViewportSize({width, height: 900});
+            const layout = await page.evaluate(() => {
+                const grid = document.querySelector('.wb-overview-grid');
+                const rect = name => grid.querySelector('.wb-overview-' + name).getBoundingClientRect();
+                return [grid.scrollWidth <= grid.clientWidth + 1, rect('main').top === rect('experience').top,
+                    ...['expense', 'pressure', 'upcoming'].map(name => !!grid.querySelector('.wb-overview-' + name))];
+            });
+            assert.deepEqual(layout, [true, width >= 1024, blocks.includes(ledger), blocks.includes(schedule), blocks.includes(schedule)]);
+        }
+    }
+    const upcoming = page.locator('.wb-overview-upcoming');
+    assert.deepEqual(await upcoming.locator('time').allTextContents(), ['2026-12-04', '2026-12-05', '2026-12-06', '2026-12-07']);
+    assert.deepEqual(await upcoming.locator('.wb-source-badge').allTextContents(), ['日程清单', '日程清单', '个人计划', '日程清单']);
+    assert.equal(await upcoming.locator('.sr-badge--secondary').count(), 3);
+    await page.locator('.wb-pressure-tile').first().click();
+    assert.equal(await page.locator('dialog[open] .wb-schedule-row').count(), 3);
+    await page.keyboard.press('Escape');
+    await upcoming.locator('select').selectOption('second');
+    assert.equal(await upcoming.locator('time').count(), 1);
+    assert.equal(await page.locator('.wb-pressure-tile strong').first().innerText(), '1');
+    await page.locator('[name=expense-target]').selectOption('other');
+    await open(page, url);
+    assert.equal(await page.locator('[name=expense-target]').inputValue(), 'other');
+    assert.equal(await page.locator('.wb-ledger-form').getAttribute('data-target'), 'other');
+    await upcoming.locator('select').selectOption('second');
+    await nav(page, 'admin');
+    for (const id of ['other', 'second']) {
+        page.once('dialog', accept);
+        await page.locator(`[data-action="delete-block"][data-id="${id}"]`).click();
+        await saved(page);
+    }
+    await nav(page, 'overview');
+    assert.equal(await page.locator('.wb-ledger-form').getAttribute('data-target'), ledger.id);
+    assert.equal(await page.locator('[name=expense-target], [name=schedule-target], .wb-source-badge').count(), 0);
+    assert.equal(await upcoming.locator('.sr-badge--secondary').count(), 3);
+    assert.equal(await page.locator('.wb-pressure-tile strong').first().innerText(), '2');
+    client.verify();
+    await client.context.close();
+}
+
 let browser, host, lan;
 const chromeOptions = {executablePath: process.env.WORKBENCH_CHROMIUM || undefined, downloadsPath: scratch,
     args: ['--no-proxy-server']};
 try {
     browser = await chromium.launch(chromeOptions);
     host = await staticHost();
+    await verifyOverviewCombinations(browser, host.url);
     const settingsClient = await newPage(browser, mobile, true);
     await open(settingsClient.page, host.url);
     await addBlock(settingsClient.page, 'goal', '紧凑设置验收');

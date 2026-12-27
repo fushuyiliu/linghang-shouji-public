@@ -25,6 +25,15 @@
 .wb-schedule-date { color: var(--sr-muted); font-variant-numeric: tabular-nums; white-space: nowrap }
 .wb-schedule-meta { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 4px; min-width: 0 }
 .wb-schedule-meta .sr-badge { max-width: 100% }
+.wb-schedule-meta .wb-source-badge { background: #d9f5ee; color: #095f56 }
+.wb-source-badge .sr-badge-label { white-space: normal; overflow-wrap: anywhere }
+.wb-schedule-scope .sr-field {
+  display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center;
+  gap: 10px; margin: 0 0 8px; font-size: 14px; max-width: 360px;
+}
+.wb-schedule-scope .sr-field select { margin: 0; padding-block: 4px; min-height: 38px; height: 38px }
+.wb-overview-pressure .wb-schedule-scope { padding-top: 6px }
+.wb-overview-expense .sr-field:has([name="expense-target"]) { margin: 0 0 10px }
 .wb-overview-upcoming { grid-column: 1 / -1; min-width: 0 }
 .wb-overview-upcoming .sr-card { padding-bottom: 64px }
 /* Goal progress shares the ledger's semantic meter colors. */
@@ -242,6 +251,16 @@ dialog.sr-dialog.wb-day-keyboard {
     gap: 24px;
   }
   .wb-overview-main > .sr-card:has(.wb-reflection) { padding-bottom: var(--wb-card-compact-bottom) }
+  .wb-overview-columns:not(:has(.wb-overview-pressure)) { grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr) }
+}
+@media (min-width: 1200px) {
+  /* A short task card leaves room for the ledger beside the radar. */
+  .wb-overview-grid:has(.wb-overview-pressure):has(.wb-overview-expense):not(:has(.wb-reflection)) {
+    & .wb-overview-columns { display: contents }
+    & .wb-overview-side { grid-column: 2; grid-row: 1 / 3; position: static }
+    & .wb-overview-expense { grid-column: 1; grid-row: 2 }
+    & .wb-ledger-fields { grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr) }
+  }
 }
 @media (max-width: 1023px) {
   .wb-overview-grid { grid-template-columns: minmax(0, 1fr) }

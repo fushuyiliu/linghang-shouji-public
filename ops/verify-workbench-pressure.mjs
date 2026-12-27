@@ -25,6 +25,7 @@ export const pressureBackup = {
     dashboard: {
         schema: 1,
         blocks: [
+            {id: 'test-ledger', type: 'finance', name: '日常记账', subtitle: '', budgetCents: 100000, categories: ['吃饭', '交通'], records: []},
             goal('test-goal', '期末复习 · 完成六门课的知识地图'),
             goal('test-goal-2', '内容创作 · 发布新视频'),
             {id: 'test-schedule', type: 'schedule', name: '日程清单', events: [
@@ -178,7 +179,9 @@ export async function verifyPressureLayout(page, {theme = 'star-rail', screensho
     const [radar, main, experience, expense, upcoming] = await Promise.all(
         [card, ...['main', 'experience', 'expense', 'upcoming'].map(name => page.locator('.wb-overview-' + name))].map(locator => locator.boundingBox()));
     if (phone) {
-        assert(radar.height >= 105 && radar.height <= 125, `Overview ${width} ${theme}: ${radar.height}px`);
+        const scope = await card.locator('.wb-schedule-scope').boundingBox();
+        const baseHeight = radar.height - scope.height - 8;
+        assert(baseHeight >= 105 && baseHeight <= 125, `Overview ${width} ${theme}: ${radar.height}px`);
         assert(expense.y < radar.y && radar.y < upcoming.y && radar.height < expense.height);
     } else {
         assert.equal(Math.round(radar.y - (experience.y + experience.height)), 24);
@@ -371,6 +374,13 @@ async function verifyPressureTiles(page, height) {
 export async function verifyPressureInteractions(page, {restore, download, saved, submit, visible}) {
     await overview(page);
     const tiles = pressureTiles(page);
+    await tiles.nth(3).click();
+    const detail = page.locator('dialog[aria-labelledby="wb-week-title"]');
+    assert.equal(await detail.locator('.wb-schedule-row').count(), 3);
+    await detail.getByRole('button', {name: '关闭'}).click();
+    await page.locator('.wb-overview-pressure select').selectOption('test-schedule');
+    assert.equal(await page.locator('.wb-overview-upcoming select').inputValue(), 'test-schedule');
+    assert.equal((await pressureCounts(page))[5], '0');
     await tiles.nth(3).click();
     assert.equal(await tiles.nth(3).getAttribute('aria-pressed'), 'true');
     await visible(page.getByText('仅看 12/21~12/27'));

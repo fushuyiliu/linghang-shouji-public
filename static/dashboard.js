@@ -42,7 +42,17 @@ const noteViews = new Map();
 const noteView = b => noteViews.get(b.id) ?? {date: activeDate, collapsed: false, unfiled: false};
 const pressureViews = new Map();
 const pressureView = id => pressureViews.get(id) ?? {};
-let ledgerTarget = '';
+const ledgerKey = 'navigator-last-ledger-' + storage.mode;
+let ledgerTarget = '', scheduleTarget = '';
+try { ledgerTarget = localStorage.getItem(ledgerKey) || ''; } catch { /* Storage may be disabled. */ }
+function rememberLedger(id) {
+    if (id === ledgerTarget) return;
+    ledgerTarget = id;
+    try {
+        if (id) localStorage.setItem(ledgerKey, id);
+        else localStorage.removeItem(ledgerKey);
+    } catch { /* Keep the selection in memory. */ }
+}
 const emptyLedger = {id: '', records: [], categories: defaultCategories};
 const ledgerView = id => financeViews.get(id) ?? {date: activeDate};
 let pendingExpense, expenseToastTimer;
@@ -421,26 +431,56 @@ function goalStack(goals) {
 
 function overviewExpense() {
     const ledgers = data.blocks.filter(b => b.type === 'finance');
-    const selected = ledgers.find(b => b.id === ledgerTarget) ?? ledgers[0] ?? emptyLedger;
+    const selected = ledgers.find(b => b.id === ledgerTarget) ?? ledgers[0];
+    rememberLedger(selected?.id || '');
+    if (!selected) return '';
     const controls = ledgers.length > 1 ? selectField('expense-target', '记入账本',
         ledgers.map(b => [b.id, blockName(b)]), selected.id) : '';
     const totalLabel = '本月已花 ' + money(monthTotal(selected, activeDate.slice(0, 7)));
-    const total = selected.id
-        ? StarRailButton(totalLabel, {data: {action: 'ledger-current-month', id: selected.id}, arrow: true})
-        : StarRailBadge(totalLabel);
+    const total = StarRailButton(totalLabel, {data: {action: 'ledger-current-month', id: selected.id}, arrow: true});
     return `<div class="wb-overview-expense">${StarRailCard({title: '快速记账', compact: true,
         children: controls + ledgerForm(selected, activeDate, total),
     })}</div>`;
 }
+function overviewSchedules() {
+    const lists = data.blocks.filter(b => b.type === 'schedule');
+    const multiple = lists.length > 1;
+    const selected = multiple ? lists.find(b => b.id === scheduleTarget) : undefined;
+    if (!selected) scheduleTarget = '';
+    const events = (selected ? [selected] : lists).flatMap(b => (b.events || [])
+        .filter(pendingScheduleEvent).map(event => ({...event, source: multiple ? blockName(b) : ''})));
+    const filter = multiple ? `<div class="wb-schedule-scope">${selectField('schedule-target',
+        '日程范围', [['', '全部日程'], ...lists.map(b => [b.id, blockName(b)])], scheduleTarget, false)}</div>` : '';
+    return {lists, selected, events, filter};
+}
+
+function overviewRows(events) {
+    return sortedScheduleEvents(events).map(event => scheduleEntry(event, {source: event.source})).join('');
+}
+
+function showOverviewWeek(week, events) {
+    const rows = overviewRows(events.filter(event => eventInWeek(event, week)));
+    const dialog = document.createElement('dialog');
+    dialog.className = 'sr-dialog';
+    dialog.setAttribute('aria-labelledby', 'wb-week-title');
+    dialog.innerHTML = `<div class="dialog-head"><h2 id="wb-week-title">所选周待办</h2>
+        <button type="button" class="sr-button">关闭</button></div>
+        <p class="wb-muted">${esc(week.start)} 至 ${esc(week.end)}</p>
+        ${rows || '<p class="wb-empty">该周暂无待办。</p>'}`;
+    dialog.querySelector('button').onclick = () => dialog.close();
+    dialog.onclose = () => dialog.remove();
+    closeOnBackdrop(dialog);
+    document.body.append(dialog);
+    dialog.showModal();
+}
+
 function overview() {
     const goals = data.blocks.filter(b => b.type === 'goal');
     const record = day();
     const level = experience();
-    const schedules = data.blocks.filter(b => b.type === 'schedule');
-    const scheduleEvents = schedules.flatMap(b => (b.events || []).map(e => ({...e, source: blockName(b)})));
+    const {lists, events: scheduleEvents, filter} = overviewSchedules();
     const lastUpcomingDate = shift(activeDate, 6);
-    const events = scheduleEvents.filter(e => e.date >= activeDate && e.date <= lastUpcomingDate && pendingScheduleEvent(e))
-        .sort((a, b) => a.date.localeCompare(b.date));
+    const events = scheduleEvents.filter(e => e.date >= activeDate && e.date <= lastUpcomingDate);
     const tasks = record.tasks.map((task, i) => {
         const filled = Boolean(task.trim());
         const checked = filled && record.done[i] === true;
@@ -477,16 +517,16 @@ function overview() {
                 <ol id="week-track" class="wb-week-track" role="list" aria-label="本周打卡状态">${weekTrack()}</ol>
               </div>`,
           })}</div>
-          <div class="wb-overview-pressure">${StarRailCard({
+          ${lists.length ? `<div class="wb-overview-pressure">${StarRailCard({
             title: '高压周雷达', compact: true,
-            children: pressureRadar(undefined, scheduleEvents),
-          })}</div></div></div>
+            children: filter + pressureRadar(undefined, scheduleEvents),
+          })}</div>` : ''}</div></div>
           ${overviewExpense()}
-          <div class="wb-overview-upcoming">${StarRailCard({
+          ${lists.length ? `<div class="wb-overview-upcoming">${StarRailCard({
             title: '未来 7 天', silhouetteVariant: 'right', compact: true,
-            children: events.length ? events.map(e => scheduleEntry(e, {source: schedules.length > 1 ? e.source : ''})).join('')
-                : '<div class="wb-empty">未来 7 天暂无待完成的日程。</div>',
-          })}</div>
+            children: filter + (events.length ? overviewRows(events)
+                : '<div class="wb-empty">未来 7 天暂无待完成的日程。</div>'),
+          })}</div>` : ''}
         </div></div>`;
 }
 
@@ -1175,7 +1215,7 @@ function refreshPressureRadar() {
     const open = radar.querySelector('details').open;
     const step = document.activeElement?.dataset.step;
     radar.outerHTML = b ? schedulePressure(b).radar
-        : pressureRadar(undefined, data.blocks.filter(item => item.type === 'schedule').flatMap(item => item.events || []));
+        : pressureRadar(undefined, overviewSchedules().events);
     const settings = $('#content .wb-pressure-settings');
     settings.open = open;
     if (step) (settings.querySelector(`[data-step="${step}"]:enabled`) || settings.querySelector('summary')).focus({preventScroll: true});
@@ -1187,9 +1227,9 @@ function editAction(action, id, el) {
         case 'pressure-week': {
             const start = el.dataset.start;
             if (current === 'overview') {
-                const schedules = data.blocks.filter(item => item.type === 'schedule');
-                const week = {start, end: shift(start, 6)};
-                const target = schedules.find(item => item.events?.some(event => !event.done && eventInWeek(event, week))) ?? schedules[0];
+                const {lists, selected, events} = overviewSchedules();
+                if (lists.length > 1 && !selected) return showOverviewWeek({start, end: shift(start, 6)}, events);
+                const target = selected || lists[0];
                 if (!target) return;
                 pressureViews.set(target.id, {start, collapsed: false});
                 changeView(target.id);
@@ -1334,6 +1374,8 @@ function editAction(action, id, el) {
         case 'delete-block':
             if (!confirm('删除「' + blockName(b) + '」及其中的全部内容？')) return;
             data.blocks = data.blocks.filter(x => x.id !== id);
+            if (id === ledgerTarget) rememberLedger(data.blocks.find(item => item.type === 'finance')?.id || '');
+            if (id === scheduleTarget || data.blocks.filter(item => item.type === 'schedule').length < 2) scheduleTarget = '';
             timetableViews.delete(id);
             pressureViews.delete(id);
             financeViews.delete(id);
@@ -1510,8 +1552,15 @@ document.addEventListener('change', event => {
         $('#new-planning-fields').innerHTML = planningFields(field.value);
         return;
     }
+    if (field.name === 'schedule-target') {
+        const card = field.closest('.wb-overview-pressure') ? '.wb-overview-pressure' : '.wb-overview-upcoming';
+        scheduleTarget = field.value;
+        render();
+        $(card + ' [name="schedule-target"]')?.focus({preventScroll: true});
+        return;
+    }
     if (field.name === 'expense-target') {
-        ledgerTarget = field.value;
+        rememberLedger(field.value);
         render();
         $('[name="expense-target"]')?.focus({preventScroll: true});
         return;

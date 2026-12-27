@@ -25,7 +25,8 @@ export function scheduleEntry(event, {source = '', blockId} = {}) {
     const label = blockId ? `<label class="wb-task-toggle">
         <input type="checkbox" data-event="${esc(event.id)}" data-block="${esc(blockId)}"
           aria-label="完成 ${title}" ${event.done ? 'checked' : ''}><span class="grow">${title}</span></label>` : title;
-    const badges = [source, event.kind].filter(Boolean).map(text => StarRailBadge(text)).join('');
+    const badges = (event.kind ? StarRailBadge(event.kind) : '')
+        + (source ? `<span class="sr-badge wb-source-badge" title="来源：${esc(source)}"><span class="sr-badge-label">${esc(source)}</span></span>` : '');
     return `<div class="wb-row wb-schedule-row${event.done ? ' done' : ''}">
         <span class="wb-schedule-date">${date}</span><div class="grow wb-schedule-title">${label}</div>
         ${badges ? `<div class="wb-schedule-meta">${badges}</div>` : ''}</div>`;
