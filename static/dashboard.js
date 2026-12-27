@@ -513,21 +513,25 @@ function admin() {
             </div>`,
     });
     const backup = StarRailCard({
-        title: '备份与恢复', dense: true, silhouetteVariant: 'right',
-        children: `<p>备份包含板块、每日记录和历史数据。</p>
-            <div class="wb-actions">
+        title: '备份与更新', dense: true, silhouetteVariant: 'right',
+        children: `<div class="wb-row wb-maintenance">
                 ${StarRailButton('下载备份', {data: {action: 'backup'}})}
                 ${StarRailButton('恢复备份', {data: {action: 'restore'}})}
-                ${StarRailButton('清空新版数据', {variant: 'ghost', danger: true, data: {action: 'clear'}})}
             </div>
             <input id="restore-file" type="file" accept="application/json,.json" hidden>
-            <p class="wb-muted">恢复会用备份替换其中包含的记录。清空新版数据会保留历史数据。</p>`,
+            <p class="wb-muted">备份包含板块、每日记录和历史数据。恢复时会覆盖对应记录。</p>
+            <button class="sr-button sr-button--ghost wb-release-row" type="button" data-release="open">
+                <span>查看更新内容</span>
+                <span id="wb-update-label" class="wb-muted"></span>
+                <span aria-hidden="true">›</span>
+            </button>
+            <div class="wb-row wb-maintenance">
+                <span class="wb-muted">清空后保留历史数据</span>
+                ${StarRailButton('清空新版数据', {variant: 'ghost', danger: true, data: {action: 'clear'}})}
+            </div>`,
     });
     return StarRailBanner({title: '后台管理'})
-        + `<div class="wb-stack wb-section-grid">${main}${backup}${StarRailCard({
-            title: '更新中心', dense: true,
-            children: '<p id="wb-update-label"></p><button class="sr-button" type="button" data-release="open">查看更新内容</button>'
-        })}</div>`;
+        + `<div class="wb-stack wb-section-grid">${main}${backup}</div>`;
 }
 
 function input(name,label,value='',type='text',extra=''){return `<label class="sr-field">${esc(label)}<input name="${name}" type="${type}" value="${esc(value)}" ${extra}></label>`}

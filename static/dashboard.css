@@ -1,5 +1,16 @@
 .wb-row { display: flex; align-items: center; gap: 10px; padding: 12px 0; border-bottom: 1px solid var(--wb-line, var(--star-line-06)) }
 .wb-row:last-child { border-bottom: 0 }
+.wb-maintenance { justify-content: space-between; flex-wrap: wrap; gap: 8px; padding: 8px 0; font-size: 14px }
+.wb-maintenance:first-child { padding: 0; border-bottom: 0 }
+.wb-maintenance:last-child { padding-bottom: 0 }
+.sr-layout button.sr-button.wb-release-row {
+    display: flex; align-items: center; gap: 8px; width: 100%; min-height: 48px;
+    margin-top: 12px; padding: 8px 0; border: 0; border-radius: 0;
+    border-block: 1px solid var(--wb-line, var(--star-line-06));
+}
+.wb-release-row #wb-update-label { margin-left: auto; white-space: normal }
+.wb-release-row [aria-hidden] { font-size: 20px; line-height: 1 }
+.wb-maintenance [data-action="backup"], .wb-maintenance [data-action="restore"] { flex: 1; white-space: nowrap }
 .wb-row .grow { flex: 1; min-width: 0; overflow-wrap: anywhere }
 .wb-row.done .grow { color: var(--wb-accent-ink, var(--star-accent-ink-09)); text-decoration: line-through }
 .wb-muted { color: var(--wb-subtle-ink, var(--star-subtle-ink-06)); font-size: 14px }
