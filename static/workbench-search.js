@@ -162,6 +162,10 @@ export function mountJournalSearch({snapshot, openEntry, retrieve = keywordSearc
     }
     trigger.onclick = () => {
         if (!snapshot()) return;
+        const mobile = matchMedia('(max-width: 640px)').matches;
+        // Let readers browse recent entries before bringing up the mobile keyboard.
+        input.autofocus = !mobile;
+        find('[data-dismiss]').textContent = mobile ? '关闭' : '×';
         resize();
         window.visualViewport?.addEventListener('resize', resize);
         dialog.showModal();

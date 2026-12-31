@@ -1091,6 +1091,16 @@ async function verifyJournalSearch(browser, url) {
         await page.setViewportSize({width,height:width < 500 ? 844 : 900});
         assert(await dialog.evaluate(el => el.scrollWidth <= el.clientWidth && el.getBoundingClientRect().width <= innerWidth));
         assert(await trigger.evaluate(el => el.getBoundingClientRect().right <= innerWidth));
+        if (width <= 640) {
+            assert(await dialog.evaluate(el => {
+                const box = el.getBoundingClientRect();
+                const list = el.querySelector('.journal-results');
+                return box.left >= 14 && box.right <= innerWidth - 14 && box.top > 10 && box.bottom < innerHeight - 10
+                    && Math.abs(box.top + box.bottom - innerHeight) < 2
+                    && getComputedStyle(el, '::backdrop').backdropFilter.includes('blur')
+                    && list.scrollHeight > list.clientHeight;
+            }));
+        }
         if (process.env.JOURNAL_PREVIEW) await page.screenshot({path:join(process.env.JOURNAL_PREVIEW, 'search-' + width + '.png')});
     }
     await dialog.locator('[name=period]').selectOption('7');

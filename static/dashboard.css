@@ -407,9 +407,22 @@ dialog.sr-dialog.wb-day-keyboard {
 .journal-results [data-more] { display: block; margin: 12px auto }
 @media (max-width: 640px) {
   #journal-search.sr-dialog {
-    margin: 0; width: 100%; height: var(--journal-height, 100dvh); max-width: none; max-height: 100dvh; border: 0; border-radius: 0;
-    padding: calc(10px + var(--wb-safe-top, 0px)) 16px calc(12px + var(--wb-safe-bottom, 0px));
+    --visible-height: min(100dvh, var(--journal-height, 100dvh));
+    margin: auto; width: min(520px, calc(100vw - 34px)); height: auto;
+    top: var(--wb-safe-top, 0px);
+    bottom: calc(100dvh - var(--visible-height) + var(--wb-safe-bottom, 0px));
+    max-height: min(78dvh, calc(var(--visible-height) - var(--wb-safe-top, 0px) - var(--wb-safe-bottom, 0px) - 24px));
+    padding: 14px clamp(12px, 4vw, 18px); border: 1px solid var(--journal-line); border-radius: 21px;
+    box-shadow: 0 16px 60px #36295633;
   }
+  #journal-search::backdrop { background: #241d464a; -webkit-backdrop-filter: blur(3px); backdrop-filter: blur(3px) }
+  #journal-search .dialog-head { margin-bottom: 9px }
+  #journal-search [data-dismiss] {
+    width: auto; min-height: 38px; font-size: 15px; padding: 6px 12px;
+    background: #ece9fa; color: #473873; border: none; border-radius: 12px;
+  }
+  #journal-search .journal-tabs { margin: 10px 0 8px }
+  #journal-search input[type=search]::placeholder { font-size: 13px }
   #journal-search .journal-tabs button { flex: 1; padding-inline: 2px }
   #journal-search .journal-result { font-size: 15px }
   #journal-search .journal-filters select { padding-inline: 6px }
@@ -417,5 +430,5 @@ dialog.sr-dialog.wb-day-keyboard {
 @media (max-width: 370px) {
   .wb-top .wb-workspace-name { display: none }
   .wb-top > div { margin-left: auto }
-  #journal-search input[type=search]::placeholder { font-size: 13px }
+  #journal-search .journal-query { padding-inline: 8px; gap: 6px }
 }
