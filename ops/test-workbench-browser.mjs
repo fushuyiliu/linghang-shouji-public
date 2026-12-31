@@ -1052,6 +1052,85 @@ async function verifyPwa(browser, url, viewport) {
     return {...client, backup};
 }
 
+async function verifyJournalSearch(browser, url) {
+    const client = await newPage(browser, desktop, true);
+    const {page, context} = client;
+    await open(page, url);
+    const day = note => ({tasks: ['', '', ''], done: [false,false,false], note});
+    const goal = (id, name, notes) => ({id, type:'goal', name, title:name, progress:[], date:'', notes});
+    const blocks = [goal('video','视频创作', [
+        {id:'cut', date:'2026-11-29', text:'剪辑前先听一遍口播，标出停顿和重音。今天用这个办法剪完了第一版，节奏自然了很多。'},
+        {id:'other', date:'2026-11-29', text:'同一天的另一篇笔记'},
+        {id:'old', date:'', text:'剪辑灵感：试试用翻书的声音衔接两个场景。'},
+    ]), goal('study','技能学习', [
+        {id:'pace', date:'2026-11-25', text:'看了两段纪录片，记下三个剪辑技巧。最喜欢的是让下一幕的声音提前进来。'},
+    ])];
+    const days = {
+        '2026-12-01':day('把剪辑分成选素材、粗剪、精修三步，效率比昨天高了不少。晚上终于有时间去跑步了。'),
+        '2026-11-27':day('今天没碰剪辑软件，带着相机去湖边走了一圈。回来看素材，最喜欢风吹芦苇的那几秒。'),
+        '2026-11-13':day('第一次独立完成整条视频的剪辑，导出的时候特别有成就感。'),
+        '2026-10-20':day('AI <em>原文</em> & 速度 [ok]'),
+    };
+    await restore(page, {...pressureBackup, dashboard:{schema:1, blocks, days}});
+    await visible(page.getByText('备份已恢复', {exact:true}));
+    await nav(page,'overview');
+    await page.locator('#wb-release-notice [data-release=later]').click();
+    await context.setOffline(true);
+    const dialog = page.locator('#journal-search');
+    const results = dialog.locator('.journal-result');
+    const trigger = page.locator('#journal-open');
+    const query = dialog.locator('[type=search]');
+    const search = async (text, count) => {
+        await query.fill(text);
+        await page.waitForFunction(n => !document.querySelector('.journal-results').inert && document.querySelectorAll('.journal-result').length === n, count);
+    };
+    await trigger.click();
+    await search('剪辑',6);
+    assert.equal(await results.locator('mark').count(),6);
+    for (const width of [1280, 768, 390, 320]) {
+        await page.setViewportSize({width,height:width < 500 ? 844 : 900});
+        assert(await dialog.evaluate(el => el.scrollWidth <= el.clientWidth && el.getBoundingClientRect().width <= innerWidth));
+        assert(await trigger.evaluate(el => el.getBoundingClientRect().right <= innerWidth));
+        if (process.env.JOURNAL_PREVIEW) await page.screenshot({path:join(process.env.JOURNAL_PREVIEW, 'search-' + width + '.png')});
+    }
+    await dialog.locator('[name=period]').selectOption('7');
+    assert.equal(await results.count(),4);
+    await dialog.locator('[name=period]').selectOption('custom');
+    await dialog.locator('[name=from]').click();
+    await page.locator('.sr-date-dialog [data-cal-date="2026-12-01"]').click();
+    await page.locator('.sr-date-dialog [data-date-action=confirm]').click();
+    assert.equal(await results.count(),1);
+    await dialog.locator('[name=period]').selectOption('');
+    await dialog.locator('[name=goal]').selectOption('video');
+    assert.equal(await results.count(),2);
+    await results.first().click();
+    await visible(page.locator('[data-note-key]').filter({hasText:'剪辑前先听'}));
+    assert.equal(await page.evaluate(() => document.activeElement.dataset.noteKey), JSON.stringify(['video','cut']));
+    await trigger.click();
+    await results.last().click();
+    await visible(page.getByText('剪辑灵感：试试用翻书的声音衔接两个场景。',{exact:true}));
+    await trigger.click();
+    await dialog.locator('[data-kind=all]').click();
+    await search('剪辑 效率',1);
+    await results.first().click();
+    await visible(page.locator('#history-detail[data-history-date="2026-12-01"] .wb-reflection'));
+    await page.locator('[data-close=history-dialog]').click();
+    await trigger.click();
+    await search('湖边',1);
+    await results.first().click();
+    await visible(page.locator('#history-detail[data-history-date="2026-11-27"] .wb-reflection'));
+    await page.locator('[data-close=history-dialog]').click();
+    await trigger.click();
+    await search('不存在的关键词',0);
+    await search('ai [ok]',1);
+    assert.equal(await results.locator('em').count(),0);
+    assert((await results.innerText()).includes('<em>原文</em>'));
+    await dialog.locator('[data-dismiss]').click();
+    client.verify();
+    await context.close();
+}
+
+
 async function verifyOverviewCombinations(browser, url) {
     const client = await newPage(browser, mobile, true);
     const {page} = client;
@@ -1114,6 +1193,7 @@ const chromeOptions = {executablePath: process.env.WORKBENCH_CHROMIUM || undefin
 try {
     browser = await chromium.launch(chromeOptions);
     host = await staticHost();
+    await verifyJournalSearch(browser, host.url);
     await verifyOverviewCombinations(browser, host.url);
     const settingsClient = await newPage(browser, mobile, true);
     await open(settingsClient.page, host.url);

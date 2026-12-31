@@ -1,4 +1,5 @@
 import {updateCenter} from './workbench-updates.js';
+import {mountJournalSearch} from './workbench-search.js';
 import {replayCloudEdit} from './workbench-cloud.js';
 import {esc, starPath, StarRailBadge, StarRailBanner, StarRailButton, StarRailCard} from './star-rail.js';
 import {blockName, blockTypes, goalCountdown, goalProgress, habitMark, renderBlock, scheduleEntry,
@@ -585,12 +586,13 @@ function selectField(name, label, options, selected, required = true) {
     ).join('')}</select></label>`;
 }
 const lists = {progress: 'progress', note: 'notes', event: 'events', habit: 'habits', card: 'cards', expense: 'records'};
-function changeView(view, scroll = true) {
+function changeView(view, scroll = true, noteSelection) {
     if (view !== current) {
         noteViews.clear();
         financeViews.clear();
         if (timetableViews.has(current)) delete timetableViews.get(current).preview;
     }
+    if (noteSelection) noteViews.set(view, noteSelection);
     current = view;
     if (scroll) window.scrollTo({top: 0, behavior: 'instant'});
     render();
@@ -642,6 +644,25 @@ const refreshUpdates = updateCenter({nativeAndroid, local,
         !!document.querySelector('dialog[open]:not(#wb-updates)') ||
         [...document.querySelectorAll('#content input, #content textarea')].some(field =>
             !['hidden','button','checkbox','radio'].includes(field.type) && field.value !== field.defaultValue)});
+
+const refreshSearch = mountJournalSearch({
+    snapshot: () => data,
+    openEntry(entry) {
+        if (!entry.goal) {
+            showHistory(entry.date);
+            $('#history-detail .wb-reflection')?.scrollIntoView({block: 'nearest'});
+            return;
+        }
+        changeView(entry.goal, true, {date: entry.date || today(), collapsed: false, unfiled: !entry.date});
+        const key = JSON.stringify([entry.goal, entry.id]);
+        const section = [...document.querySelectorAll('#content [data-note-key]')].find(el => el.dataset.noteKey === key);
+        if (!section) return;
+        if (section.dataset.reflection === 'collapsed') section.querySelector('.wb-reflection-toggle').click();
+        section.tabIndex = -1;
+        section.focus({preventScroll: true});
+        section.scrollIntoView({block: 'center'});
+    },
+});
 
 function render() {
     if (!data) return;
@@ -732,6 +753,7 @@ function render() {
     renderedView = current;
     nav();
     refreshUpdates();
+    refreshSearch();
     if ($('#level-dialog').open) updateLevelDetails(experience());
     if ($('#history-dialog').open) renderHistory(dayChanged);
 }
@@ -917,8 +939,8 @@ function renderHistory(reset = false) {
     renderHistoryDetail(reset);
 }
 
-function showHistory() {
-    historyDate = today();
+function showHistory(date = today()) {
+    historyDate = date;
     highlightPending = false;
     $('#history-pending').setAttribute('aria-pressed', 'false');
     renderHistory(true);

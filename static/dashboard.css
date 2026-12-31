@@ -348,3 +348,74 @@ dialog.sr-dialog.wb-day-keyboard {
   color: var(--wb-goal-control-ink);
 }
 .sr-layout .wb-goal-settings-actions button.sr-button:focus-visible { outline-color: var(--wb-mobile-nav-focus); }
+
+/* Journal lookup */
+.wb-top #journal-open {
+  display: inline-flex; align-items: center; justify-content: center; position: relative;
+  width: 36px; min-width: 36px; height: 32px; min-height: 32px; padding: 0; border-radius: 99px;
+}
+#journal-open::before { content: ""; position: absolute; inset: -6px -3px }
+#journal-search.sr-dialog {
+  width: min(720px, 94vw); height: min(730px, 88dvh); padding: 20px 26px 24px;
+  border-radius: 22px; box-shadow: 0 22px 90px #21113f40;
+  --journal-ink: var(--wb-accent-ink, #51228b);
+  --journal-line: var(--wb-line, #ded2ef);
+  --journal-soft: var(--wb-well, #f6efff);
+}
+#journal-search[open] { display: flex; flex-direction: column; overscroll-behavior: contain }
+#journal-search > :not(.journal-results) { flex-shrink: 0 }
+#journal-search .dialog-head { margin-bottom: 12px; color: var(--journal-ink) }
+#journal-title::before { content: "✦"; margin-right: 9px; color: #e99a17 }
+#journal-search [data-dismiss] { font-size: 24px; width: 42px; padding: 0 }
+.journal-query {
+  display: flex; align-items: center; gap: 10px; border: 1px solid var(--journal-line);
+  background: var(--wb-input, white); color: var(--journal-ink); padding: 0 14px; border-radius: 15px;
+}
+.journal-query:focus-within { border-color: var(--wb-accent, #7544bd); box-shadow: 0 0 0 3px var(--journal-soft) }
+#journal-search input[type=search] {
+  flex: 1; min-width: 0; padding: 0; margin: 0; border: none; outline: none;
+  height: 48px; background: transparent; color: inherit; font-size: 16px;
+}
+.journal-tabs, .journal-filters, .journal-dates { display: flex; gap: 8px }
+.journal-tabs { margin: 15px 0 10px }
+#journal-search .journal-tabs button, #journal-search .journal-summary button {
+  background: transparent; border: none; padding: 6px 16px; border-radius: 30px;
+  color: var(--journal-ink); font-size: 14px; min-height: 38px;
+}
+#journal-search .journal-tabs button[aria-pressed=true] { background: var(--sr-gradient, #623ba3); color: var(--wb-on-accent, white); font-weight: 700 }
+.journal-filters select, .journal-dates label { flex: 1; min-width: 0; font-size: 14px }
+#journal-search .journal-filters select {
+  padding: 6px 10px; min-height: 40px; border-color: var(--journal-line); color: var(--journal-ink);
+  background: var(--wb-input, white);
+}
+.journal-summary, .journal-meta { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 13px; color: var(--wb-subtle-ink, #695c7b) }
+.journal-summary { margin-top: 5px }
+#journal-search .journal-summary button { padding-inline: 10px }
+.journal-results { overflow: auto; min-height: 110px; overscroll-behavior: contain; border-top: 1px solid var(--journal-line) }
+#journal-search .journal-result {
+  position: relative; display: grid; gap: 7px; width: 100%; text-align: left; border: 0; border-radius: 0;
+  border-bottom: 1px solid var(--journal-line); color: inherit; background: transparent;
+  padding: 15px 30px 16px 4px; line-height: 1.7; overflow-wrap: anywhere;
+}
+.journal-result::after { content: "›"; position: absolute; right: 7px; top: 50%; transform: translateY(-50%); color: var(--journal-ink); font-size: 22px }
+#journal-search .journal-result:hover, #journal-search .journal-result:focus-visible { background: var(--journal-soft); outline-offset: -3px }
+.journal-meta { justify-content: start; gap: 12px }
+.journal-meta time { flex: none; font-variant-numeric: tabular-nums }
+.journal-tag { color: var(--journal-ink); background: var(--journal-soft); border-radius: 20px; padding: 1px 10px; font-size: 12px }
+.journal-tag.is-goal { color: #065c57; background: #d9f5ee }
+.journal-fragment mark { background: #ffe69b; color: #523412; font-weight: 650 }
+.journal-results [data-more] { display: block; margin: 12px auto }
+@media (max-width: 640px) {
+  #journal-search.sr-dialog {
+    margin: 0; width: 100%; height: var(--journal-height, 100dvh); max-width: none; max-height: 100dvh; border: 0; border-radius: 0;
+    padding: calc(10px + var(--wb-safe-top, 0px)) 16px calc(12px + var(--wb-safe-bottom, 0px));
+  }
+  #journal-search .journal-tabs button { flex: 1; padding-inline: 2px }
+  #journal-search .journal-result { font-size: 15px }
+  #journal-search .journal-filters select { padding-inline: 6px }
+}
+@media (max-width: 370px) {
+  .wb-top .wb-workspace-name { display: none }
+  .wb-top > div { margin-left: auto }
+  #journal-search input[type=search]::placeholder { font-size: 13px }
+}
