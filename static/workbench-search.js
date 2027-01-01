@@ -87,7 +87,7 @@ export function mountJournalSearch({snapshot, openEntry, retrieve = keywordSearc
     const find = selector => dialog.querySelector(selector);
     const input = find('[type=search]'), period = find('[name=period]'), goal = find('[name=goal]');
     const dates = find('.journal-dates'), list = find('.journal-results'), status = find('[role=status]');
-    let entries = [], matches = [], terms = [], generation = 0, timer, shown = 0;
+    let entries = [], matches = [], terms = [], generation = 0, lastValue, shown = 0;
     function more() {
         find('[data-more]')?.remove();
         const cards = matches.slice(shown, shown + pageSize).map((entry, index) => `
@@ -101,7 +101,7 @@ export function mountJournalSearch({snapshot, openEntry, retrieve = keywordSearc
             ? '<button class="sr-button" type="button" data-more>加载更多</button>' : ''));
     }
     async function search() {
-        clearTimeout(timer);
+        lastValue = input.value;
         const ticket = ++generation;
         const kind = find('[aria-pressed=true]').dataset.kind;
         dates.hidden = period.value !== 'custom';
@@ -124,7 +124,10 @@ export function mountJournalSearch({snapshot, openEntry, retrieve = keywordSearc
             && (kind === 'all' || (item.goal ? 'note' : 'day') === kind)
             && (goal.hidden || !goal.value || item.goal === goal.value));
         const query = [...new Set(input.value.toLowerCase().split(/\s+/).filter(Boolean))].sort((a,b) => b.length - a.length);
-        const results = invalid ? [] : await retrieve(filtered, query);
+        const pending = invalid ? [] : retrieve(filtered, query);
+        // Render local matches in this input event. Only asynchronous engines need a waiting state.
+        if (!Array.isArray(pending)) list.inert = true;
+        const results = Array.isArray(pending) ? pending : await pending;
         if (ticket !== generation || !dialog.open) return;
         terms = query;
         matches = results;
@@ -174,20 +177,20 @@ export function mountJournalSearch({snapshot, openEntry, retrieve = keywordSearc
     dialog.onclose = () => {
         if (dialog.open) return;
         window.visualViewport?.removeEventListener('resize', resize);
-        clearTimeout(timer);
         generation++;
         entries = matches = terms = [];
         list.replaceChildren();
     };
-    input.oninput = event => {
-        clearTimeout(timer);
-        generation++;
-        list.inert = true;
-        if (!event.isComposing) timer = setTimeout(search, 150);
-    };
+    // Some IMEs commit without a final non-composing input. Never edit the composing text.
+    function searchIfChanged() {
+        if (dialog.open && input.value !== lastValue) search();
+    }
+    input.addEventListener('input', searchIfChanged);
+    input.addEventListener('compositionend', searchIfChanged);
+    input.addEventListener('search', searchIfChanged);
     dialog.onchange = event => {
         // The query also emits change on blur. Rebuilding here would detach the pressed result before click.
-        if (event.target === input) return;
+        if (event.target === input) return searchIfChanged();
         if (event.target === goal && goal.value) selectKind('note');
         search();
     };

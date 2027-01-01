@@ -1085,10 +1085,43 @@ async function verifyJournalSearch(browser, url) {
         await page.waitForFunction(n => !document.querySelector('.journal-results').inert && document.querySelectorAll('.journal-result').length === n, count);
     };
     await trigger.click();
+    await query.focus();
+    const ime = await context.newCDPSession(page);
+    await ime.send('Input.imeSetComposition', {text:'jianji', selectionStart:6, selectionEnd:6});
+    assert.equal(await results.count(),0);
+    await ime.send('Input.insertText', {text:'剪辑'});
+    assert.equal(await results.count(),6);
+    await page.keyboard.insertText(' 效');
+    assert.equal(await results.count(),1);
+    await page.keyboard.press('Backspace');
+    assert.equal(await results.count(),6);
+    await ime.detach();
     await search('剪辑',6);
     assert.equal(await results.locator('mark').count(),6);
     for (const width of [1280, 768, 390, 320]) {
         await page.setViewportSize({width,height:width < 500 ? 844 : 900});
+        // Simulate a keyboard that commits a candidate with compositionend alone.
+        await query.focus();
+        const live = await query.evaluate(field => {
+            const list = document.querySelector('.journal-results');
+            const counts = [];
+            const type = (value, isComposing) => {
+                field.value = value;
+                field.dispatchEvent(new InputEvent('input', {bubbles:true, isComposing}));
+                counts.push(list.querySelectorAll('.journal-result').length);
+            };
+            type('', false);
+            field.dispatchEvent(new CompositionEvent('compositionstart', {bubbles:true}));
+            type('jian', true);
+            type('剪辑', true);
+            field.value = '剪辑 效率';
+            field.dispatchEvent(new CompositionEvent('compositionend', {bubbles:true, data:'效率'}));
+            counts.push(list.querySelectorAll('.journal-result').length);
+            const hit = list.querySelector('mark')?.textContent;
+            type('剪辑', false);
+            return {counts, hit, ready: !list.inert && document.activeElement === field};
+        });
+        assert.deepEqual(live, {counts:[8,0,6,1,6], hit:'剪辑', ready:true});
         assert(await dialog.evaluate(el => el.scrollWidth <= el.clientWidth && el.getBoundingClientRect().width <= innerWidth));
         assert(await trigger.evaluate(el => el.getBoundingClientRect().right <= innerWidth));
         if (width <= 640) {
